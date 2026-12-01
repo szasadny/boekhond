@@ -1,0 +1,218 @@
+so fetch
+so nap
+so "../app/services/rekeningen.doge"
+so "../app/services/journaal.doge"
+so "../app/services/bijlagen.doge"
+so "../app/services/mollie.doge"
+so "../app/services/terugkerend.doge"
+so "../app/handlers/bijlagen_h.doge"
+so "../web/forms.doge"
+so "../web/multipart.doge"
+so fixtures
+so fakes
+so voorbeeld_journaal
+so voorbeeld_mollie
+so voorbeeld_bijlagen
+so voorbeeld_terugkerend
+
+so NAAM = "fixtures"
+
+such test_map_naam:
+    amaze fixtures.map(NAAM) == fixtures.MAP_VOORVOEGSEL + NAAM
+    amaze fixtures.map("a") != fixtures.map("b")
+wow
+
+such test_verse_store_seedt_en_schoon_ruimt_op:
+    such s = fixtures.verse_store(NAAM)
+    amaze s.dir == fixtures.map(NAAM)
+    amaze fetch.exists(fixtures.map(NAAM))
+    amaze len(s.laad("rekeningen", [])) == len(rekeningen.STANDAARD)
+    fixtures.schoon(NAAM)
+    amaze not fetch.exists(fixtures.map(NAAM))
+    fixtures.schoon(NAAM)
+wow
+
+such test_kale_store_zonder_seed_en_leeg:
+    such s = fixtures.verse_store(NAAM)
+    such kaal = fixtures.kale_store(NAAM)
+    amaze kaal.laad("rekeningen", []) == []
+    amaze kaal.laad_audit() == ""
+    fixtures.schoon(NAAM)
+wow
+
+such test_drop_legt_bestand_in_inbox:
+    such s = fixtures.verse_store(NAAM)
+    fixtures.drop(s, "a.pdf", voorbeeld_bijlagen.pdf())
+    fixtures.drop(s, "b.txt", "tekst")
+    amaze s.import_lijst() == ["a.pdf", "b.txt"]
+    amaze s.laad_bestand("import/a.pdf") == voorbeeld_bijlagen.pdf()
+    amaze s.laad_bestand("import/b.txt") == bytes("tekst")
+    fixtures.schoon(NAAM)
+wow
+
+such test_forceer_rekening_actief_met_audit:
+    such s = fixtures.verse_store(NAAM)
+    fixtures.forceer_rekening_actief(s, "8000", false)
+    amaze not rekeningen.zoek(rekeningen.alle(s), "8000")["actief"]
+    amaze len(fixtures.audit_regels(s, "gedeactiveerd")) == 1
+    fixtures.forceer_rekening_actief(s, "8000", true)
+    amaze rekeningen.zoek(rekeningen.alle(s), "8000")["actief"]
+    fixtures.schoon(NAAM)
+wow
+
+such test_req_vorm:
+    such s = fixtures.verse_store(NAAM)
+    such r = fixtures.req(s, "GET", "/journaal")
+    amaze r["method"] == "GET"
+    amaze r["path"] == "/journaal"
+    amaze r["query"] == {} and r["headers"] == {} and r["params"] == {} and r["cookies"] == {}
+    amaze r["body"] == ""
+    amaze r["peer_host"] == fixtures.LOOPBACK
+    such ctx = r[fixtures.CTX]
+    amaze ctx["store"].dir == s.dir
+    amaze ctx["config"] == fixtures.config(s.dir)
+    amaze ctx["config"]["intern_token"] == fixtures.INTERN_TOKEN
+    amaze ctx["config"]["mollie_key"] == none
+    amaze ctx["config"]["wise_token"] == none
+    such extra = fixtures.req(s, "POST", "/x", {"params": {"id": "j-1"}, "peer_host": "10.0.0.5"})
+    amaze extra["params"] == {"id": "j-1"}
+    amaze extra["peer_host"] == "10.0.0.5"
+    such eigen = fixtures.req(s, "POST", "/x", cfg = fixtures.config(s.dir, {"intern_token": ""}))
+    amaze eigen[fixtures.CTX]["config"]["intern_token"] == ""
+    amaze eigen[fixtures.CTX]["config"]["poort"] == 8085
+    amaze fixtures.req(none, "GET", "/")[fixtures.CTX]["store"] == none
+    fixtures.schoon(NAAM)
+wow
+
+such test_get_zet_query_zoals_http_parse:
+    such s = fixtures.verse_store(NAAM)
+    such r = fixtures.get(s, "/aangifte", "j=2026&kw=2")
+    amaze r["method"] == "GET"
+    amaze r["query"] == {"j": ["2026"], "kw": ["2"]}
+    amaze fixtures.get(s, "/aangifte")["query"] == {}
+    fixtures.schoon(NAAM)
+wow
+
+such test_post_codeert_velden:
+    such s = fixtures.verse_store(NAAM)
+    such r = fixtures.post(s, "/rekeningen", fixtures.formulier([["nummer", "49/00"], ["naam", "A<\"&B é"], ["leeg", ""]]))
+    amaze r["method"] == "POST"
+    amaze r["body"] == "nummer=49%2F00&naam=A%3C%22%26B%20%C3%A9&leeg="
+    amaze forms.decode(r["body"]) == {"nummer": ["49/00"], "naam": ["A<\"&B é"], "leeg": [""]}
+    such rijen = fixtures.post(s, "/journaal/memoriaal", fixtures.formulier([["regel_rekening", "1300"], ["regel_rekening", "8000"]]))
+    amaze rijen["body"] == "regel_rekening=1300&regel_rekening=8000"
+    amaze fixtures.post(s, "/x", "bedrag_ex=20,00&dag=1")["body"] == "bedrag_ex=20,00&dag=1"
+    fixtures.schoon(NAAM)
+wow
+
+such test_multipart_body_rondreis:
+    such blob = bytes([37, 80, 68, 70, 0, 255, 10])
+    such delen = [{"name": "omschrijving", "data": "factuur mei"}, {"name": "bestand", "filename": "bewijs.pdf", "content_type": "application/pdf", "data": blob}, {"name": "export", "filename": "export.json", "data": "\{\}"}]
+    such p = multipart.parse(fixtures.multipart_body("X-BOUND-123", delen), "X-BOUND-123")
+    amaze p["velden"] == {"omschrijving": ["factuur mei"]}
+    amaze len(p["bestanden"]) == 2
+    such f = p["bestanden"][0]
+    amaze f["name"] == "bestand"
+    amaze f["filename"] == "bewijs.pdf"
+    amaze f["content_type"] == "application/pdf"
+    amaze f["data"] == blob
+    amaze p["bestanden"][1]["content_type"] == "application/octet-stream"
+    amaze p["bestanden"][1]["data"] == bytes("\{\}")
+wow
+
+such test_multipart_req_naar_handler:
+    such s = fixtures.verse_store(NAAM)
+    such r = fixtures.multipart_req(s, "/upload", [{"name": "bestand", "filename": "bon.pdf", "data": voorbeeld_bijlagen.pdf()}])
+    such grens = multipart.grens_uit_content_type(r["headers"]["content-type"][0])
+    amaze grens == fixtures.GRENS
+    amaze multipart.parse(r["body"], grens)["bestanden"][0]["filename"] == "bon.pdf"
+    amaze bijlagen_h.upload(r)["status"] == 303
+    amaze len(bijlagen.inbox(s)) == 1
+    fixtures.schoon(NAAM)
+wow
+
+such test_fout_van_en_vang:
+    such bonkt:
+        bonk "kapot"
+    wow
+    such lukt:
+        return 7
+    wow
+    amaze fixtures.fout_van(bonkt) == "kapot"
+    amaze fixtures.fout_van(lukt) == none
+    amaze fixtures.vang(bonkt).type == "Bonk"
+    amaze fixtures.vang(lukt) == none
+    amaze fixtures.waarde_of_fout(lukt) == 7
+    amaze fixtures.waarde_of_fout(bonkt) == "kapot"
+wow
+
+such test_aantal_en_audit_regels:
+    amaze fixtures.aantal("a-b-a-c-a", "a") == 3
+    amaze fixtures.aantal("abc", "x") == 0
+    such s = fixtures.kale_store(NAAM)
+    amaze fixtures.audit_regels(s) == []
+    s.audit("een", "x", "1", {})
+    s.audit("twee", "x", "2", {})
+    amaze len(fixtures.audit_regels(s)) == 2
+    amaze len(fixtures.audit_regels(s, "twee")) == 1
+    fixtures.schoon(NAAM)
+wow
+
+# 2026-07-15T06:00:00Z = 1784095200 s na epoch.
+such test_vaste_klok_geeft_float_zoals_nap_now:
+    such klok = fakes.VasteKlok("2026-07-15T06:00:00Z")
+    amaze klok.nu() == 1784095200
+    amaze str(klok.nu()) == "1784095200.0"
+    amaze "." in str(nap.now())
+    amaze nap.stamp(klok.nu()) == "2026-07-15T06:00:00Z"
+wow
+
+such test_nep_koersbronnen:
+    such k = fakes.NepKoersbron().koers("USD", "EUR")
+    amaze k == {"koers": dec("0.86215"), "tijd": "2026-07-15T06:00:00+0000", "bron": "test"}
+    amaze fakes.NepKoersbron("1.5").koers("USD", "EUR")["koers"] == dec("1.5")
+    such kapot:
+        fakes.KapotteKoersbron().koers("USD", "EUR")
+    wow
+    amaze fixtures.fout_van(kapot) == "Wise API gaf status 503"
+wow
+
+such test_nep_mollie_pagineert:
+    such nep = fakes.NepMollie(fakes.MOLLIE_PAGINAS)
+    such ids = []
+    for b in mollie.haal_alle(nep.haal, "k", "p1", "payments"):
+        ids.append(b["id"])
+    amaze ids == ["tr_3", "tr_2", "tr_1"]
+    amaze nep.verzoeken == ["p1", "p2"]
+    amaze mollie.haal_alle(nep.haal, "k", "r1", "refunds") == [{"id": "re_1"}]
+    such lus:
+        mollie.haal_alle(nep.haal, "k", "lus", "payments")
+    wow
+    amaze "200 pagina" in fixtures.fout_van(lus)
+    such vreemde_key:
+        nep.haal("x", "p1")
+    wow
+    amaze fixtures.vang(vreemde_key).type == "AssertError"
+wow
+
+such test_nep_mollie_kapotte_paginas:
+    such nep = fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS)
+    for url in fakes.KAPOTTE_MOLLIE_PAGINAS:
+        such haal:
+            mollie.haal_alle(nep.haal, "k", url, "payments")
+        wow
+        amaze fixtures.fout_van(haal) == "ongeldig antwoord van Mollie", url
+wow
+
+such test_voorbeelden_zijn_geldig:
+    such s = fixtures.verse_store(NAAM)
+    amaze journaal.balans_klopt(voorbeeld_journaal.verkoop21("2026-07-15")["regels"])
+    amaze journaal.bewaar(s, voorbeeld_journaal.inbreng("2026-07-15", "100.00"))["id"] == "j-1"
+    such p = mollie.betaling_naar_post(voorbeeld_mollie.betaling("tr_1", "12.10"))
+    amaze p["datum"] == "2026-07-15"
+    amaze mollie.refund_naar_post(voorbeeld_mollie.refund("re_1"))["datum"] == "2026-07-20"
+    amaze bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.png", voorbeeld_bijlagen.png()), "upload")["mime"] == "image/png"
+    amaze terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())["bedrag_ex"] == "20.00"
+    fixtures.schoon(NAAM)
+wow
+wow

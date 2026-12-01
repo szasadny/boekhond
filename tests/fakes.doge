@@ -1,0 +1,51 @@
+so nap
+
+so MOLLIE_PAGINAS = {"p1": {"_embedded": {"payments": [{"id": "tr_3"}, {"id": "tr_2"}]}, "_links": {"next": {"href": "p2"}}}, "p2": {"_embedded": {"payments": [{"id": "tr_1"}]}, "_links": {"next": none}}, "lus": {"_embedded": {"payments": []}, "_links": {"next": {"href": "lus"}}}, "r1": {"_embedded": {"refunds": [{"id": "re_1"}]}, "_links": {"next": none}}}
+so KAPOTTE_MOLLIE_PAGINAS = {"leeg": {"count": 0}, "ander_soort": {"_embedded": {"refunds": []}}, "tekst": {"_embedded": "x"}, "lijst": []}
+
+many VasteKlok:
+    such init much iso:
+        self.tijd = nap.parse(iso)
+    wow
+
+    such nu:
+        return self.tijd
+    wow
+wow
+
+many NepKoersbron:
+    such init much koers = "0.86215", tijd = "2026-07-15T06:00:00+0000":
+        self.koers_s = koers
+        self.tijd = tijd
+    wow
+
+    such koers much van, naar:
+        return {"koers": dec(self.koers_s), "tijd": self.tijd, "bron": "test"}
+    wow
+wow
+
+many KapotteKoersbron:
+    such init much melding = "Wise API gaf status 503":
+        self.melding = melding
+    wow
+
+    such koers much van, naar:
+        bonk self.melding
+    wow
+wow
+
+# haal heeft de vorm van mollie.haal_json: geef nep.haal mee aan mollie.haal_alle.
+many NepMollie:
+    such init much paginas, key = "k":
+        self.paginas = paginas
+        self.key = key
+        self.verzoeken = []
+    wow
+
+    such haal much key, url:
+        amaze key == self.key, "onverwachte Mollie-key: {key}"
+        self.verzoeken.append(url)
+        return self.paginas[url]
+    wow
+wow
+wow

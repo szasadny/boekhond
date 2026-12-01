@@ -1,0 +1,155 @@
+so fetch
+so hunt
+so strings
+so "../app/store/store.doge"
+so "../app/services/rekeningen.doge"
+so "../web/forms.doge"
+
+so MAP_VOORVOEGSEL = "tmp_test_"
+so CTX = "ctx"
+so INTERN_TOKEN = "geheim"
+so LOOPBACK = "127.0.0.1"
+so GRENS = "X-GRENS-7"
+
+such map much naam:
+    return MAP_VOORVOEGSEL + naam
+wow
+
+such schoon much naam:
+    if fetch.exists(map(naam)):
+        fetch.remove_dir(map(naam))
+wow
+
+such kale_store much naam:
+    schoon(naam)
+    return store.Store(map(naam))
+wow
+
+such verse_store much naam:
+    such s = kale_store(naam)
+    rekeningen.seed(s)
+    return s
+wow
+
+such drop much s, naam, data:
+    such inbox = fetch.join(s.dir, store.IMPORT_MAP)
+    fetch.make_dir(inbox)
+    fetch.write_bytes(fetch.join(inbox, naam), bytes(data))
+wow
+
+# Direct via de store: de services weigeren een systeemrekening of een rekening met actief sjabloon.
+such forceer_rekening_actief much s, nummer, actief:
+    such lijst = s.laad("rekeningen", [])
+    rekeningen.zoek(lijst, nummer)["actief"] = actief
+    such actie = "geactiveerd" if actief else "gedeactiveerd"
+    s.commit("rekeningen", lijst, actie, "rekening", nummer, {})
+wow
+
+such config much data_dir, extra = {}:
+    such uit = {"poort": 8085, "data_dir": data_dir, "mollie_key": none, "intern_token": INTERN_TOKEN, "wise_token": none, "bind_host": LOOPBACK, "toegestane_hosts": []}
+    for k in extra:
+        uit[k] = extra[k]
+    return uit
+wow
+
+# Zelfde vorm als http.parse plus wat main.doge en de router toevoegen.
+such req much s, methode, pad, extra = {}, cfg = none:
+    such c = cfg
+    if c == none:
+        such data_dir = ""
+        if s != none:
+            very data_dir = s.dir
+        very c = config(data_dir)
+    such uit = {"method": methode, "path": pad, "query": {}, "headers": {}, "body": "", "cookies": {}, "params": {}, "peer_host": LOOPBACK}
+    uit[CTX] = {"store": s, "config": c}
+    for k in extra:
+        uit[k] = extra[k]
+    return uit
+wow
+
+such codeer_component much s:
+    such uit = ""
+    for i in range(len(s)):
+        such ch = s[i]
+        if hunt.test("^[A-Za-z0-9._~-]$", ch):
+            very uit = uit + ch
+        else:
+            for b in bytes(ch):
+                very uit = uit + "%" + strings.beeg(bytes([b]).hex())
+    return uit
+wow
+
+# Paren [naam, waarde]; een naam mag herhalen, zoals een formulier met rijen.
+such formulier much paren:
+    such delen = []
+    for p in paren:
+        delen.append(codeer_component(p[0]) + "=" + codeer_component(p[1]))
+    return strings.join(delen, "&")
+wow
+
+such get much s, pad, query = "":
+    return req(s, "GET", pad, {"query": forms.decode(query)})
+wow
+
+such post much s, pad, body = "":
+    return req(s, "POST", pad, {"body": body})
+wow
+
+# Een deel is {name, data} met optioneel filename en content_type; data is Str of Bytes.
+such multipart_body much boundary, delen:
+    such body = bytes("")
+    for d in delen:
+        such kop = "--{boundary}\r\nContent-Disposition: form-data; name=\"{d["name"]}\""
+        such is_bestand = d.has("filename") and d["filename"] != none
+        if is_bestand:
+            very kop = kop + "; filename=\"{d["filename"]}\""
+        such ct = none
+        if d.has("content_type"):
+            very ct = d["content_type"]
+        elif is_bestand:
+            very ct = "application/octet-stream"
+        if ct != none:
+            very kop = kop + "\r\nContent-Type: {ct}"
+        very body = body + bytes(kop + "\r\n\r\n") + bytes(d["data"]) + bytes("\r\n")
+    return body + bytes("--{boundary}--\r\n")
+wow
+
+such multipart_req much s, pad, delen:
+    such kop = {"content-type": ["multipart/form-data; boundary={GRENS}"]}
+    return req(s, "POST", pad, {"headers": kop, "body": multipart_body(GRENS, delen)})
+wow
+
+such vang much f:
+    pls
+        f()
+    oh no err!
+        return err
+    return none
+wow
+
+such fout_van much f:
+    such err = vang(f)
+    if err == none:
+        return none
+    return err.message
+wow
+
+such waarde_of_fout much f:
+    pls
+        return f()
+    oh no err!
+        return err.message
+wow
+
+such aantal much tekst, deel:
+    return len(strings.split(tekst, deel)) - 1
+wow
+
+such audit_regels much s, filter = "":
+    such uit = []
+    for r in strings.split(s.laad_audit(), "\n"):
+        if r != "" and filter in r:
+            uit.append(r)
+    return uit
+wow
+wow

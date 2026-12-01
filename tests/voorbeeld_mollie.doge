@@ -1,0 +1,9 @@
+# Betaald, incl 12,10: ex 10,00 + btw 2,10.
+such betaling much id, waarde, paid_at = "2026-07-15T10:00:00+00:00":
+    return {"id": id, "status": "paid", "amount": {"value": waarde, "currency": "EUR"}, "paidAt": paid_at, "description": "SaaS abonnement", "amountRefunded": {"value": "0.00", "currency": "EUR"}}
+wow
+
+such refund much id, waarde = "12.10", created_at = "2026-07-20T10:00:00+00:00":
+    return {"id": id, "status": "refunded", "amount": {"value": waarde, "currency": "EUR"}, "createdAt": created_at}
+wow
+wow
