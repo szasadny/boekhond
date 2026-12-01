@@ -1,5 +1,6 @@
 so json
 so "../app/services/wisselkoers.doge"
+so fixtures
 
 so WISE_BODY = "[\{\"rate\":0.86215,\"source\":\"USD\",\"target\":\"EUR\",\"time\":\"2026-10-24T06:00:12+0000\"\}]"
 
@@ -57,14 +58,6 @@ such test_lees_koers_onverwachte_vorm_bonkt:
         amaze mislukt, body
 wow
 
-such fout_van much stuk:
-    pls
-        stuk()
-    oh no err!
-        return err
-    return none
-wow
-
 such ongeldige_json:
     json.parse("geen json")
 wow
@@ -85,10 +78,10 @@ wow
 
 # Alleen fouten uit een afwijkend antwoord worden "geen koers"; een bug houdt zijn eigen type (500).
 such test_is_antwoordfout:
-    amaze wisselkoers.is_antwoordfout(fout_van(ongeldige_json))
-    amaze wisselkoers.is_antwoordfout(fout_van(ontbrekende_sleutel))
-    amaze not wisselkoers.is_antwoordfout(fout_van(deel_door_nul))
-    amaze not wisselkoers.is_antwoordfout(fout_van(domein_bonk))
+    amaze wisselkoers.is_antwoordfout(fixtures.vang(ongeldige_json))
+    amaze wisselkoers.is_antwoordfout(fixtures.vang(ontbrekende_sleutel))
+    amaze not wisselkoers.is_antwoordfout(fixtures.vang(deel_door_nul))
+    amaze not wisselkoers.is_antwoordfout(fixtures.vang(domein_bonk))
 wow
 
 # Handmatig nagerekend: bedrag x koers, half-up op centen.

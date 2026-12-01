@@ -1,35 +1,18 @@
-so fetch
 so strings
-so "../app/store/store.doge"
 so "../app/services/mollie.doge"
 so "../app/services/journaal.doge"
-so "../app/services/rekeningen.doge"
 so "../app/services/btw.doge"
 so "../app/services/aangifte.doge"
 so "../app/handlers/mollie_h.doge"
 so "../lib/datum.doge"
+so fixtures
+so fakes
+so voorbeeld_mollie
 
-so TMPMAP = "tmp_test_mollie"
-
-such schoon:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-wow
-
-such verse_store:
-    schoon()
-    such s = store.Store(TMPMAP)
-    rekeningen.seed(s)
-    return s
-wow
-
-# Sample betaalde payment (incl 12,10 -> ex 10,00 + btw 2,10).
-such betaling much id, waarde:
-    return {"id": id, "status": "paid", "amount": {"value": waarde, "currency": "EUR"}, "paidAt": "2026-07-15T10:00:00+00:00", "description": "SaaS abonnement", "amountRefunded": {"value": "0.00", "currency": "EUR"}}
-wow
+so NAAM = "mollie"
 
 such test_betaling_naar_post_balanceert:
-    such p = mollie.betaling_naar_post(betaling("tr_1", "12.10"))
+    such p = mollie.betaling_naar_post(voorbeeld_mollie.betaling("tr_1", "12.10"))
     amaze p["bron"] == "mollie"
     amaze p["mollie_payment_id"] == "tr_1"
     amaze p["datum"] == "2026-07-15"
@@ -41,7 +24,7 @@ such test_betaling_naar_post_balanceert:
 wow
 
 such test_oudejaarsnacht_boekt_op_nieuwjaar:
-    such b = betaling("tr_nj", "12.10")
+    such b = voorbeeld_mollie.betaling("tr_nj", "12.10")
     b["paidAt"] = "2026-12-31T23:30:00+00:00"
     such p = mollie.betaling_naar_post(b)
     amaze p["datum"] == "2027-01-01"
@@ -49,54 +32,49 @@ such test_oudejaarsnacht_boekt_op_nieuwjaar:
 wow
 
 such test_boeking_rubriek_1a:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 3)
     amaze r["rubrieken"]["1a"]["bedrag"] == 10
     amaze r["rubrieken"]["1a"]["btw"] == 2
     amaze r["saldo"] == 2
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_idempotent:
-    such s = verse_store()
-    such lijst = [betaling("tr_1", "12.10"), betaling("tr_2", "24.20")]
+    such s = fixtures.verse_store(NAAM)
+    such lijst = [voorbeeld_mollie.betaling("tr_1", "12.10"), voorbeeld_mollie.betaling("tr_2", "24.20")]
     such een = mollie.boek_betalingen(s, lijst)
     amaze een["geboekt"] == 2
     such twee = mollie.boek_betalingen(s, lijst)
     amaze twee["geboekt"] == 0
     amaze twee["overgeslagen"] == 2
     amaze len(s.laad("journaal", [])) == 2
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_niet_betaald_overgeslagen:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     such open = {"id": "tr_9", "status": "open", "amount": {"value": "5.00", "currency": "EUR"}, "paidAt": none, "description": "x", "amountRefunded": {"value": "0.00", "currency": "EUR"}}
     such res = mollie.boek_betalingen(s, [open])
     amaze res["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_refund_draait_1a_terug:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
-    such refund = {"id": "re_1", "status": "refunded", "amount": {"value": "12.10", "currency": "EUR"}, "createdAt": "2026-07-20T10:00:00+00:00"}
-    journaal.bewaar(s, mollie.refund_naar_post(refund))
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+    journaal.bewaar(s, mollie.refund_naar_post(voorbeeld_mollie.refund("re_1")))
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 3)
     amaze r["rubrieken"]["1a"]["bedrag"] == 0
     amaze r["rubrieken"]["1a"]["btw"] == 0
-    schoon()
-wow
-
-such refund_sample much id:
-    return {"id": id, "status": "refunded", "amount": {"value": "12.10", "currency": "EUR"}, "createdAt": "2026-07-20T10:00:00+00:00"}
+    fixtures.schoon(NAAM)
 wow
 
 # 100,00 incl: factuur-btw 17,36 (ex x 21% zou 17,35 geven), zonder afrondingsregel.
 such test_afdracht_volgt_factuur:
-    such p = mollie.betaling_naar_post(betaling("tr_x", "100.00"))
+    such p = mollie.betaling_naar_post(voorbeeld_mollie.betaling("tr_x", "100.00"))
     amaze journaal.balans_klopt(p["regels"])
     amaze len(p["regels"]) == 3
     amaze dec(p["regels"][1]["credit"]) == dec("82.64")
@@ -105,19 +83,18 @@ such test_afdracht_volgt_factuur:
 wow
 
 such test_aangifte_telt_factuur_btw:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_x", "100.00")])
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_x", "100.00")])
     such posten = s.laad("journaal", [])
     amaze btw.specificatie(posten, 2026, 3)["btw_per_rubriek"]["1a"] == dec("17.36")
     such tegen = journaal.bewaar(s, journaal.storno_post(posten[0], "2026-07-20"))
     amaze btw.post_effect(tegen) == dec("-17.36")
     amaze btw.specificatie(s.laad("journaal", []), 2026, 3)["btw_per_rubriek"]["1a"] == dec("0")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_refund_spiegelt_factuur_btw:
-    such r = {"id": "re_x", "status": "refunded", "amount": {"value": "100.00", "currency": "EUR"}, "createdAt": "2026-07-20T10:00:00+00:00"}
-    such p = mollie.refund_naar_post(r)
+    such p = mollie.refund_naar_post(voorbeeld_mollie.refund("re_x", "100.00"))
     amaze journaal.balans_klopt(p["regels"])
     amaze len(p["regels"]) == 3
     amaze dec(p["regels"][2]["debet"]) == dec("17.36")
@@ -125,28 +102,28 @@ such test_refund_spiegelt_factuur_btw:
 wow
 
 such test_refund_idempotent:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
-    such lijst = [refund_sample("re_1")]
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+    such lijst = [voorbeeld_mollie.refund("re_1")]
     such een = mollie.boek_refund_lijst(s, lijst)
     amaze een["geboekt"] == 1
     such twee = mollie.boek_refund_lijst(s, lijst)
     amaze twee["geboekt"] == 0
     amaze twee["overgeslagen"] == 1
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 # Mollie laat amountRefunded weg bij betalingen zonder (mogelijke) refund.
 such test_zonder_amount_refunded:
-    such s = verse_store()
-    such b = betaling("tr_1", "12.10")
+    such s = fixtures.verse_store(NAAM)
+    such b = voorbeeld_mollie.betaling("tr_1", "12.10")
     b.remove("amountRefunded")
     amaze mollie.boek_betalingen(s, [b])["geboekt"] == 1
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such betaling_op much id, paid_at:
-    such b = betaling(id, "12.10")
+    such b = voorbeeld_mollie.betaling(id, "12.10")
     b["paidAt"] = paid_at
     return b
 wow
@@ -160,15 +137,15 @@ such boekingen_per_id much s:
 wow
 
 such test_ingediend_tijdvak_boekt_in_open_tijdvak:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     s.bewaar("aangiften", [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
     such lijst = [betaling_op("tr_11", "2026-10-22T10:00:00+00:00"), betaling_op("tr_10", "2026-09-30T21:30:00+00:00"), betaling_op("tr_12", "2026-10-01T10:00:00+00:00")]
     such res = mollie.boek_betalingen(s, lijst)
     amaze res["geboekt"] == 3
     amaze res["verschoven"] == ["tr_10"]
     amaze res["vergrendeld"] == []
-    such refund = {"id": "re_9", "status": "refunded", "amount": {"value": "12.10", "currency": "EUR"}, "createdAt": "2026-10-23T10:00:00+00:00"}
-    such oud = {"id": "re_8", "status": "refunded", "amount": {"value": "12.10", "currency": "EUR"}, "createdAt": "2026-09-20T10:00:00+00:00"}
+    such refund = voorbeeld_mollie.refund("re_9", "12.10", "2026-10-23T10:00:00+00:00")
+    such oud = voorbeeld_mollie.refund("re_8", "12.10", "2026-09-20T10:00:00+00:00")
     such rres = mollie.boek_refund_lijst(s, [refund, oud])
     amaze rres["geboekt"] == 2
     amaze rres["verschoven"] == ["re_8"]
@@ -185,11 +162,11 @@ such test_ingediend_tijdvak_boekt_in_open_tijdvak:
     amaze opnieuw["geboekt"] == 0
     amaze opnieuw["verschoven"] == []
     amaze mollie.boek_refund_lijst(s, [refund, oud])["verschoven"] == []
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_vandaag_ook_ingediend_slaat_over:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     such vd = datum.vandaag()
     such tv = "Q{datum.kwartaal(vd)}"
     s.bewaar("aangiften", [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}, {"jaar": datum.jaar(vd), "tijdvak": tv, "status": "ingediend"}])
@@ -197,7 +174,7 @@ such test_vandaag_ook_ingediend_slaat_over:
     amaze res["geboekt"] == 0
     amaze res["vergrendeld"] == ["tr_10"]
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such in_usd much b:
@@ -205,66 +182,58 @@ such in_usd much b:
     return b
 wow
 
-such audit_regels much actie:
-    such uit = []
-    for r in strings.split(fetch.read(fetch.join(TMPMAP, "audit.dsonl")), "\n"):
-        if actie in r:
-            uit.append(r)
-    return uit
-wow
-
 such test_usd_betaling_geweigerd:
-    such s = verse_store()
-    such res = mollie.boek_betalingen(s, [in_usd(betaling("tr_u", "25.00"))])
+    such s = fixtures.verse_store(NAAM)
+    such res = mollie.boek_betalingen(s, [in_usd(voorbeeld_mollie.betaling("tr_u", "25.00"))])
     amaze res["geboekt"] == 0
     amaze res["geweigerd"] == ["tr_u (USD 25.00)"]
     amaze len(s.laad("journaal", [])) == 0
-    amaze len(audit_regels("mollie-geweigerd")) == 1
-    such opnieuw = mollie.boek_betalingen(s, [in_usd(betaling("tr_u", "25.00"))])
+    amaze len(fixtures.audit_regels(s, "mollie-geweigerd")) == 1
+    such opnieuw = mollie.boek_betalingen(s, [in_usd(voorbeeld_mollie.betaling("tr_u", "25.00"))])
     amaze opnieuw["geweigerd"] == ["tr_u (USD 25.00)"]
-    amaze len(audit_regels("mollie-geweigerd")) == 2
-    schoon()
+    amaze len(fixtures.audit_regels(s, "mollie-geweigerd")) == 2
+    fixtures.schoon(NAAM)
 wow
 
 such test_usd_refund_geweigerd:
-    such s = verse_store()
-    such res = mollie.boek_refund_lijst(s, [in_usd(refund_sample("re_u"))])
+    such s = fixtures.verse_store(NAAM)
+    such res = mollie.boek_refund_lijst(s, [in_usd(voorbeeld_mollie.refund("re_u"))])
     amaze res["geboekt"] == 0
     amaze res["geweigerd"] == ["re_u (USD 12.10)"]
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_ontbrekende_valuta_geweigerd:
-    such b = betaling("tr_x", "12.10")
+    such b = voorbeeld_mollie.betaling("tr_x", "12.10")
     b["amount"] = {"value": "12.10"}
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     amaze mollie.boek_betalingen(s, [b])["geweigerd"] == ["tr_x (? 12.10)"]
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_naar_post_weigert_vreemde_valuta:
     such gebonkt = false
     pls
-        mollie.betaling_naar_post(in_usd(betaling("tr_u", "25.00")))
+        mollie.betaling_naar_post(in_usd(voorbeeld_mollie.betaling("tr_u", "25.00")))
     oh no err!
         very gebonkt = true
     amaze gebonkt
     very gebonkt = false
     pls
-        mollie.refund_naar_post(in_usd(refund_sample("re_u")))
+        mollie.refund_naar_post(in_usd(voorbeeld_mollie.refund("re_u")))
     oh no err!
         very gebonkt = true
     amaze gebonkt
 wow
 
 such test_gemengde_batch_boekt_eur:
-    such s = verse_store()
-    such lijst = [betaling("tr_1", "12.10"), in_usd(betaling("tr_u", "25.00")), betaling("tr_2", "24.20")]
+    such s = fixtures.verse_store(NAAM)
+    such lijst = [voorbeeld_mollie.betaling("tr_1", "12.10"), in_usd(voorbeeld_mollie.betaling("tr_u", "25.00")), voorbeeld_mollie.betaling("tr_2", "24.20")]
     such res = mollie.boek_betalingen(s, lijst)
     amaze res["geboekt"] == 2
     amaze res["geweigerd"] == ["tr_u (USD 25.00)"]
-    such rres = mollie.boek_refund_lijst(s, [refund_sample("re_1"), in_usd(refund_sample("re_u"))])
+    such rres = mollie.boek_refund_lijst(s, [voorbeeld_mollie.refund("re_1"), in_usd(voorbeeld_mollie.refund("re_u"))])
     amaze rres["geboekt"] == 1
     amaze rres["geweigerd"] == ["re_u (USD 12.10)"]
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 3)
@@ -272,59 +241,45 @@ such test_gemengde_batch_boekt_eur:
     amaze r["rubrieken"]["1a"]["btw"] == 4
     amaze mollie.boek_betalingen(s, lijst)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 3
-    schoon()
-wow
-
-# Direct via de store: deactiveer weigert een systeemrekening.
-such zet_actief much s, nummer, actief:
-    such lijst = s.laad("rekeningen", [])
-    rekeningen.zoek(lijst, nummer)["actief"] = actief
-    s.bewaar("rekeningen", lijst)
+    fixtures.schoon(NAAM)
 wow
 
 such test_geweigerde_post_blokkeert_batch_niet:
-    such s = verse_store()
-    zet_actief(s, "8000", false)
-    such lijst = [betaling("tr_1", "12.10"), betaling("tr_2", "24.20")]
+    such s = fixtures.verse_store(NAAM)
+    fixtures.forceer_rekening_actief(s, "8000", false)
+    such lijst = [voorbeeld_mollie.betaling("tr_1", "12.10"), voorbeeld_mollie.betaling("tr_2", "24.20")]
     such res = mollie.boek_betalingen(s, lijst)
     amaze res["geboekt"] == 0
     amaze res["mislukt"] == ["tr_1 (rekening is inactief: 8000)", "tr_2 (rekening is inactief: 8000)"]
-    amaze len(audit_regels("mollie-mislukt")) == 2
-    zet_actief(s, "8000", true)
+    amaze len(fixtures.audit_regels(s, "mollie-mislukt")) == 2
+    fixtures.forceer_rekening_actief(s, "8000", true)
     such opnieuw = mollie.boek_betalingen(s, lijst)
     amaze opnieuw["geboekt"] == 2
     amaze opnieuw["mislukt"] == []
-    such nul = refund_sample("re_0")
+    such nul = voorbeeld_mollie.refund("re_0")
     nul["amount"] = {"value": "0.00", "currency": "EUR"}
-    such rres = mollie.boek_refund_lijst(s, [nul, refund_sample("re_1")])
+    such rres = mollie.boek_refund_lijst(s, [nul, voorbeeld_mollie.refund("re_1")])
     amaze rres["geboekt"] == 1
     amaze rres["overgeslagen"] == 1
     amaze rres["mislukt"] == []
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 3)
     amaze r["rubrieken"]["1a"]["bedrag"] == 20
     amaze r["rubrieken"]["1a"]["btw"] == 4
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_betaling_van_nul_overgeslagen:
-    such s = verse_store()
-    such res = mollie.boek_betalingen(s, [betaling("tr_0", "0.00"), betaling("tr_1", "12.10")])
+    such s = fixtures.verse_store(NAAM)
+    such res = mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_0", "0.00"), voorbeeld_mollie.betaling("tr_1", "12.10")])
     amaze res["geboekt"] == 1
     amaze res["overgeslagen"] == 1
     amaze res["mislukt"] == []
     amaze len(s.laad("journaal", [])) == 1
-    schoon()
-wow
-
-so NEP_PAGINAS = {"p1": {"_embedded": {"payments": [{"id": "tr_3"}, {"id": "tr_2"}]}, "_links": {"next": {"href": "p2"}}}, "p2": {"_embedded": {"payments": [{"id": "tr_1"}]}, "_links": {"next": none}}, "lus": {"_embedded": {"payments": []}, "_links": {"next": {"href": "lus"}}}}
-
-such nep_mollie much key, url:
-    amaze key == "k"
-    return NEP_PAGINAS[url]
+    fixtures.schoon(NAAM)
 wow
 
 such test_haal_alle_volgt_next:
-    such lijst = mollie.haal_alle(nep_mollie, "k", "p1", "payments")
+    such lijst = mollie.haal_alle(fakes.NepMollie(fakes.MOLLIE_PAGINAS).haal, "k", "p1", "payments")
     such ids = []
     for b in lijst:
         ids.append(b["id"])
@@ -334,33 +289,17 @@ wow
 such test_volgende_url:
     such enkel = {"_embedded": {"refunds": [{"id": "re_1"}]}}
     amaze mollie.volgende_url(enkel) == none
-    amaze mollie.volgende_url(NEP_PAGINAS["p2"]) == none
-    amaze mollie.volgende_url(NEP_PAGINAS["p1"]) == "p2"
+    amaze mollie.volgende_url(fakes.MOLLIE_PAGINAS["p2"]) == none
+    amaze mollie.volgende_url(fakes.MOLLIE_PAGINAS["p1"]) == "p2"
 wow
 
 such test_haal_alle_paginacap_bonkt:
     such gebonkt = false
     pls
-        mollie.haal_alle(nep_mollie, "k", "lus", "payments")
+        mollie.haal_alle(fakes.NepMollie(fakes.MOLLIE_PAGINAS).haal, "k", "lus", "payments")
     oh no err!
         very gebonkt = "200 pagina" in err.message
     amaze gebonkt
-wow
-
-such haal_fout much key, url:
-    pls
-        mollie.haal_json(key, url)
-    oh no err!
-        return err
-    return none
-wow
-
-such antwoord_fout much resp:
-    pls
-        mollie.lees_antwoord(resp)
-    oh no err!
-        return err
-    return none
 wow
 
 such test_lees_antwoord_parset_json:
@@ -369,30 +308,39 @@ such test_lees_antwoord_parset_json:
 wow
 
 such test_lees_antwoord_status_bonkt:
-    such err = antwoord_fout({"status": 401, "body": "\{\}"})
+    such lees_401:
+        mollie.lees_antwoord({"status": 401, "body": "\{\}"})
+    wow
+    such err = fixtures.vang(lees_401)
     amaze err.type == "Bonk"
     amaze err.message == "Mollie API gaf status 401"
 wow
 
 such test_lees_antwoord_ongeldige_json_bonkt:
     for body in ["<html>storing</html>", ""]:
-        such err = antwoord_fout({"status": 200, "body": body})
+        such lees:
+            mollie.lees_antwoord({"status": 200, "body": body})
+        wow
+        such err = fixtures.vang(lees)
         amaze err.type == "Bonk"
         amaze err.message == "ongeldig antwoord van Mollie"
 wow
 
 such test_onbereikbaar_bonkt_zonder_url:
-    such err = haal_fout("k", "http://127.0.0.1:1/v2/payments")
+    such haal:
+        mollie.haal_json("k", "http://127.0.0.1:1/v2/payments")
+    wow
+    such err = fixtures.vang(haal)
     amaze err.type == "Bonk"
     amaze err.message == "Mollie is niet bereikbaar"
 wow
 
 such test_sync_handler_zonder_key_geeft_400:
-    such s = verse_store()
-    such resp = mollie_h.sync({"ctx": {"store": s, "config": {"mollie_key": none}}})
+    such s = fixtures.verse_store(NAAM)
+    such resp = mollie_h.sync(fixtures.req(s, "POST", "/mollie/sync"))
     amaze resp["status"] == 400
     amaze strings.contains(resp["body"], "geen MOLLIE_API_KEY geconfigureerd")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such post_met much s, veld, waarde:
@@ -403,31 +351,29 @@ such post_met much s, veld, waarde:
 wow
 
 such storno_fout much s, post_id:
-    such fout = ""
-    pls
+    such storneer:
         journaal.storneer(s, post_id, "2026-07-25")
-    oh no err!
-        very fout = err.message
-    return fout
+    wow
+    return fixtures.fout_van(storneer)
 wow
 
 such test_refund_post_linkt_betaal_post:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
-    such r = refund_sample("re_1")
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+    such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     such rp = post_met(s, "mollie_refund_id", "re_1")
     amaze rp["refund_van"] == bp["id"]
     amaze not bp.has("refund_van")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_terugbetaalde_post_niet_storneerbaar:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
-    such r = refund_sample("re_1")
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+    such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
     such bp = post_met(s, "mollie_payment_id", "tr_1")
@@ -437,66 +383,66 @@ such test_terugbetaalde_post_niet_storneerbaar:
     amaze len(s.laad("journaal", [])) == 2
     such rub = btw.rubrieken(s.laad("journaal", []), 2026, 3)
     amaze rub["rubrieken"]["1a"]["bedrag"] == 0
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 # Elke geboekte refund blokkeert, ook een gedeeltelijke: de rest corrigeer je met een memoriaalpost.
 such test_deels_terugbetaalde_post_niet_storneerbaar:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "121.00")])
-    such r = refund_sample("re_1")
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "121.00")])
+    such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     amaze "terugbetaald" in storno_fout(s, bp["id"])
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_mollie_post_zonder_refund_storneerbaar:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10"), betaling("tr_2", "12.10")])
-    such r = refund_sample("re_1")
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10"), voorbeeld_mollie.betaling("tr_2", "12.10")])
+    such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
     such bp = post_met(s, "mollie_payment_id", "tr_2")
-    amaze storno_fout(s, bp["id"]) == ""
+    amaze storno_fout(s, bp["id"]) == none
     amaze post_met(s, "storno_van", bp["id"]) != none
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such refund_voor much id, payment_id, waarde:
-    such r = refund_sample(id)
+    such r = voorbeeld_mollie.refund(id)
     r["paymentId"] = payment_id
     r["amount"] = {"value": waarde, "currency": "EUR"}
     return r
 wow
 
 such test_refund_voor_betaal_post_wordt_later_gekoppeld:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     mollie.boek_refund_lijst(s, [refund_voor("re_1", "tr_1", "12.10")])
     such rp = post_met(s, "mollie_refund_id", "re_1")
     amaze rp["refund_payment_id"] == "tr_1"
     amaze not rp.has("refund_van")
-    amaze mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])["geboekt"] == 1
+    amaze mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])["geboekt"] == 1
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     amaze bp["terugbetaald_via"] == [rp["id"]]
     amaze "terugbetaald via refund-post {rp["id"]}" in storno_fout(s, bp["id"])
-    such opnieuw = mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
+    such opnieuw = mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
     amaze opnieuw["geboekt"] == 0
     amaze mollie.boek_refund_lijst(s, [refund_voor("re_1", "tr_1", "12.10")])["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 2
     such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
     amaze strings.contains(h, "<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 # De link komt op de nieuwe betaal-post, niet op de vergrendelde refund-post.
 such test_late_koppeling_muteert_vergrendelde_refund_niet:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     mollie.boek_refund_lijst(s, [refund_voor("re_1", "tr_1", "6.05"), refund_voor("re_2", "tr_1", "6.05")])
     such voor = s.laad("journaal", [])
     s.bewaar("aangiften", [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
-    such res = mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
+    such res = mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
     amaze res["verschoven"] == ["tr_1"]
     such na = s.laad("journaal", [])
     amaze na[0] == voor[0]
@@ -504,41 +450,36 @@ such test_late_koppeling_muteert_vergrendelde_refund_niet:
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     amaze bp["terugbetaald_via"] == [voor[0]["id"], voor[1]["id"]]
     amaze "terugbetaald" in storno_fout(s, bp["id"])
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_refund_post_niet_storneerbaar:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
     mollie.boek_refund_lijst(s, [refund_voor("re_1", "tr_1", "12.10")])
     such rp = post_met(s, "mollie_refund_id", "re_1")
     amaze storno_fout(s, rp["id"]) == "post {rp["id"]} is een Mollie-refund en kan niet gestorneerd worden"
     amaze len(s.laad("journaal", [])) == 2
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_refund_van_nul_overgeslagen:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     such res = mollie.boek_refund_lijst(s, [refund_voor("re_0", "tr_1", "0.00")])
     amaze res["geboekt"] == 0
     amaze res["overgeslagen"] == 1
     amaze res["mislukt"] == []
-    amaze len(audit_regels("mollie-mislukt")) == 0
+    amaze len(fixtures.audit_regels(s, "mollie-mislukt")) == 0
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
-wow
-
-so KAPOTTE_PAGINAS = {"leeg": {"count": 0}, "ander_soort": {"_embedded": {"refunds": []}}, "tekst": {"_embedded": "x"}, "lijst": []}
-
-such nep_kapot much key, url:
-    return KAPOTTE_PAGINAS[url]
+    fixtures.schoon(NAAM)
 wow
 
 such test_haal_alle_zonder_embedded_bonkt:
-    for url in KAPOTTE_PAGINAS:
+    such nep = fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS)
+    for url in fakes.KAPOTTE_MOLLIE_PAGINAS:
         such fout = ""
         pls
-            mollie.haal_alle(nep_kapot, "k", url, "payments")
+            mollie.haal_alle(nep.haal, "k", url, "payments")
         oh no err!
             very fout = err.message
         amaze fout == "ongeldig antwoord van Mollie"
@@ -550,132 +491,127 @@ such test_volgende_url_onverwachte_vorm:
 wow
 
 such test_kapotte_payment_blokkeert_batch_niet:
-    such s = verse_store()
-    such zonder_amount = betaling("tr_a", "12.10")
+    such s = fixtures.verse_store(NAAM)
+    such zonder_amount = voorbeeld_mollie.betaling("tr_a", "12.10")
     zonder_amount.remove("amount")
-    such kapot_bedrag = betaling("tr_b", "abc")
-    such zonder_paid_at = betaling("tr_c", "12.10")
+    such kapot_bedrag = voorbeeld_mollie.betaling("tr_b", "abc")
+    such zonder_paid_at = voorbeeld_mollie.betaling("tr_c", "12.10")
     zonder_paid_at["paidAt"] = none
-    such zonder_oms = betaling("tr_d", "12.10")
+    such zonder_oms = voorbeeld_mollie.betaling("tr_d", "12.10")
     zonder_oms.remove("description")
-    such zonder_id = betaling("tr_e", "12.10")
+    such zonder_id = voorbeeld_mollie.betaling("tr_e", "12.10")
     zonder_id.remove("id")
-    such lijst = [zonder_amount, kapot_bedrag, zonder_paid_at, zonder_oms, zonder_id, "geen object", betaling("tr_1", "12.10")]
+    such lijst = [zonder_amount, kapot_bedrag, zonder_paid_at, zonder_oms, zonder_id, "geen object", voorbeeld_mollie.betaling("tr_1", "12.10")]
     such res = mollie.boek_betalingen(s, lijst)
     amaze res["geboekt"] == 1
     amaze res["mislukt"] == ["tr_a (ongeldig antwoord van Mollie: amount ontbreekt of is ongeldig)", "tr_b (ongeldig antwoord van Mollie: amount ontbreekt of is ongeldig)", "tr_c (ongeldig antwoord van Mollie: paidAt ontbreekt of is ongeldig)", "tr_d (ongeldig antwoord van Mollie: description ontbreekt of is ongeldig)", "? (ongeldig antwoord van Mollie: id of status ontbreekt)", "? (ongeldig antwoord van Mollie: id of status ontbreekt)"]
-    amaze len(audit_regels("mollie-mislukt")) == 6
+    amaze len(fixtures.audit_regels(s, "mollie-mislukt")) == 6
     amaze len(s.laad("journaal", [])) == 1
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_kapotte_refund_blokkeert_batch_niet:
-    such s = verse_store()
-    such zonder_datum = refund_sample("re_a")
+    such s = fixtures.verse_store(NAAM)
+    such zonder_datum = voorbeeld_mollie.refund("re_a")
     zonder_datum["createdAt"] = "gisteren"
-    such zonder_status = refund_sample("re_b")
+    such zonder_status = voorbeeld_mollie.refund("re_b")
     zonder_status.remove("status")
-    such res = mollie.boek_refund_lijst(s, [zonder_datum, zonder_status, refund_sample("re_1")])
+    such res = mollie.boek_refund_lijst(s, [zonder_datum, zonder_status, voorbeeld_mollie.refund("re_1")])
     amaze res["geboekt"] == 1
     amaze res["mislukt"] == ["re_a (ongeldig antwoord van Mollie: createdAt ontbreekt of is ongeldig)", "re_b (ongeldig antwoord van Mollie: id of status ontbreekt)"]
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_inkomsten_toont_refund_negatief_met_payment:
-    such s = verse_store()
-    mollie.boek_betalingen(s, [betaling("tr_1", "12.10")])
-    such r = refund_sample("re_1")
+    such s = fixtures.verse_store(NAAM)
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+    such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
     such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
     amaze strings.contains(h, "<td>SaaS abonnement</td><td class=\"num\">12,10</td><td>tr_1</td>")
     amaze strings.contains(h, "<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_overzicht_laatste_sync:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     amaze "<p>Nog niet gesynct.</p>" in mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
     mollie.onthoud_sync(s)
     such d = datum.vandaag()
     amaze "<p>Laatste Mollie-sync: {d}.</p>" in mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_dubbele_payment_in_een_batch_eenmaal_geboekt:
-    such s = verse_store()
-    such res = mollie.boek_betalingen(s, [betaling("tr_1", "12.10"), betaling("tr_1", "12.10"), betaling("tr_2", "24.20")])
+    such s = fixtures.verse_store(NAAM)
+    such res = mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10"), voorbeeld_mollie.betaling("tr_1", "12.10"), voorbeeld_mollie.betaling("tr_2", "24.20")])
     amaze res["geboekt"] == 2
     amaze res["overgeslagen"] == 1
     such lijst = s.laad("journaal", [])
     amaze len(lijst) == 2
     amaze lijst[0]["id"] == "j-1"
     amaze lijst[1]["id"] == "j-2"
-    amaze len(audit_regels("\"aangemaakt\"")) == 2
-    schoon()
+    amaze len(fixtures.audit_regels(s, "\"aangemaakt\"")) == 2
+    fixtures.schoon(NAAM)
 wow
 
 such test_afgehandeld_item_overgeslagen:
-    such s = verse_store()
-    such lijst = [in_usd(betaling("tr_u", "25.00")), in_usd(betaling("tr_v", "30.00"))]
+    such s = fixtures.verse_store(NAAM)
+    such lijst = [in_usd(voorbeeld_mollie.betaling("tr_u", "25.00")), in_usd(voorbeeld_mollie.betaling("tr_v", "30.00"))]
     amaze len(mollie.boek_betalingen(s, lijst)["geweigerd"]) == 2
     amaze mollie.markeer_afgehandeld(s, "mollie-payment", "tr_u")
     such res = mollie.boek_betalingen(s, lijst)
     amaze res["geweigerd"] == ["tr_v (USD 30.00)"]
     amaze res["geweigerd_items"] == [{"soort": "mollie-payment", "id": "tr_v", "bedrag": "USD 30.00"}]
     amaze res["overgeslagen"] == 1
-    amaze len(audit_regels("mollie-geweigerd")) == 3
+    amaze len(fixtures.audit_regels(s, "mollie-geweigerd")) == 3
     amaze len(s.laad("journaal", [])) == 0
     amaze mollie.markeer_afgehandeld(s, "mollie-refund", "re_u")
-    amaze mollie.boek_refund_lijst(s, [in_usd(refund_sample("re_u"))])["geweigerd"] == []
-    schoon()
+    amaze mollie.boek_refund_lijst(s, [in_usd(voorbeeld_mollie.refund("re_u"))])["geweigerd"] == []
+    fixtures.schoon(NAAM)
 wow
 
 such test_markeer_afgehandeld_idempotent:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     amaze mollie.markeer_afgehandeld(s, "mollie-payment", "tr_u")
     amaze not mollie.markeer_afgehandeld(s, "mollie-payment", "tr_u")
     amaze len(mollie.afgehandeld(s)) == 1
     amaze mollie.afgehandeld(s)[0]["datum"] == datum.vandaag()
-    such regels = audit_regels("mollie-afgehandeld")
+    such regels = fixtures.audit_regels(s, "mollie-afgehandeld")
     amaze len(regels) == 1
     amaze "tr_u" in regels[0]
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such markeer_fout much s, soort, id:
-    pls
+    such markeer:
         mollie.markeer_afgehandeld(s, soort, id)
-    oh no err!
-        return err.message
-    return ""
+    wow
+    return fixtures.fout_van(markeer)
 wow
 
 such test_markeer_afgehandeld_valideert:
-    such s = verse_store()
+    such s = fixtures.verse_store(NAAM)
     amaze markeer_fout(s, "mollie-chargeback", "tr_u") == "onbekend soort Mollie-item"
     amaze markeer_fout(s, "mollie-payment", "") == "ongeldig Mollie-id"
     amaze markeer_fout(s, "mollie-payment", "<b>x</b>") == "ongeldig Mollie-id"
     amaze markeer_fout(s, "mollie-payment", "t" * 65) == "ongeldig Mollie-id"
     amaze mollie.afgehandeld(s) == []
-    schoon()
-wow
-
-such afhandel_req much s, body:
-    return {"body": body, "ctx": {"store": s, "config": {"mollie_key": none}}}
+    fixtures.schoon(NAAM)
 wow
 
 such test_afgehandeld_handler:
-    such s = verse_store()
-    such resp = mollie_h.markeer_afgehandeld(afhandel_req(s, "soort=mollie-payment&id=tr_u"))
+    such s = fixtures.verse_store(NAAM)
+    such resp = mollie_h.markeer_afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=tr_u"))
     amaze resp["status"] == 200
     amaze "tr_u is als afgehandeld gemarkeerd." in resp["body"]
     amaze "<td>mollie-payment</td><td>tr_u</td>" in resp["body"]
-    such fout = mollie_h.markeer_afgehandeld(afhandel_req(s, "soort=mollie-payment&id=%3Cb%3E"))
+    such fout = mollie_h.markeer_afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=%3Cb%3E"))
     amaze fout["status"] == 400
     amaze "ongeldig Mollie-id" in fout["body"]
     amaze "<b>" not in fout["body"]
-    schoon()
+    fixtures.schoon(NAAM)
 wow
 
 such test_afhandel_formulier_escapet:
