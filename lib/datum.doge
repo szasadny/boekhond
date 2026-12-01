@@ -4,6 +4,16 @@ so nap
 
 so TIJDZONE = "Europe/Amsterdam"
 so MAAND_DAGEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+so MAANDEN_KORT = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+so DATUM_ONTBREEKT = "datum ontbreekt"
+so ONGELDIGE_MAAND = "ongeldige maand"
+
+# De enige plek die de echte klok leest; tests geven een object met dezelfde nu() mee.
+many Klok:
+    such nu:
+        return nap.now()
+    wow
+wow
 
 such pad2 much n:
     if n < 10:
@@ -37,7 +47,7 @@ wow
 
 such controleer much d:
     if d == none or d == "":
-        bonk "datum ontbreekt"
+        bonk DATUM_ONTBREEKT
     if not is_geldig(d):
         bonk "ongeldige datum (JJJJ-MM-DD): {d}"
 wow
@@ -85,12 +95,35 @@ such kwartaal_grenzen much j, kw:
     return [start, eind]
 wow
 
+such kwartaal_nummer much j, kw:
+    return j * 4 + (kw - 1)
+wow
+
+such uit_kwartaal_nummer much n:
+    return [n // 4, n % 4 + 1]
+wow
+
+such kwartaal_label much j, kw:
+    return "Q{kw}-{j}"
+wow
+
 such laatste_dag_van_maand much j, m:
     return "{j}-{pad2(m)}-{pad2(dagen_in_maand(j, m))}"
 wow
 
+such maand_kort much m:
+    if m < 1 or m > 12:
+        bonk ONGELDIGE_MAAND
+    return MAANDEN_KORT[m - 1]
+wow
+
 such sleutel much d:
     return jaar(d) * 10000 + maand(d) * 100 + dag(d)
+wow
+
+# Geen geldige datum bij 29 februari, wel een correcte vergelijkingssleutel.
+such jaar_later_sleutel much d:
+    return sleutel(d) + 10000
 wow
 
 such lokale_stempel much utc_secs:
@@ -106,8 +139,9 @@ such lokale_datum much iso:
     return lokale_stempel(secs)[0:10]
 wow
 
-such vandaag:
-    return lokale_stempel(nap.now())[0:10]
+such vandaag much klok = none:
+    such k = Klok() if klok == none else klok
+    return lokale_stempel(k.nu())[0:10]
 wow
 
 # Offset op de geschatte UTC-tijd, niet op lokaal zelf: rond een wissel verschillen die twee.
@@ -128,6 +162,6 @@ such seconden_tot_uur_vanaf much utc_secs, doeluur:
 wow
 
 such seconden_tot_uur much doeluur:
-    return seconden_tot_uur_vanaf(nap.now(), doeluur)
+    return seconden_tot_uur_vanaf(Klok().nu(), doeluur)
 wow
 wow
