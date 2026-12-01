@@ -1,0 +1,113 @@
+so fetch
+so strings
+so hunt
+so "../../app/services/bijlagen.doge"
+
+so DJS = "static/djs/boekhond.djs"
+so DOGE_VERSIE = ".doge-versie"
+so NVMRC = ".nvmrc"
+so DOCKERFILE = "Dockerfile"
+so CI = ".github/workflows/ci.yml"
+so COMPOSE = "docker-compose.yml"
+so ENV_VOORBEELD = ".env.example"
+so MAIN = "main.doge"
+so ROOKTEST = "scripts/rooktest.sh"
+
+such lees much pad:
+    amaze fetch.exists(pad), "{pad} ontbreekt; maak het bestand aan"
+    return fetch.read(pad)
+wow
+
+such groep much patroon, tekst, bron:
+    such m = hunt.groups(patroon, tekst)
+    amaze m != none, "{bron}: patroon {patroon} niet gevonden; pas {bron} of deze guard aan"
+    return m[1]
+wow
+
+such alle_groepen much patroon, tekst:
+    such uit = []
+    for heel in hunt.find_all(patroon, tekst):
+        uit.append(hunt.groups(patroon, heel)[1])
+    return uit
+wow
+
+such js_lijst much tekst:
+    such uit = []
+    for stuk in strings.split(tekst, ","):
+        such s = strings.trim(stuk)
+        if s != "":
+            uit.append(s[1:len(s) - 1])
+    return uit
+wow
+
+such get_routes_zonder_param:
+    such uit = []
+    for pad in alle_groepen("voeg_toe\\(\"GET\", \"([^\"]+)\"", lees(MAIN)):
+        if not strings.contains(pad, "\{"):
+            uit.append(pad)
+    return uit
+wow
+
+such rooktest_routes:
+    such uit = []
+    such binnen = false
+    for regel in strings.split(lees(ROOKTEST), "\n"):
+        such r = strings.trim(regel)
+        if r == "GET_ROUTES=(":
+            very binnen = true
+        elif binnen and r == ")":
+            bork
+        elif binnen and r != "":
+            uit.append(r)
+    return uit
+wow
+
+such test_upload_limieten_gelijk_in_djs:
+    such djs = lees(DJS)
+    such ext = js_lijst(groep("var TOEGESTANE_EXT = \\[([^\\]]*)\\]", djs, DJS))
+    amaze ext == bijlagen.TOEGESTANE_EXT, "TOEGESTANE_EXT in {DJS} is {ext}, bijlagen.doge zegt {bijlagen.TOEGESTANE_EXT}; pas {DJS} aan"
+    such max = int(groep("var MAX_BYTES = ([0-9]+)", djs, DJS))
+    amaze max == bijlagen.MAX_BYTES, "MAX_BYTES in {DJS} is {max}, bijlagen.doge zegt {bijlagen.MAX_BYTES}; pas {DJS} aan"
+wow
+
+such test_doge_versie_formaat:
+    such regel = strings.trim(lees(DOGE_VERSIE))
+    amaze hunt.test("^[0-9]+\\.[0-9]+\\.[0-9]+ [0-9a-f]\{64\}$", regel), "{DOGE_VERSIE} moet '<semver> <sha256 in 64 hex>' zijn, is '{regel}'; pas {DOGE_VERSIE} aan"
+wow
+
+such test_doge_versie_enige_bron:
+    for pad in [DOCKERFILE, CI]:
+        such tekst = lees(pad)
+        amaze strings.contains(tekst, DOGE_VERSIE), "{pad} verwijst niet naar {DOGE_VERSIE}; lees de doge-versie daaruit"
+        amaze not strings.contains(tekst, "--version 0."), "{pad} bevat een vaste '--version 0.'; lees de versie uit {DOGE_VERSIE}"
+        amaze not strings.contains(tekst, "doge-v0."), "{pad} bevat een vaste 'doge-v0.'; lees de versie uit {DOGE_VERSIE}"
+wow
+
+such test_node_major_gelijk:
+    such nvmrc = strings.trim(lees(NVMRC))
+    such docker = groep("FROM node:([0-9]+)", lees(DOCKERFILE), DOCKERFILE)
+    amaze nvmrc == docker, "{NVMRC} zegt node {nvmrc}, {DOCKERFILE} gebruikt node:{docker}; pas een van beide aan"
+wow
+
+such test_poort_overal_gelijk:
+    such dockerfile = lees(DOCKERFILE)
+    such poorten = [["{DOCKERFILE} EXPOSE", groep("EXPOSE ([0-9]+)", dockerfile, DOCKERFILE)], ["{DOCKERFILE} HEALTHCHECK", groep("POORT:-([0-9]+)", dockerfile, DOCKERFILE)], [ENV_VOORBEELD, groep("(?m)^POORT=([0-9]+)", lees(ENV_VOORBEELD), ENV_VOORBEELD)], [MAIN, groep("poort = \"([0-9]+)\"", lees(MAIN), MAIN)]]
+    such compose = alle_groepen("POORT:-([0-9]+)", lees(COMPOSE))
+    amaze len(compose) > 0, "{COMPOSE} noemt geen POORT-default; pas {COMPOSE} aan"
+    for p in compose:
+        poorten.append([COMPOSE, p])
+    such verwacht = poorten[0][1]
+    for bron in poorten:
+        amaze bron[1] == verwacht, "poort in {bron[0]} is {bron[1]}, verwacht {verwacht}; maak de poort overal gelijk"
+wow
+
+such test_rooktest_dekt_get_routes:
+    such rook = rooktest_routes()
+    amaze len(rook) > 0, "geen GET_ROUTES-array in {ROOKTEST}; pas {ROOKTEST} aan"
+    such routes = get_routes_zonder_param()
+    for pad in routes:
+        amaze rook.contains(pad), "GET {pad} staat niet in GET_ROUTES van {ROOKTEST}; voeg hem toe"
+    for pad in rook:
+        amaze routes.contains(pad), "GET_ROUTES in {ROOKTEST} noemt {pad}, maar {MAIN} heeft die GET-route niet; haal hem weg"
+wow
+wow

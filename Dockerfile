@@ -1,7 +1,24 @@
 # Build: doge transpileert naar Rust, dus de build-stage heeft de Rust-toolchain nodig.
 FROM rust:slim AS build
-RUN cargo install dogelang --version 0.3.6
+ARG TARGETARCH
 WORKDIR /app
+COPY .doge-versie ./
+# Alleen voor x86_64-linux bestaat een release-binary; elders bouwt cargo dezelfde versie.
+RUN set -eu; \
+    set -- $(cat .doge-versie); versie="$1"; hash="$2"; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    if [ "$arch" = "amd64" ]; then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends curl ca-certificates; \
+        rm -rf /var/lib/apt/lists/*; \
+        asset="doge-v${versie}-x86_64-unknown-linux-gnu.tar.gz"; \
+        curl -fsSL -o "/tmp/${asset}" "https://github.com/DogeLanguage/doge/releases/download/v${versie}/${asset}"; \
+        echo "${hash}  /tmp/${asset}" | sha256sum -c -; \
+        tar -xzf "/tmp/${asset}" -C /usr/local/bin doge; \
+        rm "/tmp/${asset}"; \
+    else \
+        cargo install dogelang --version "$versie" --locked; \
+    fi
 COPY doge.toml main.doge ./
 COPY lib/ lib/
 COPY web/ web/

@@ -1,0 +1,12 @@
+{
+  "path": ["../app/", "../web/", "../lib/", "../main.doge"],
+  "format": ["python"],
+  "formatsExts": {"python": ["doge"]},
+  "ignoreIdentifiers": "consistent",
+  "minLines": 5,
+  "minTokens": 50,
+  "reporters": ["console"],
+  "threshold": 4.18,
+  "noTips": true,
+  "failOnEmpty": true
+}
