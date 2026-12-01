@@ -1,0 +1,126 @@
+so hunt
+so broncode
+
+so MAX_BRON = 300
+so MAX_TEST = 500
+so MAX_FUNCTIE = 40
+so MAX_REGEL = 160
+so CONSTANTE_PATROON = "^so[ \\t]+([A-Za-z_][A-Za-z0-9_]*)[ \\t]*="
+
+such code_tussen much code, start, eind:
+    such n = 0
+    for r in code:
+        if r[0] >= start and r[0] <= eind:
+            n += 1
+    return n
+wow
+
+such functie_sleutel much f:
+    if f["klasse"] != none:
+        return "functie " + f["klasse"] + "." + f["naam"]
+    return "functie " + f["naam"]
+wow
+
+such bestand_tellers much regels, limiet:
+    such n = len(broncode.code_regels(regels))
+    return {"bestand": n} if n > limiet else {}
+wow
+
+# Een geneste functie telt mee in de lengte van zijn ouder en krijgt ook een eigen entry.
+such bron_tellers much regels:
+    such code = broncode.code_regels(regels)
+    such t = bestand_tellers(regels, MAX_BRON)
+    for f in broncode.functies_van(regels):
+        if f["soort"] != "such":
+            continue
+        such n = code_tussen(code, f["start"], f["eind"])
+        such sleutel = functie_sleutel(f)
+        if n > MAX_FUNCTIE and (not t.has(sleutel) or t[sleutel] < n):
+            t[sleutel] = n
+    such lang = 0
+    for r in code:
+        if len(r[1]) > MAX_REGEL:
+            lang += 1
+    if lang > 0:
+        t["lange regels"] = lang
+    return t
+wow
+
+such volgorde_fouten much regels:
+    such eerste = none
+    for f in broncode.functies_van(regels):
+        if f["top"]:
+            eerste = f["start"]
+            bork
+    such uit = []
+    if eerste == none:
+        return uit
+    for r in broncode.code_regels(regels):
+        if r[0] < eerste or not broncode.begint(r[1], "so "):
+            continue
+        such imp = hunt.groups(broncode.IMPORT_PATROON, r[1])
+        such con = hunt.groups(CONSTANTE_PATROON, r[1])
+        if imp != none:
+            uit.append("import na functie " + (imp[1] if imp[1] != none else imp[2]))
+        elif con != none:
+            uit.append("constante na functie " + con[1])
+    return uit
+wow
+
+# Baseline-entries met =n zijn maxima, de rest zijn losse entries (volgorde).
+such splits much basis:
+    such aantal = {}
+    such los = {}
+    for pad in basis.keys():
+        for e in basis[pad]:
+            such doel = aantal if hunt.test(broncode.TELLER_PATROON, e) else los
+            if not doel.has(pad):
+                doel[pad] = []
+            doel[pad].append(e)
+    return [aantal, los]
+wow
+
+such voeg_toe much gevonden, pad, waarde:
+    if len(waarde) > 0:
+        gevonden[pad] = waarde
+wow
+
+such test_omvang:
+    such aantallen = {}
+    such volgorde = {}
+    for pad in broncode.doge_bronnen():
+        such rs = broncode.regels(pad)
+        voeg_toe(aantallen, pad, bron_tellers(rs))
+        voeg_toe(volgorde, pad, volgorde_fouten(rs))
+    for pad in broncode.testbestanden():
+        such rs = broncode.regels(pad)
+        voeg_toe(aantallen, pad, bestand_tellers(rs, MAX_TEST))
+        voeg_toe(volgorde, pad, volgorde_fouten(rs))
+    such delen = splits(broncode.baseline("omvang"))
+    such fouten = broncode.ratchet_aantal("omvang", aantallen, delen[0]) + broncode.ratchet_set("omvang", volgorde, delen[1])
+    broncode.rapport(broncode.uniek(fouten))
+wow
+
+such test_omvang_bron_tellers:
+    such rs = ["so X = 1", "such a:", "    such b:", "        return 1", "    wow", "", "    # c", "    return b()", "wow"]
+    amaze bron_tellers(rs) == {}
+    such lang = []
+    for i in range(41):
+        lang.append("    such x{i} = \"" + "#" * 200 + "\"")
+    such t = bron_tellers(["such a:"] + lang + ["wow"])
+    amaze t == {"functie a": 43, "lange regels": 41}
+    amaze bestand_tellers(lang * 8, MAX_BRON) == {"bestand": 328}
+wow
+
+such test_omvang_volgorde:
+    such rs = ["so strings", "so A = 1", "many M:", "    so binnen", "wow", "so B = [", "]", "so \"../x.doge\"", "so c", "such f:", "wow"]
+    amaze volgorde_fouten(rs) == ["constante na functie B", "import na functie ../x.doge", "import na functie c"]
+    amaze volgorde_fouten(["so A = 1", "such x = 2"]) == []
+wow
+
+such test_omvang_splits:
+    such d = splits({"a.doge": ["bestand=310", "constante na functie X", "functie f=41"]})
+    amaze d == [{"a.doge": ["bestand=310", "functie f=41"]}, {"a.doge": ["constante na functie X"]}]
+wow
+
+wow

@@ -1,0 +1,1 @@
+constante na functie SPLITS_21

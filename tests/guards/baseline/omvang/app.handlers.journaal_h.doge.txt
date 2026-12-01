@@ -1,0 +1,3 @@
+bestand=377
+functie detail_inhoud=42
+lange regels=3
