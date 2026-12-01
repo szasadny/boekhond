@@ -1,39 +1,24 @@
-so fetch
-so "../app/store/store.doge"
 so "../app/services/rapporten.doge"
 so "../app/services/aangifte.doge"
 so "../app/services/journaal.doge"
-so "../app/services/rekeningen.doge"
 so "../app/handlers/rapporten_h.doge"
 so "../lib/datum.doge"
 so "../lib/geld.doge"
-
-so TMPMAP = "tmp_test_rapporten"
-
-such schoon:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-wow
-
-such verse_store:
-    schoon()
-    such s = store.Store(TMPMAP)
-    rekeningen.seed(s)
-    return s
-wow
+so fixtures
+so voorbeeld_journaal
 
 such test_balans_balanceert:
-    such s = verse_store()
+    such s = fixtures.verse_store("rapporten")
     journaal.bewaar(s, journaal.prive_post("2026-02-01", "inbreng", "1100", dec("500"), "storting"))
-    journaal.bewaar(s, journaal.memoriaal_post("2026-03-01", "verkoop", "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}]))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-03-01", "verkoop"))
     such b = rapporten.balans(s, 2026)
     amaze b["klopt"] == true
     amaze geld.rond2(b["totaal_activa"]) == geld.rond2(b["totaal_passiva_ev"])
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 such test_balans_over_twee_jaren:
-    such s = verse_store()
+    such s = fixtures.verse_store("rapporten")
     journaal.bewaar(s, journaal.memoriaal_post("2025-06-01", "verkoop", "", [{"rekening": "1100", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "100", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "21", "btw_code": none}]))
     journaal.bewaar(s, journaal.memoriaal_post("2026-03-01", "kosten", "", [{"rekening": "4200", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "50", "btw_code": none}]))
     such tabel = [[2025, "121", "0", "100"], [2026, "71", "100", "-50"]]
@@ -44,36 +29,36 @@ such test_balans_over_twee_jaren:
         amaze b["totaal_passiva_ev"] == dec(rij[1])
         amaze b["resultaat_voorgaand"] == dec(rij[2])
         amaze b["resultaat"] == dec(rij[3])
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 such test_winst_verlies:
-    such s = verse_store()
+    such s = fixtures.verse_store("rapporten")
     journaal.bewaar(s, journaal.memoriaal_post("2026-03-01", "verkoop", "", [{"rekening": "1300", "debet": "1000", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": none}]))
     journaal.bewaar(s, journaal.memoriaal_post("2026-03-02", "kosten", "", [{"rekening": "4200", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "1600", "debet": "", "credit": "100", "btw_code": none}]))
     such wv = rapporten.winst_verlies(s, 2026)
     amaze wv["totaal_omzet"] == dec("1000")
     amaze wv["totaal_kosten"] == dec("100")
     amaze wv["resultaat"] == dec("900")
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 such test_jaaroverzicht:
-    such s = verse_store()
-    journaal.bewaar(s, journaal.memoriaal_post("2026-02-01", "q1", "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}]))
+    such s = fixtures.verse_store("rapporten")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-01", "q1"))
     journaal.bewaar(s, journaal.memoriaal_post("2026-05-01", "vrij", "", [{"rekening": "1300", "debet": "300", "credit": "", "btw_code": none}, {"rekening": "8100", "debet": "", "credit": "300", "btw_code": "vrijgesteld"}]))
     such jo = rapporten.jaaroverzicht(s, 2026)
     amaze len(jo["kwartalen"]) == 4
     amaze jo["kwartalen"][0]["saldo"] == 210
     amaze jo["jaar_saldo"] == 210
     amaze jo["vrijgestelde_omzet"] == dec("300")
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 # Ingediend Q1 toont zijn bevroren snapshot; een storno in Q2 raakt alleen Q2.
 such test_jaaroverzicht_gebruikt_snapshot:
-    such s = verse_store()
-    journaal.bewaar(s, journaal.memoriaal_post("2026-01-15", "q1 verkoop", "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}]))
+    such s = fixtures.verse_store("rapporten")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-01-15", "q1 verkoop"))
     aangifte.dien_in(s, 2026, 1)
     such orig = journaal.zoek_post(s.laad("journaal", []), "j-1")
     journaal.bewaar(s, journaal.storno_post(orig, "2026-04-01"))
@@ -82,11 +67,11 @@ such test_jaaroverzicht_gebruikt_snapshot:
     amaze jo["kwartalen"][0]["status"] == "ingediend"
     amaze jo["kwartalen"][1]["saldo"] == -210
     amaze jo["jaar_saldo"] == 0
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 such test_omzet_per_maand:
-    such s = verse_store()
+    such s = fixtures.verse_store("rapporten")
     journaal.bewaar(s, journaal.memoriaal_post("2026-02-10", "feb", "", [{"rekening": "1300", "debet": "1000", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": none}]))
     journaal.bewaar(s, journaal.memoriaal_post("2026-02-20", "feb2", "", [{"rekening": "1300", "debet": "500", "credit": "", "btw_code": none}, {"rekening": "8100", "debet": "", "credit": "500", "btw_code": none}]))
     journaal.bewaar(s, journaal.memoriaal_post("2026-05-05", "mei", "", [{"rekening": "1300", "debet": "800", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "800", "btw_code": none}]))
@@ -95,20 +80,20 @@ such test_omzet_per_maand:
     amaze per[1] == dec("1500")
     amaze per[4] == dec("800")
     amaze per[0] == dec("0")
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 
 such test_rapporten_jaar_buiten_bereik:
-    such s = verse_store()
+    such s = fixtures.verse_store("rapporten")
     such huidig = datum.jaar(datum.vandaag())
     for g in [[huidig - 2, 400], [huidig + 2, 400], [huidig, 200]]:
-        such req = {"ctx": {"store": s}, "query": {"j": [str(g[0])]}}
+        such req = fixtures.get(s, "/rapporten/jaaroverzicht", "j={g[0]}")
         amaze rapporten_h.jaaroverzicht(req)["status"] == g[1]
         amaze rapporten_h.jaaroverzicht_csv(req)["status"] == g[1]
         amaze rapporten_h.balans(req)["status"] == g[1]
         amaze rapporten_h.balans_csv(req)["status"] == g[1]
         amaze rapporten_h.winst_verlies(req)["status"] == g[1]
         amaze rapporten_h.winst_verlies_csv(req)["status"] == g[1]
-    schoon()
+    fixtures.schoon("rapporten")
 wow
 wow

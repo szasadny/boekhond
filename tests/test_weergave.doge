@@ -1,11 +1,8 @@
 so strings
-so fetch
 so "../app/handlers/weergave.doge"
 so "../app/handlers/dashboard_h.doge"
-so "../app/store/store.doge"
 so "../lib/datum.doge"
-
-so TMPMAP = "tmp_test_weergave"
+so fixtures
 
 such test_btw_legenda_inkoop:
     such h = weergave.btw_legenda("inkoop")
@@ -28,14 +25,13 @@ such test_nav_actief:
 wow
 
 such test_tijdvak_fout:
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("weergave")
     such j = datum.jaar(datum.vandaag())
     amaze weergave.tijdvak_fout(s, j, 1) == none
     amaze weergave.tijdvak_fout(s, j, 7)["status"] == 400
     amaze weergave.tijdvak_fout(s, j + 2, 1)["status"] == 400
     amaze weergave.tijdvak_fout(s, j - 2, 1)["status"] == 400
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
+    fixtures.schoon("weergave")
 wow
 such test_domeinfout_alleen_bonk:
     such html = ""
@@ -61,9 +57,7 @@ such test_tijdvak_href:
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("weergave")
     such j = datum.jaar(datum.vandaag())
     such midden = weergave.kwartaal_nav(s, "/journaal", j, 1)
     amaze strings.contains(midden, "<a href=\"/journaal?j={j - 1}&amp;kw=4\">← Q4-{j - 1}</a>")
@@ -74,8 +68,7 @@ such test_kwartaal_nav_over_jaargrens_en_bereik:
     such boven = weergave.kwartaal_nav(s, "/aangifte", j + 1, 4)
     amaze not strings.contains(boven, "→")
     amaze strings.contains(boven, "/aangifte?j={j + 1}&amp;kw=3")
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
+    fixtures.schoon("weergave")
 wow
 
 # Deadline Q1-2026 is 2026-04-30: die dag zelf nog op tijd, een ingediend tijdvak nooit verstreken.
