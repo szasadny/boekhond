@@ -148,6 +148,40 @@ such code_regels much regels:
     return uit
 wow
 
+# literals: eigen tekst per string, een {…}-gat wordt "{}" en geneste strings zijn eigen literals;
+# code: de regel met lege strings maar met de gaten erin.
+such strings_van much code:
+    such literals = []
+    such kaal = ""
+    such stapel = []
+    such escape = false
+    for c in code:
+        such in_str = len(stapel) > 0 and stapel[-1] >= 0
+        if in_str and escape:
+            escape = false
+            literals[stapel[-1]] += c
+        elif in_str and c == "\"":
+            stapel.pop()
+            kaal += c
+        elif in_str and c == "\{":
+            literals[stapel[-1]] += "\{}"
+            stapel.append(-1)
+            kaal += c
+        elif in_str:
+            escape = c == "\\"
+            literals[stapel[-1]] += c
+        else:
+            kaal += c
+            if c == "\"":
+                literals.append("")
+                stapel.append(len(literals) - 1)
+            elif c == "\{" and len(stapel) > 0:
+                stapel.append(-1)
+            elif c == "}" and len(stapel) > 0:
+                stapel.pop()
+    return {"code": kaal, "literals": literals}
+wow
+
 such map_van much pad:
     such delen = strings.split(pad, "/")
     delen.pop()

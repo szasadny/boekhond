@@ -44,6 +44,13 @@ such test_code_regels:
     amaze broncode.code_regels(rs) == [[1, "so fetch"], [5, "such x = \"#\""], [6, "wow"]]
 wow
 
+such test_strings_van:
+    such r = broncode.strings_van("such s = \"a\{f(\"<b>\", \{\"k\": 1})}c\" + \"\\\"x\\\{\" # \"/c\"")
+    amaze r["literals"] == ["a\{}c", "<b>", "k", "\\\"x\\\{", "/c"]
+    amaze r["code"] == "such s = \"\{f(\"\", \{\"\": 1})}\" + \"\" # \"\""
+    amaze broncode.strings_van("x = 1") == {"code": "x = 1", "literals": []}
+wow
+
 such test_functies_geneste_en_methods:
     such rs = ["such a much x, y = \"#\":", "    such b:", "        return 1", "    wow", "    return b()", "wow", ""]
     rs = rs + ["many Dier much Basis:", "    such init much naam:", "        self.naam = naam", "    wow", "    such x = \{\"a\": 1}", "wow", "", "wow"]

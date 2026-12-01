@@ -1,0 +1,5 @@
+bonk-literal=2
+html-tag=16
+naam-literal=3
+pad=7
+store-call=4

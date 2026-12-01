@@ -1,0 +1,4 @@
+bonk-literal=4
+btw-literal=1
+klok=1
+naam-literal=17

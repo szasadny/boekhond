@@ -1,0 +1,3 @@
+bonk-literal=11
+klok=1
+naam-literal=2
