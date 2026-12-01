@@ -47,11 +47,6 @@ fout() {
     return 1
 }
 
-overslaan() {
-    printf 'overgeslagen: %s\n' "$*"
-    : >"$WERKMAP/overgeslagen"
-}
-
 is_stage() {
     local s
     for s in "${ALLE_STAGES[@]}"; do
@@ -114,10 +109,6 @@ stage_check() {
 }
 
 stage_guards() {
-    if [[ ! -d tests/guards ]]; then
-        overslaan "tests/guards/ bestaat nog niet"
-        return 0
-    fi
     doge_test tests/guards
 }
 
@@ -237,7 +228,6 @@ for s in "${STAGES[@]}"; do
         continue
     fi
     section "$s"
-    rm -f "$WERKMAP/overgeslagen"
     # Subshell buiten if/||-context, zodat set -e binnen de stage blijft gelden.
     set +e
     (
@@ -249,8 +239,6 @@ for s in "${STAGES[@]}"; do
     if ((rc != 0)); then
         UITSLAG[$s]="fout"
         GEFAALD=1
-    elif [[ -e "$WERKMAP/overgeslagen" ]]; then
-        UITSLAG[$s]="overgeslagen"
     else
         UITSLAG[$s]="ok"
     fi
