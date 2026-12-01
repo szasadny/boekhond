@@ -73,7 +73,7 @@ wow
 
 such test_commentaar:
     such gevonden = {}
-    such bronnen = [[broncode.doge_bronnen() + broncode.testbestanden(), "#"], [djs_bestanden(), "shh"]]
+    such bronnen = [[broncode.doge_bronnen() + broncode.doge_tests(), "#"], [djs_bestanden(), "shh"]]
     for b in bronnen:
         for pad in b[0]:
             such f = commentaar_fouten(broncode.regels(pad), b[1])

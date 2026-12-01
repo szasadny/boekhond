@@ -92,7 +92,7 @@ such test_omvang:
         such rs = broncode.regels(pad)
         voeg_toe(aantallen, pad, bron_tellers(rs))
         voeg_toe(volgorde, pad, volgorde_fouten(rs))
-    for pad in broncode.testbestanden():
+    for pad in broncode.doge_tests():
         such rs = broncode.regels(pad)
         voeg_toe(aantallen, pad, bestand_tellers(rs, MAX_TEST))
         voeg_toe(volgorde, pad, volgorde_fouten(rs))

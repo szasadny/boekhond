@@ -197,7 +197,7 @@ wow
 
 such test_lagen:
     such graaf = {}
-    for pad in broncode.doge_bronnen() + broncode.testbestanden():
+    for pad in broncode.doge_bronnen() + broncode.doge_tests():
         graaf[pad] = broncode.imports(pad)
     such gevonden = {}
     import_fouten(graaf, gevonden)

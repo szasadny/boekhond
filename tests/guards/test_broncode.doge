@@ -2,8 +2,9 @@ so fetch
 so hunt
 so strings
 so broncode
+so "../fixtures.doge"
 
-so TMP = "tmp_test_broncode"
+so TMP = fixtures.map("broncode")
 
 such maak_tmp much bestanden:
     fetch.make_dir(TMP)
@@ -27,6 +28,15 @@ such test_zonder_commentaar:
     gevallen.append(["such d = \{\"k\": 1} # x", "such d = \{\"k\": 1} "])
     for g in gevallen:
         amaze broncode.zonder_commentaar(g[0]) == g[1], g[0]
+wow
+
+such test_zonder_strings:
+    such gevallen = [["such x = f(1)", "such x = f(1)"], ["such s = \"abc\" + g()", "such s = \"\" + g()"], ["such s = \"a\\\"b\"", "such s = \"\""]]
+    gevallen.append(["such s = \"x \{mod.f(\"y\")} z\"", "such s = \"\{mod.f(\"\")}\""])
+    gevallen.append(["such s = \"\\\{f}\"", "such s = \"\""])
+    gevallen.append(["such d = \{\"k\": v}", "such d = \{\"\": v}"])
+    for g in gevallen:
+        amaze broncode.zonder_strings(g[0]) == g[1], g[0]
 wow
 
 such test_code_regels:
@@ -99,9 +109,9 @@ such test_ratchet_set_beide_richtingen:
 wow
 
 such test_ratchet_set_verdwenen_bron:
-    such r = broncode.ratchet_set("x", {}, {"tmp_test_broncode/weg.doge": ["import a"]})
-    such bp = "tests/guards/baseline/x/tmp_test_broncode.weg.doge.txt"
-    amaze r == ["Haal het uit de baseline: verwijder {bp}; bronbestand tmp_test_broncode/weg.doge bestaat niet meer."]
+    such r = broncode.ratchet_set("x", {}, {"{TMP}/weg.doge": ["import a"]})
+    such bp = "tests/guards/baseline/x/{TMP}.weg.doge.txt"
+    amaze r == ["Haal het uit de baseline: verwijder {bp}; bronbestand {TMP}/weg.doge bestaat niet meer."]
 wow
 
 such test_ratchet_aantal:
@@ -112,19 +122,19 @@ such test_ratchet_aantal:
     amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 9, "fetch": 2}}, basis) == ["Verlaag 10 naar 9 in {bp} (regels)."]
     amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10}}, basis) == ["Haal het uit de baseline: main.doge: fetch=2 (in {bp})"]
     amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10, "fetch": 2, "nap": 1}}, basis) == ["Nieuw: main.doge: nap=1 — fix dit."]
-    such verdwenen = broncode.ratchet_aantal("x", {}, {"tmp_test_broncode/weg.doge": ["regels=3"]})
+    such verdwenen = broncode.ratchet_aantal("x", {}, {"{TMP}/weg.doge": ["regels=3"]})
     amaze len(verdwenen) == 1 and strings.contains(verdwenen[0], "bestaat niet meer")
     such fout = broncode.ratchet_aantal("x", {}, {"main.doge": ["kapot"]})
     amaze fout == ["Ongeldige regel in {bp}: kapot (verwacht sleutel=n)."]
 wow
 
 such test_baseline_leest_map_en_reconstrueert_bronpad:
-    such map = "tests/guards/baseline/tmp_test_broncode"
+    such map = "tests/guards/baseline/{TMP}"
     fetch.make_dir(map)
     fetch.write(map + "/lib.geld.doge.txt", "import b\n\nimport a\n")
     fetch.write(map + "/app.weg.doge.txt", "import c\n")
-    such b = broncode.baseline("tmp_test_broncode")
-    such fouten = broncode.ratchet_set("tmp_test_broncode", {"lib/geld.doge": ["import a"]})
+    such b = broncode.baseline(TMP)
+    such fouten = broncode.ratchet_set(TMP, {"lib/geld.doge": ["import a"]})
     fetch.delete(map + "/lib.geld.doge.txt")
     fetch.delete(map + "/app.weg.doge.txt")
     fetch.remove_dir(map)
@@ -146,7 +156,7 @@ such test_bestanden:
         amaze not hunt.test("(^|/)\\.env(\\.|$)", pad), pad
     amaze broncode.doge_bronnen().contains("web/http.doge")
     amaze not broncode.doge_bronnen().contains("tests/guards/broncode.doge")
-    amaze broncode.testbestanden().contains("tests/guards/test_broncode.doge")
+    amaze broncode.doge_tests().contains("tests/guards/test_broncode.doge")
 wow
 
 such test_rapport:

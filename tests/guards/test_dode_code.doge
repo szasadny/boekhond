@@ -1,0 +1,79 @@
+so fetch
+so hunt
+so strings
+so broncode
+
+so MAIN = "main.doge"
+so TOKEN_PATROON = "\\.?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)?"
+
+such module_naam much pad:
+    such b = fetch.basename(pad)
+    return b[0:len(b) - 5]
+wow
+
+such voeg_toe much d, sleutel, waarde:
+    if not d.has(sleutel):
+        d[sleutel] = []
+    d[sleutel].append(waarde)
+wow
+
+# Kale namen per regelnummer in pad; module.naam telt voor het geimporteerde bestand.
+such verzamel much pad, regels, bronnen, lokaal, extern:
+    such mods = {}
+    for doel in broncode.imports_van(regels, pad):
+        if bronnen.contains(doel):
+            mods[module_naam(doel)] = doel
+    such namen = {}
+    for r in broncode.code_regels(regels):
+        for t in hunt.find_all(TOKEN_PATROON, broncode.zonder_strings(r[1])):
+            if broncode.begint(t, "."):
+                continue
+            such delen = strings.split(t, ".")
+            voeg_toe(namen, delen[0], r[0])
+            if len(delen) == 2 and mods.has(delen[0]):
+                voeg_toe(extern, mods[delen[0]], delen[1])
+    lokaal[pad] = namen
+wow
+
+such buiten_definitie much nrs, f:
+    for nr in nrs:
+        if nr < f["start"] or nr > f["eind"]:
+            return true
+    return false
+wow
+
+such dood_in much pad, regels, lokaal, extern:
+    such uit = []
+    such namen = lokaal[pad]
+    such van_buiten = extern[pad] if extern.has(pad) else []
+    for f in broncode.functies_van(regels):
+        if not f["top"] or van_buiten.contains(f["naam"]):
+            continue
+        if namen.has(f["naam"]) and buiten_definitie(namen[f["naam"]], f):
+            continue
+        uit.append(f["naam"])
+    return uit
+wow
+
+such test_dode_code:
+    such bronnen = broncode.doge_bronnen()
+    such alle_regels = {}
+    such lokaal = {}
+    such extern = {}
+    for pad in bronnen:
+        alle_regels[pad] = broncode.regels(pad)
+        verzamel(pad, alle_regels[pad], bronnen, lokaal, extern)
+    such gevonden = {}
+    for pad in bronnen:
+        if pad == MAIN:
+            continue
+        such dood = dood_in(pad, alle_regels[pad], lokaal, extern)
+        if len(dood) > 0:
+            gevonden[pad] = dood
+    such fouten = broncode.ratchet_set("dode_code", gevonden)
+    if len(fouten) > 0:
+        fouten.insert(0, "Dode code: een top-level functie of klasse zonder referentie in app/, web/, lib/ of main.doge (tests tellen niet). Gebruik of verwijder haar.")
+    broncode.rapport(fouten)
+wow
+
+wow
