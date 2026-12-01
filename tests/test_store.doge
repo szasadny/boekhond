@@ -1,18 +1,10 @@
 so fetch
 so dson
 so strings
-so "../app/store/store.doge"
-
-so TMPMAP = "tmp_test_data"
-
-such schoon:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-wow
+so fixtures
 
 such test_bewaar_en_laad:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     such waarde = {"naam": "kabosu", "aantal": 42, "actief": true, "niks": none, "lijst": [1, 2, 3], "bedrag_ex": "1250.00"}
     s.bewaar("proef", waarde)
     such terug = s.laad("proef", none)
@@ -22,43 +14,39 @@ such test_bewaar_en_laad:
     amaze terug["niks"] == none
     amaze terug["lijst"][2] == 3
     amaze dec(terug["bedrag_ex"]) == dec("1250.00")
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_laad_ontbrekend_geeft_standaard:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     such terug = s.laad("bestaat_niet", [])
     amaze len(terug) == 0
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_overschrijven:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     s.bewaar("proef", [1])
     s.bewaar("proef", [1, 2])
     such terug = s.laad("proef", none)
     amaze len(terug) == 2
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_nieuw_id_doorlopend:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     amaze s.nieuw_id("b") == "b-1"
     amaze s.nieuw_id("b") == "b-2"
     amaze s.nieuw_id("f") == "f-1"
     amaze s.nieuw_id("b") == "b-3"
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_audit_append_only:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     s.audit("aangemaakt", "boeking", "b-1", {"bedrag_ex": "100"})
     s.audit("gestorneerd", "boeking", "b-1", {"storno_van": "b-1"})
-    such inhoud = fetch.read(fetch.join(TMPMAP, "audit.dsonl"))
+    such inhoud = fetch.read(fetch.join(s.dir, "audit.dsonl"))
     such regels = strings.split(strings.trim(inhoud), "\n")
     amaze len(regels) == 2
     such eerste = dson.parse(regels[0])
@@ -66,39 +54,36 @@ such test_audit_append_only:
     amaze eerste["entiteit"] == "boeking"
     amaze eerste["data"]["bedrag_ex"] == "100"
     amaze len(eerste["ts"]) == 20
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_geen_tmp_restant:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     s.bewaar("proef", [1, 2])
-    amaze not fetch.exists(fetch.join(TMPMAP, "proef.dson.tmp"))
-    schoon()
+    amaze not fetch.exists(fetch.join(s.dir, "proef.dson.tmp"))
+    fixtures.schoon("data")
 wow
 
 such test_bewaar_en_laad_bestand:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     such data = bytes([37, 80, 68, 70, 0, 255, 10])
     s.bewaar_bestand("uploads/2026/b-1.pdf", data)
-    amaze fetch.exists(fetch.join(TMPMAP, "uploads/2026/b-1.pdf"))
-    amaze not fetch.exists(fetch.join(TMPMAP, "uploads/2026/b-1.pdf.tmp"))
+    amaze fetch.exists(fetch.join(s.dir, "uploads/2026/b-1.pdf"))
+    amaze not fetch.exists(fetch.join(s.dir, "uploads/2026/b-1.pdf.tmp"))
     such terug = s.laad_bestand("uploads/2026/b-1.pdf")
     amaze terug.hex() == data.hex()
-    schoon()
+    fixtures.schoon("data")
 wow
 
 such test_commit_alle_een_write_audit_per_event:
-    schoon()
-    such s = store.Store(TMPMAP)
+    such s = fixtures.kale_store("data")
     such events = [{"actie": "aangemaakt", "entiteit": "proef", "id": "p-1", "data": {}}, {"actie": "aangemaakt", "entiteit": "proef", "id": "p-2", "data": {}}]
     s.commit_alle("proef", [1, 2], events)
     amaze s.laad("proef", none) == [1, 2]
-    amaze not fetch.exists(fetch.join(TMPMAP, "proef.dson.tmp"))
-    such regels = strings.split(strings.trim(fetch.read(fetch.join(TMPMAP, "audit.dsonl"))), "\n")
+    amaze not fetch.exists(fetch.join(s.dir, "proef.dson.tmp"))
+    such regels = strings.split(strings.trim(fetch.read(fetch.join(s.dir, "audit.dsonl"))), "\n")
     amaze len(regels) == 2
     amaze dson.parse(regels[1])["id"] == "p-2"
-    schoon()
+    fixtures.schoon("data")
 wow
 wow

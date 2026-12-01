@@ -5,7 +5,7 @@ such verkoop21 much d, omschrijving = "verkoop":
     return journaal.memoriaal_post(d, omschrijving, "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}])
 wow
 
-such inbreng much d, bedrag:
-    return journaal.memoriaal_post(d, "inbreng", "", [{"rekening": "1100", "debet": bedrag, "credit": "", "btw_code": none}, {"rekening": "0800", "debet": "", "credit": bedrag, "btw_code": none}])
+such inbreng much d, bedrag, omschrijving = "inbreng":
+    return journaal.memoriaal_post(d, omschrijving, "", [{"rekening": "1100", "debet": bedrag, "credit": "", "btw_code": none}, {"rekening": "0800", "debet": "", "credit": bedrag, "btw_code": none}])
 wow
 wow
