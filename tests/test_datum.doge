@@ -1,5 +1,6 @@
 so nap
 so "../lib/datum.doge"
+so fixtures
 
 such test_geldigheid:
     amaze datum.is_geldig("2026-07-15")
@@ -93,16 +94,15 @@ such test_lokale_datum:
         amaze datum.lokale_datum(g[0]) == g[1], g[0]
 wow
 such datum_melding much d:
-    pls
+    such controleer:
         datum.controleer(d)
-    oh no err!
-        return err.message
-    return ""
+    wow
+    return fixtures.fout_van(controleer)
 wow
 
 such test_controleer:
-    amaze datum_melding("2026-07-15") == ""
-    amaze datum_melding("2024-02-29") == ""
+    amaze datum_melding("2026-07-15") == none
+    amaze datum_melding("2024-02-29") == none
     amaze datum_melding("") == "datum ontbreekt"
     amaze datum_melding("abc") == "ongeldige datum (JJJJ-MM-DD): abc"
     amaze datum_melding("2026-02-30") == "ongeldige datum (JJJJ-MM-DD): 2026-02-30"

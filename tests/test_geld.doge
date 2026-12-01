@@ -1,4 +1,5 @@
 so "../lib/geld.doge"
+so fixtures
 
 such test_parse:
     amaze geld.parse("1.234,56") == dec("1234.56")
@@ -62,11 +63,10 @@ such test_rond2_tekstvorm:
         amaze str(geld.rond2(dec(g[0]))) == g[1], g[0]
 wow
 such melding_van much f, invoer:
-    pls
+    such roep:
         f(invoer)
-    oh no err!
-        return err.message
-    return ""
+    wow
+    return fixtures.fout_van(roep)
 wow
 
 such test_parse_meldingen:
