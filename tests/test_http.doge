@@ -6,16 +6,7 @@ so "../web/http.doge"
 
 # Stuurt een rauwe request over loopback en geeft de geparste request terug.
 such rond much req_txt:
-    such server = howl.listen("127.0.0.1", 0)
-    such poort = howl.port(server)
-    such client = howl.connect("127.0.0.1", poort)
-    howl.send(client, req_txt)
-    such conn = howl.accept(server)
-    such req = http.parse_request(conn)
-    howl.close(conn)
-    howl.close(client)
-    howl.close(server)
-    return req
+    return rond_bytes(bytes(req_txt))
 wow
 
 such rond_bytes much raw:

@@ -28,15 +28,17 @@ such test_bewaar_kent_id_uit:
     fixtures.schoon("journaal")
 wow
 
+such scheve_post:
+    return journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
+wow
+
 such test_bewaar_onbalans_weigert:
     such s = fixtures.verse_store("journaal")
-    such post = journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
-    such gevangen = false
-    pls
+    such post = scheve_post()
+    such bewaar_scheef:
         journaal.bewaar(s, post)
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    wow
+    amaze fixtures.vang(bewaar_scheef) != none
     amaze len(s.laad("journaal", [])) == 0
     fixtures.schoon("journaal")
 wow
@@ -187,17 +189,23 @@ such test_gekozen_tijdvak:
     fixtures.schoon("journaal")
 wow
 
+such storno_paar much s:
+    such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
+    return [orig, journaal.storneer(s, orig["id"], "2026-05-10")]
+wow
+
+such storno_opnieuw_fout much s, post_id:
+    such storneer_opnieuw:
+        journaal.storneer(s, post_id, "2026-05-11")
+    wow
+    return fixtures.fout_van(storneer_opnieuw)
+wow
+
 such test_storneer_boekt_eenmalig:
     such s = fixtures.verse_store("journaal")
-    such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
+    such orig, sp = storno_paar(s)
     amaze sp["storno_van"] == orig["id"]
-    such fout = ""
-    pls
-        journaal.storneer(s, orig["id"], "2026-05-11")
-    oh no err!
-        very fout = err.message
-    amaze fout == "post {orig["id"]} is al gestorneerd door {sp["id"]}"
+    amaze storno_opnieuw_fout(s, orig["id"]) == "post {orig["id"]} is al gestorneerd door {sp["id"]}"
     amaze len(s.laad("journaal", [])) == 2
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 2)
     amaze r["rubrieken"]["1a"]["bedrag"] == 0
@@ -207,14 +215,8 @@ wow
 
 such test_storno_van_storno_geweigerd:
     such s = fixtures.verse_store("journaal")
-    such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
-    such fout = ""
-    pls
-        journaal.storneer(s, sp["id"], "2026-05-11")
-    oh no err!
-        very fout = err.message
-    amaze fout == "post {sp["id"]} is zelf een storno van {orig["id"]} en kan niet gestorneerd worden"
+    such orig, sp = storno_paar(s)
+    amaze storno_opnieuw_fout(s, sp["id"]) == "post {sp["id"]} is zelf een storno van {orig["id"]} en kan niet gestorneerd worden"
     amaze len(s.laad("journaal", [])) == 2
     fixtures.schoon("journaal")
 wow
@@ -556,8 +558,7 @@ wow
 
 such test_lijst_toont_gelinkte_stornostatus:
     such s = fixtures.verse_store("journaal")
-    such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
+    such orig, sp = storno_paar(s)
     such req = fixtures.get(s, "/journaal", "j=2026&kw=2")
     such h = journaal_h.lijst(req)["body"]
     amaze "Gestorneerd door <a href=\"/journaal/{sp["id"]}\">{sp["id"]}</a>" in h
@@ -586,13 +587,11 @@ wow
 
 such test_bewaar_alle_weigert_hele_batch:
     such s = fixtures.verse_store("journaal")
-    such scheef = journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
-    such gevangen = false
-    pls
+    such scheef = scheve_post()
+    such bewaar_batch:
         journaal.bewaar_alle(s, [kas_post("20"), scheef])
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    wow
+    amaze fixtures.vang(bewaar_batch) != none
     amaze len(s.laad("journaal", [])) == 0
     amaze s.laad("tellers", {}) == {}
     fixtures.schoon("journaal")

@@ -357,12 +357,16 @@ such storno_fout much s, post_id:
     return fixtures.fout_van(storneer)
 wow
 
-such test_refund_post_linkt_betaal_post:
-    such s = fixtures.verse_store(NAAM)
-    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
+such betaald_en_terugbetaald much s, waarde:
+    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", waarde)])
     such r = voorbeeld_mollie.refund("re_1")
     r["paymentId"] = "tr_1"
     mollie.boek_refund_lijst(s, [r])
+wow
+
+such test_refund_post_linkt_betaal_post:
+    such s = fixtures.verse_store(NAAM)
+    betaald_en_terugbetaald(s, "12.10")
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     such rp = post_met(s, "mollie_refund_id", "re_1")
     amaze rp["refund_van"] == bp["id"]
@@ -372,10 +376,7 @@ wow
 
 such test_terugbetaalde_post_niet_storneerbaar:
     such s = fixtures.verse_store(NAAM)
-    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
-    such r = voorbeeld_mollie.refund("re_1")
-    r["paymentId"] = "tr_1"
-    mollie.boek_refund_lijst(s, [r])
+    betaald_en_terugbetaald(s, "12.10")
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     such rp = post_met(s, "mollie_refund_id", "re_1")
     such fout = storno_fout(s, bp["id"])
@@ -389,10 +390,7 @@ wow
 # Elke geboekte refund blokkeert, ook een gedeeltelijke: de rest corrigeer je met een memoriaalpost.
 such test_deels_terugbetaalde_post_niet_storneerbaar:
     such s = fixtures.verse_store(NAAM)
-    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "121.00")])
-    such r = voorbeeld_mollie.refund("re_1")
-    r["paymentId"] = "tr_1"
-    mollie.boek_refund_lijst(s, [r])
+    betaald_en_terugbetaald(s, "121.00")
     such bp = post_met(s, "mollie_payment_id", "tr_1")
     amaze "terugbetaald" in storno_fout(s, bp["id"])
     fixtures.schoon(NAAM)
@@ -524,10 +522,7 @@ wow
 
 such test_inkomsten_toont_refund_negatief_met_payment:
     such s = fixtures.verse_store(NAAM)
-    mollie.boek_betalingen(s, [voorbeeld_mollie.betaling("tr_1", "12.10")])
-    such r = voorbeeld_mollie.refund("re_1")
-    r["paymentId"] = "tr_1"
-    mollie.boek_refund_lijst(s, [r])
+    betaald_en_terugbetaald(s, "12.10")
     such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
     amaze strings.contains(h, "<td>SaaS abonnement</td><td class=\"num\">12,10</td><td>tr_1</td>")
     amaze strings.contains(h, "<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>")

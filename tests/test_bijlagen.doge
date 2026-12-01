@@ -19,6 +19,30 @@ such import_pad much s, naam:
     return fetch.join(fetch.join(s.dir, "import"), naam)
 wow
 
+such pdf_bijlage much s:
+    return bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+wow
+
+such bewaar_fout much s, naam, data:
+    such bewaar_upload:
+        bijlagen.bewaar(s, voorbeeld_bijlagen.bestand(naam, data), "upload")
+    wow
+    return fixtures.vang(bewaar_upload)
+wow
+
+such koppel_fout much s, bijlage_id, post_id:
+    such koppel_aan_post:
+        bijlagen.koppel(s, bijlage_id, post_id)
+    wow
+    return fixtures.vang(koppel_aan_post)
+wow
+
+such koppeling_ongewijzigd much s, m, gekoppeld, los:
+    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == gekoppeld["id"]
+    amaze journaal.zoek_post(s.laad("journaal", []), gekoppeld["id"])["bijlage_ids"] == [m["id"]]
+    amaze journaal.zoek_post(s.laad("journaal", []), los["id"])["bijlage_ids"] == []
+wow
+
 such test_bewaar_geldig_pdf:
     such s = fixtures.verse_store("bijlagen")
     such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("factuur.pdf", bytes("%PDF-")), "upload")
@@ -45,51 +69,31 @@ wow
 
 such test_weiger_verkeerde_ext:
     such s = fixtures.verse_store("bijlagen")
-    such gevangen = false
-    pls
-        bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("virus.exe", bytes([1])), "upload")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    amaze bewaar_fout(s, "virus.exe", bytes([1])) != none
     fixtures.schoon("bijlagen")
 wow
 
 such test_weiger_zonder_ext:
     such s = fixtures.verse_store("bijlagen")
-    such gevangen = false
-    pls
-        bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("geenext", bytes([1])), "upload")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    amaze bewaar_fout(s, "geenext", bytes([1])) != none
     fixtures.schoon("bijlagen")
 wow
 
 such test_weiger_leeg:
     such s = fixtures.verse_store("bijlagen")
-    such gevangen = false
-    pls
-        bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("leeg.pdf", bytes("")), "upload")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    amaze bewaar_fout(s, "leeg.pdf", bytes("")) != none
     fixtures.schoon("bijlagen")
 wow
 
 such test_weiger_te_groot:
     such s = fixtures.verse_store("bijlagen")
-    such gevangen = false
-    pls
-        bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("groot.pdf", groter_dan(bijlagen.MAX_BYTES)), "upload")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    amaze bewaar_fout(s, "groot.pdf", groter_dan(bijlagen.MAX_BYTES)) != none
     fixtures.schoon("bijlagen")
 wow
 
 such test_koppel_zet_beide_kanten:
     such s = fixtures.verse_store("bijlagen")
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such post = maak_post(s)
     bijlagen.koppel(s, m["id"], post["id"])
     such bl = bijlagen.zoek(bijlagen.alle(s), m["id"])
@@ -102,60 +106,42 @@ wow
 
 such test_koppel_vergrendeld_bonkt:
     such s = fixtures.verse_store("bijlagen")
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such post = maak_post(s)
     s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
-    such gevangen = false
-    pls
-        bijlagen.koppel(s, m["id"], post["id"])
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    amaze koppel_fout(s, m["id"], post["id"]) != none
     amaze len(bijlagen.inbox(s)) == 1
     fixtures.schoon("bijlagen")
 wow
 
 such test_koppel_omhangen_geweigerd:
     such s = fixtures.verse_store("bijlagen")
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such eerste = maak_post(s)
     such tweede = maak_post(s)
     bijlagen.koppel(s, m["id"], eerste["id"])
-    such gevangen = false
-    pls
-        bijlagen.koppel(s, m["id"], tweede["id"])
-    oh no err!
-        very gevangen = true
-        amaze strings.contains(err.message, "al gekoppeld")
-    amaze gevangen
-    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == eerste["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), eerste["id"])["bijlage_ids"] == [m["id"]]
-    amaze journaal.zoek_post(s.laad("journaal", []), tweede["id"])["bijlage_ids"] == []
+    such err = koppel_fout(s, m["id"], tweede["id"])
+    amaze err != none
+    amaze strings.contains(err.message, "al gekoppeld")
+    koppeling_ongewijzigd(s, m, eerste, tweede)
     fixtures.schoon("bijlagen")
 wow
 
 such test_koppel_omhangen_uit_vergrendeld_tijdvak_geweigerd:
     such s = fixtures.verse_store("bijlagen")
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such oud = maak_post(s, "2026-07-10")
     such nieuw = maak_post(s, "2026-10-05")
     bijlagen.koppel(s, m["id"], oud["id"])
     s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
-    such gevangen = false
-    pls
-        bijlagen.koppel(s, m["id"], nieuw["id"])
-    oh no err!
-        very gevangen = true
-    amaze gevangen
-    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == oud["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), oud["id"])["bijlage_ids"] == [m["id"]]
-    amaze journaal.zoek_post(s.laad("journaal", []), nieuw["id"])["bijlage_ids"] == []
+    amaze koppel_fout(s, m["id"], nieuw["id"]) != none
+    koppeling_ongewijzigd(s, m, oud, nieuw)
     fixtures.schoon("bijlagen")
 wow
 
 such test_koppel_zelfde_post_opnieuw_is_noop:
     such s = fixtures.verse_store("bijlagen")
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such post = maak_post(s)
     bijlagen.koppel(s, m["id"], post["id"])
     such audit_voor = fetch.read(fetch.join(s.dir, "audit.dsonl"))
@@ -168,7 +154,7 @@ wow
 
 # Halve koppeling: de post-kant is geschreven, de bijlage-commit niet.
 such half_gekoppeld much s:
-    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+    such m = pdf_bijlage(s)
     such post = maak_post(s)
     journaal.koppel_bijlage(s, post["id"], m["id"])
     return [m, post]
@@ -185,13 +171,9 @@ such test_halve_koppeling_elders_geweigerd_en_hersteld:
     such s = fixtures.verse_store("bijlagen")
     such m, post = half_gekoppeld(s)
     such ander = maak_post(s)
-    such gevangen = false
-    pls
-        bijlagen.koppel(s, m["id"], ander["id"])
-    oh no err!
-        very gevangen = true
-        amaze strings.contains(err.message, "al gekoppeld aan {post["id"]}")
-    amaze gevangen
+    such err = koppel_fout(s, m["id"], ander["id"])
+    amaze err != none
+    amaze strings.contains(err.message, "al gekoppeld aan {post["id"]}")
     amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == post["id"]
     amaze journaal.zoek_post(s.laad("journaal", []), ander["id"])["bijlage_ids"] == []
     fixtures.schoon("bijlagen")

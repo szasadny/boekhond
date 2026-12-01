@@ -14,9 +14,16 @@ such usd_sjabloon much bedrag, omschrijving:
     return {"leverancier": "US SaaS", "omschrijving": omschrijving, "kosten_rek": "4000", "btw_code": "import_buiten_eu", "bedrag_ex": bedrag, "valuta": "USD", "dag": 1, "vanaf": "2026-01"}
 wow
 
+such voeg_toe_fout much s, sj:
+    such voeg_sjabloon_toe:
+        terugkerend.voeg_toe(s, sj)
+    wow
+    return fixtures.vang(voeg_sjabloon_toe)
+wow
+
 such test_genereer_boekt_4a_5b:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     such res = terugkerend.genereer(s, "2026-07-15", none)
     amaze res["geboekt"] == 1
     such posten = s.laad("journaal", [])
@@ -33,7 +40,7 @@ wow
 
 such test_idempotent:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     such een = terugkerend.genereer(s, "2026-07-15", none)
     amaze een["geboekt"] == 1
     such twee = terugkerend.genereer(s, "2026-07-20", none)
@@ -45,7 +52,7 @@ wow
 
 such test_voor_de_dag_niet:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 15, "2026-01"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon(dag = 15))
     such res = terugkerend.genereer(s, "2026-07-01", none)
     amaze res["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 0
@@ -54,7 +61,7 @@ wow
 
 such test_inactief_overgeslagen:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     terugkerend.deactiveer(s, sj["id"])
     such res = terugkerend.genereer(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
@@ -64,7 +71,7 @@ wow
 
 such test_vanaf_toekomst_niet:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-12"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon(vanaf = "2026-12"))
     such res = terugkerend.genereer(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
     fixtures.schoon(NAAM)
@@ -72,34 +79,19 @@ wow
 
 such test_validatie_dag_te_hoog:
     such s = fixtures.verse_store(NAAM)
-    such mislukt = false
-    pls
-        terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 31, "2026-01"))
-    oh no err!
-        very mislukt = true
-    amaze mislukt
+    amaze voeg_toe_fout(s, voorbeeld_terugkerend.sjabloon(dag = 31)) != none
     fixtures.schoon(NAAM)
 wow
 
 such test_validatie_onbekende_btw:
     such s = fixtures.verse_store(NAAM)
-    such mislukt = false
-    pls
-        terugkerend.voeg_toe(s, {"leverancier": "X", "omschrijving": "Y", "kosten_rek": "4000", "btw_code": "bestaat_niet", "bedrag_ex": "20.00", "dag": 1, "vanaf": "2026-01"})
-    oh no err!
-        very mislukt = true
-    amaze mislukt
+    amaze voeg_toe_fout(s, {"leverancier": "X", "omschrijving": "Y", "kosten_rek": "4000", "btw_code": "bestaat_niet", "bedrag_ex": "20.00", "dag": 1, "vanaf": "2026-01"}) != none
     fixtures.schoon(NAAM)
 wow
 
 such test_validatie_onbekende_rekening:
     such s = fixtures.verse_store(NAAM)
-    such mislukt = false
-    pls
-        terugkerend.voeg_toe(s, {"leverancier": "X", "omschrijving": "Y", "kosten_rek": "9999", "btw_code": "import_buiten_eu", "bedrag_ex": "20.00", "dag": 1, "vanaf": "2026-01"})
-    oh no err!
-        very mislukt = true
-    amaze mislukt
+    amaze voeg_toe_fout(s, {"leverancier": "X", "omschrijving": "Y", "kosten_rek": "9999", "btw_code": "import_buiten_eu", "bedrag_ex": "20.00", "dag": 1, "vanaf": "2026-01"}) != none
     fixtures.schoon(NAAM)
 wow
 such test_usd_omgerekend_met_koers:
@@ -129,7 +121,7 @@ wow
 
 such test_eur_post_zonder_koersvelden:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     terugkerend.genereer(s, "2026-07-15", fakes.NepKoersbron())
     such p = s.laad("journaal", [])[0]
     amaze not p.has("valuta")
@@ -168,25 +160,20 @@ such test_validatie_onbekende_valuta:
     such s = fixtures.verse_store(NAAM)
     such sj = usd_sjabloon("20.00", "API")
     sj["valuta"] = "GBP"
-    such mislukt = false
-    pls
-        terugkerend.voeg_toe(s, sj)
-    oh no err!
-        very mislukt = true
-    amaze mislukt
+    amaze voeg_toe_fout(s, sj) != none
     fixtures.schoon(NAAM)
 wow
 
 such test_voeg_toe_default_eur:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     amaze sj["valuta"] == "EUR"
     fixtures.schoon(NAAM)
 wow
 
 such test_oud_sjabloon_zonder_valuta_boekt_als_eur:
     such s = fixtures.verse_store(NAAM)
-    such oud = voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01")
+    such oud = voorbeeld_terugkerend.sjabloon()
     oud["id"] = "s-oud"
     oud["actief"] = true
     s.commit("terugkerend", [oud], "aangemaakt", "kostensjabloon", "s-oud", oud)
@@ -220,7 +207,7 @@ wow
 
 such test_heractiveren_boekt_niet_dubbel:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     amaze terugkerend.genereer(s, "2026-07-15", none)["geboekt"] == 1
     terugkerend.deactiveer(s, sj["id"])
     terugkerend.activeer(s, sj["id"])
@@ -236,22 +223,20 @@ wow
 
 such test_activeer_weigert_bij_inactieve_kostenrekening:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     terugkerend.deactiveer(s, sj["id"])
     rekeningen.deactiveer(s, "4000")
-    such gevangen = false
-    pls
+    such activeer_sjabloon:
         terugkerend.activeer(s, sj["id"])
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    wow
+    amaze fixtures.vang(activeer_sjabloon) != none
     amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == false
     fixtures.schoon(NAAM)
 wow
 
 such test_geweigerd_sjabloon_blokkeert_de_rest_niet:
     such s = fixtures.verse_store(NAAM)
-    such kapot = voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01")
+    such kapot = voorbeeld_terugkerend.sjabloon()
     kapot["kosten_rek"] = "4100"
     kapot["omschrijving"] = "Kapot"
     terugkerend.voeg_toe(s, kapot)
@@ -276,7 +261,7 @@ wow
 
 such test_rekening_deactiveren_geweigerd_bij_actief_sjabloon:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     such melding = ""
     pls
         rekeningen.deactiveer(s, "4000")
@@ -292,7 +277,7 @@ wow
 
 such test_deactiveer_handler_vraagt_bevestiging:
     such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     such req = fixtures.req(s, "POST", "/terugkerend/{sj["id"]}/deactiveer", {"params": {"id": sj["id"]}})
     amaze terugkerend_h.deactiveer(req)["status"] == 200
     amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
@@ -333,7 +318,7 @@ wow
 
 such test_genereer_handler_meldt_aantal:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     such req = fixtures.post(s, "/terugkerend/genereer")
     such een = terugkerend_h.genereer(req)
     amaze een["status"] == 200
@@ -357,7 +342,7 @@ such test_lege_btw_code_volgt_kostenrekening:
     ]
     for g in gevallen:
         such s = fixtures.verse_store(NAAM)
-        such sj = voorbeeld_terugkerend.sjabloon("20.00", 1, "2026-01")
+        such sj = voorbeeld_terugkerend.sjabloon()
         sj["kosten_rek"] = g[0]
         sj["btw_code"] = g[1]
         such opgeloste_code:
