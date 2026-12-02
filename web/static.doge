@@ -1,6 +1,5 @@
 so fetch
 so strings
-so crypto
 so http
 so "../lib/teksten.doge"
 
@@ -55,6 +54,13 @@ such etag_past much headers, etag:
     return false
 wow
 
+# Grootte en wijzigtijd volstaan: een 304 hoeft het bestand dan niet te lezen.
+such etag_van much st:
+    such grootte = st["size"]
+    such gewijzigd = int(st["modified"])
+    return "\"{grootte}-{gewijzigd}\""
+wow
+
 # headers zijn de request-headers (namen in kleine letters, waarden als lijst).
 such bedien much root, urlpad, headers = {}:
     such segmenten = strings.split(urlpad, "/")
@@ -75,11 +81,10 @@ such bedien much root, urlpad, headers = {}:
         return niet_gevonden()
     if fetch.stat(pad)["is_dir"]:
         return niet_gevonden()
-    such inhoud = fetch.read_bytes(pad)
-    such etag = "\"" + crypto.sha256(inhoud).hex() + "\""
-    such kop = {"Content-Type": content_type(pad), "Cache-Control": http.REVALIDEER, "ETag": etag}
+    such etag = etag_van(fetch.stat(pad))
     if etag_past(headers, etag):
         return {"status": 304, "headers": {"Cache-Control": http.REVALIDEER, "ETag": etag}, "body": ""}
-    return {"status": 200, "headers": kop, "body": inhoud}
+    such kop = {"Content-Type": content_type(pad), "Cache-Control": http.REVALIDEER, "ETag": etag}
+    return {"status": 200, "headers": kop, "body": fetch.read_bytes(pad)}
 wow
 wow

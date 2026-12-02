@@ -112,8 +112,25 @@ stage_guards() {
     doge_test tests/guards
 }
 
+# `doge test <map>` is recursief en neemt één pad; de guards draaien al in hun eigen stage.
 stage_tests() {
-    doge_test tests
+    local f n totaal=0 fouten=()
+    local log="$WERKMAP/doge-test.log"
+    for f in tests/test_*.doge; do
+        if ! "$DOGE" test "$f" >"$log" 2>&1; then
+            cat "$log"
+            fouten+=("$f")
+            continue
+        fi
+        n="$(grep -oE '[0-9]+ passed' "$log" | grep -oE '[0-9]+' || echo 0)"
+        totaal=$((totaal + n))
+    done
+    if ((${#fouten[@]} > 0)); then
+        printf 'gefaald (%d):\n' "${#fouten[@]}" >&2
+        printf '  %s\n' "${fouten[@]}" >&2
+        return 1
+    fi
+    printf '%d passed (zonder guards)\n' "$totaal"
 }
 
 stage_js() {
