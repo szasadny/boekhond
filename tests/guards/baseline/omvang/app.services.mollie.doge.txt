@@ -1,5 +1,5 @@
-bestand=335
-functie boek_betalingen=47
-functie boek_refund_lijst=46
+bestand=334
+functie boek_betalingen=46
+functie boek_refund_lijst=45
 lange regels=6
 constante na functie SOORTEN

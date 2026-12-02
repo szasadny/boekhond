@@ -4,7 +4,7 @@ so "../../web/http.doge"
 so "../services/btw.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
-so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../services/journaal.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
@@ -43,10 +43,17 @@ such domeinfout much err:
     return fout(err.message)
 wow
 
-such tijdvak_fout much req, j, kw:
+# Zonder kw wordt alleen het jaar gecontroleerd.
+such tijdvak_fout much req, j, kw = none:
     pls
-        aangifte.controleer_tijdvak(j, kw, invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
+        such vroegste = journaal.vroegste(invoer_h.store(req))
+        if kw == none:
+            tijdvak.controleer_jaar(j, invoer_h.vandaag(req), vroegste)
+        else:
+            tijdvak.controleer(j, kw, invoer_h.vandaag(req), vroegste)
     oh no err!
+        if not fouten.is_domein(err):
+            bonk err
         return http.tekst_response(400, err.message)
     return none
 wow
@@ -56,7 +63,7 @@ such termijn_markering much te_laat:
 wow
 
 such termijn_status much status, j, kw, vandaag:
-    return termijn_markering(status != "ingediend" and aangifte.te_laat(j, kw, vandaag))
+    return termijn_markering(status != tijdvak.INGEDIEND and tijdvak.te_laat(j, kw, vandaag))
 wow
 
 such tijdvak_href much pad, d:
@@ -64,14 +71,14 @@ such tijdvak_href much pad, d:
 wow
 
 such kwartaal_nav much req, pad, j, kw:
-    such bereik = aangifte.jaar_bereik(invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
+    such b = tijdvak.buren(j, kw, invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req)))
     such delen = []
-    such v = datum.vorig_kwartaal(j, kw)
-    if v[0] >= bereik[0]:
-        delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← Q{v[1]}-{v[0]}"))
-    such n = datum.volgend_kwartaal(j, kw)
-    if n[0] <= bereik[1]:
-        delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), "Q{n[1]}-{n[0]} →"))
+    such v = b["vorig"]
+    if v != none:
+        delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← " + datum.kwartaal_label(v[0], v[1])))
+    such n = b["volgend"]
+    if n != none:
+        delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), datum.kwartaal_label(n[0], n[1]) + " →"))
     if len(delen) == 0:
         return ""
     such links = strings.join(delen, " · ")

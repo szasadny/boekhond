@@ -3,7 +3,7 @@ so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/bijlagen.doge"
 so "../services/journaal.doge"
-so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
@@ -35,10 +35,10 @@ wow
 # Posten in een ingediend tijdvak krijgen geen bijlage meer.
 such post_opties much store:
     such posten = journaal.alle(store)
-    such aangiften = aangifte.alle(store)
+    such aangiften = tijdvak.alle(store)
     such o = []
     for p in weergave.nieuwste_eerst(posten):
-        if not journaal.tijdvak_open(aangiften, p["datum"]):
+        if not tijdvak.is_open(aangiften, p["datum"]):
             continue
         such pd = p["datum"]
         such po = p["omschrijving"]

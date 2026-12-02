@@ -3,10 +3,9 @@ so broncode
 
 so PATROON = "\\bcollectie\\.([A-Z][A-Z0-9_]*)\\b"
 so VRIJ = ["app/services/overdracht.doge"]
-# aangiften verhuist naar app/services/tijdvak.doge zodra die bestaat.
 so EIGENAAR = {
     "JOURNAAL": "app/services/journaal.doge",
-    "AANGIFTEN": "app/services/aangifte.doge",
+    "AANGIFTEN": "app/services/tijdvak.doge",
     "BIJLAGEN": "app/services/bijlagen.doge",
     "TERUGKEREND": "app/services/terugkerend.doge",
     "REKENINGEN": "app/services/rekeningen.doge",

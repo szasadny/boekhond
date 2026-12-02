@@ -1,6 +1,6 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
-so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../services/rapporten.doge"
 so "../services/btw.doge"
 so "../services/journaal.doge"
@@ -72,12 +72,12 @@ wow
 such pagina much req:
     such store = invoer_h.store(req)
     such vandaag = invoer_h.vandaag(req)
-    such tv = aangifte.te_doen_tijdvak(store, vandaag)
+    such tv = tijdvak.te_doen(store, vandaag, journaal.vroegste(store))
     such j = tv[0]
     such kw = tv[1]
     such posten = journaal.alle(store)
-    such dl = aangifte.deadline(j, kw)
-    such banner = openstaand_banner(aangifte.openstaande_tijdvakken(store, vandaag))
+    such dl = tijdvak.deadline(j, kw)
+    such banner = openstaand_banner(tijdvak.openstaande(store, vandaag, journaal.vroegste(store)))
     such deadlineregel = "<p>Uiterste indiendatum: {dl}</p>"
     such opm = rapporten.omzet_per_maand(store, j)
     such omzetparen = []

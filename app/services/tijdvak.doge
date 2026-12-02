@@ -1,0 +1,148 @@
+so btw
+so "../../lib/datum.doge"
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
+
+so INGEDIEND = "ingediend"
+so OPEN = "open"
+# Ondergrens laat ruimte voor een nihil-aangifte over het jaar vóór de administratie.
+so JAREN_TERUG = 1
+so JAREN_VOORUIT = 1
+
+such veld much kw:
+    return "Q{kw}"
+wow
+
+such alle much store:
+    return store.laad(collectie.AANGIFTEN, [])
+wow
+
+# Alleen een ingediend record telt; leest alleen jaar, tijdvak en status.
+such vind much aangiften, j, kw:
+    such tv = veld(kw)
+    for a in aangiften:
+        if a["jaar"] == j and a["tijdvak"] == tv and a["status"] == INGEDIEND:
+            return a
+    return none
+wow
+
+such is_ingediend much aangiften, j, kw:
+    return vind(aangiften, j, kw) != none
+wow
+
+# Een ingediende aangifte vergrendelt het tijdvak.
+such is_open much aangiften, d:
+    return not is_ingediend(aangiften, datum.jaar(d), datum.kwartaal(d))
+wow
+
+such controleer_open much aangiften, d:
+    if not is_open(aangiften, d):
+        bonk meldingen.tijdvak_vergrendeld(datum.kwartaal(d), datum.jaar(d))
+wow
+
+such leg_vast much store, j, kw, snap:
+    such aangiften = alle(store)
+    such id = store.nieuw_id("a")
+    such record = {
+        "id": id,
+        "jaar": j,
+        "tijdvak": veld(kw),
+        "status": INGEDIEND,
+        "ingediend_op": store.stempel(),
+        "rubrieken": snap["rubrieken"],
+        btw.VERSCHULDIGD: snap[btw.VERSCHULDIGD],
+        btw.VOORBELASTING: snap[btw.VOORBELASTING],
+        btw.SALDO: snap[btw.SALDO],
+    }
+    aangiften.append(record)
+    store.commit(collectie.AANGIFTEN, aangiften, auditacties.INGEDIEND, "aangifte", id, record)
+    return record
+wow
+
+such jaar_bereik much vandaag, vroegste:
+    such huidig = datum.jaar(vandaag)
+    such min_j = huidig - JAREN_TERUG
+    if vroegste != none and datum.jaar(vroegste) < min_j:
+        very min_j = datum.jaar(vroegste)
+    return [min_j, huidig + JAREN_VOORUIT]
+wow
+
+such controleer_jaar much j, vandaag, vroegste:
+    such bereik = jaar_bereik(vandaag, vroegste)
+    if j < bereik[0] or j > bereik[1]:
+        bonk meldingen.ongeldig_jaar(j, bereik[0], bereik[1])
+wow
+
+such controleer much j, kw, vandaag, vroegste:
+    if kw < 1 or kw > 4:
+        bonk meldingen.ongeldig_kwartaal(kw)
+    controleer_jaar(j, vandaag, vroegste)
+wow
+
+such buren much j, kw, vandaag, vroegste:
+    such bereik = jaar_bereik(vandaag, vroegste)
+    such v = datum.vorig_kwartaal(j, kw)
+    such n = datum.volgend_kwartaal(j, kw)
+    return {"vorig": v if v[0] >= bereik[0] else none, "volgend": n if n[0] <= bereik[1] else none}
+wow
+
+# Uiterste aangifte-/betaaldatum: laatste dag van de maand ná het tijdvak (Q4 -> 31 jan volgend jaar).
+such deadline much j, kw:
+    such m = kw * 3 + 1
+    such nj = j
+    if m > 12:
+        very m = m - 12
+        very nj = j + 1
+    return datum.laatste_dag_van_maand(nj, m)
+wow
+
+such te_laat much j, kw, vandaag:
+    return datum.sleutel(vandaag) > datum.sleutel(deadline(j, kw))
+wow
+
+such nummer_van much d:
+    return datum.kwartaal_nummer(datum.jaar(d), datum.kwartaal(d))
+wow
+
+# Begint bij de vroegste post, of bij het vorige kwartaal voor een nihil-aangifte;
+# lege kwartalen daartussen tellen mee.
+such openstaande much store, vandaag, vroegste:
+    such aangiften = alle(store)
+    such hoog = nummer_van(vandaag) - 1
+    such laag = hoog
+    if vroegste != none and nummer_van(vroegste) < laag:
+        very laag = nummer_van(vroegste)
+    such uit = []
+    for n in range(laag, hoog + 1):
+        such j, kw = datum.uit_kwartaal_nummer(n)
+        if not is_ingediend(aangiften, j, kw):
+            uit.append({"jaar": j, "kwartaal": kw, "deadline": deadline(j, kw), "te_laat": te_laat(j, kw, vandaag)})
+    return uit
+wow
+
+such te_doen much store, vandaag, vroegste:
+    such rij = openstaande(store, vandaag, vroegste)
+    if len(rij) > 0:
+        return [rij[0]["jaar"], rij[0]["kwartaal"]]
+    return [datum.jaar(vandaag), datum.kwartaal(vandaag)]
+wow
+
+such lijst much store, vandaag, vroegste, laatste:
+    such aangiften = alle(store)
+    such te = te_doen(store, vandaag, vroegste)
+    such laag = datum.kwartaal_nummer(te[0], te[1])
+    such hoog = nummer_van(vandaag)
+    if vroegste != none and nummer_van(vroegste) < laag:
+        very laag = nummer_van(vroegste)
+    if laatste != none and nummer_van(laatste) > hoog:
+        very hoog = nummer_van(laatste)
+    such uit = []
+    such n = hoog
+    while n >= laag:
+        such j, kw = datum.uit_kwartaal_nummer(n)
+        uit.append({"jaar": j, "kwartaal": kw, "status": INGEDIEND if is_ingediend(aangiften, j, kw) else OPEN})
+        very n = n - 1
+    return uit
+wow
+wow

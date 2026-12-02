@@ -1,5 +1,6 @@
 so btw
 so rekeningen
+so tijdvak
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
@@ -31,6 +32,14 @@ such vroegste much store:
     return uit
 wow
 
+such laatste much store:
+    such uit = none
+    for p in alle(store):
+        if uit == none or datum.sleutel(p["datum"]) > datum.sleutel(uit):
+            very uit = p["datum"]
+    return uit
+wow
+
 such in_tijdvak much post, j, kw:
     return datum.in_kwartaal(post["datum"], j, kw)
 wow
@@ -46,16 +55,6 @@ wow
 
 such regel much rekening, debet = "", credit = "", btw_code = none:
     return {"rekening": rekening, "debet": debet, "credit": credit, "btw_code": btw_code}
-wow
-
-# Een ingediende aangifte vergrendelt het tijdvak.
-such tijdvak_open much aangiften, d:
-    such tv = "Q{datum.kwartaal(d)}"
-    such j = datum.jaar(d)
-    for a in aangiften:
-        if a["jaar"] == j and a["tijdvak"] == tv and a["status"] == "ingediend":
-            return false
-    return true
 wow
 
 such balans_klopt much regels:
@@ -123,10 +122,7 @@ such controleer_post much post, rek_lijst, aangiften, vandaag:
         for r in post["regels"]:
             if btw.heeft_code(r):
                 rekeningen.kostenrekening(rek_lijst, r["rekening"])
-    if not tijdvak_open(aangiften, d):
-        such tv = datum.kwartaal(d)
-        such j = datum.jaar(d)
-        bonk meldingen.tijdvak_vergrendeld(tv, j)
+    tijdvak.controleer_open(aangiften, d)
 wow
 
 such nummer_post much store, post:
@@ -138,7 +134,7 @@ such nummer_post much store, post:
 wow
 
 such bewaar much store, post:
-    controleer_post(post, rekeningen.alle(store), store.laad(collectie.AANGIFTEN, []), store.vandaag())
+    controleer_post(post, rekeningen.alle(store), tijdvak.alle(store), store.vandaag())
     such lijst = alle(store)
     such p = nummer_post(store, post)
     lijst.append(p)
@@ -149,7 +145,7 @@ wow
 # Hele batch of niets: alles gecontroleerd vóór de eerste id, dan één journaal-write.
 such bewaar_alle much store, posten:
     such rek_lijst = rekeningen.alle(store)
-    such aangiften = store.laad(collectie.AANGIFTEN, [])
+    such aangiften = tijdvak.alle(store)
     such vandaag = store.vandaag()
     for p in posten:
         controleer_post(p, rek_lijst, aangiften, vandaag)
@@ -171,10 +167,7 @@ such koppel_bijlage much store, post_id, bijlage_id:
     such post = zoek_post(lijst, post_id)
     if post == none:
         bonk meldingen.onbekende_journaalpost(post_id)
-    if not tijdvak_open(store.laad(collectie.AANGIFTEN, []), post["datum"]):
-        such tv = datum.kwartaal(post["datum"])
-        such j = datum.jaar(post["datum"])
-        bonk meldingen.tijdvak_vergrendeld(tv, j)
+    tijdvak.controleer_open(tijdvak.alle(store), post["datum"])
     if not post.has("bijlage_ids"):
         post["bijlage_ids"] = []
     if not post["bijlage_ids"].contains(bijlage_id):
@@ -263,7 +256,7 @@ such markeer_correctie much store, post, van_id:
     such orig = zoek(store, van_id)
     if orig == none:
         bonk meldingen.onbekende_journaalpost(van_id)
-    if tijdvak_open(store.laad(collectie.AANGIFTEN, []), orig["datum"]):
+    if tijdvak.is_open(tijdvak.alle(store), orig["datum"]):
         bonk meldingen.post_niet_in_ingediend_tijdvak(van_id)
     post["correctie_van"] = van_id
     post["correctie_van_datum"] = orig["datum"]

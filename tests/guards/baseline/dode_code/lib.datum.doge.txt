@@ -1,5 +1,2 @@
-kwartaal_nummer
-uit_kwartaal_nummer
-kwartaal_label
 maand_kort
 jaar_later_sleutel

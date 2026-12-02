@@ -5,7 +5,7 @@ so "../../web/forms.doge"
 so "../services/journaal.doge"
 so "../services/rekeningen.doge"
 so "../services/btw.doge"
-so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../services/bijlagen.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
@@ -40,16 +40,16 @@ wow
 
 # Zonder geldige keuze het te-doen tijdvak, niet blind het huidige kwartaal.
 such gekozen_tijdvak much req:
-    return invoer_h.tijdvak_keuze(req, aangifte.te_doen_tijdvak(invoer_h.store(req), invoer_h.vandaag(req)))
+    return invoer_h.tijdvak_keuze(req, tijdvak.te_doen(invoer_h.store(req), invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req))))
 wow
 
 such tijdvak_keuze much req, j, kw:
     such opties = []
-    for t in aangifte.tijdvakken(invoer_h.store(req), invoer_h.vandaag(req)):
+    for t in tijdvak.lijst(invoer_h.store(req), invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req)), journaal.laatste(invoer_h.store(req))):
         such tj = t["jaar"]
         such tkw = t["kwartaal"]
         such label = "Q{tkw}-{tj}"
-        if t["status"] == "ingediend":
+        if t["status"] == tijdvak.INGEDIEND:
             very label = label + " (ingediend)"
         opties.append(["{tj}-{tkw}", label])
     such sel = html.select("tv", opties, "{j}-{kw}")
@@ -91,7 +91,7 @@ such lijst much req:
     such acties = "<p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>"
     such keuze = tijdvak_keuze(req, j, kw) + weergave.kwartaal_nav(req, "/journaal", j, kw)
     such status = "open"
-    if aangifte.is_ingediend(aangifte.alle(store), j, kw):
+    if tijdvak.is_ingediend(tijdvak.alle(store), j, kw):
         very status = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak"
     such inhoud = "<h1>Journaal Q{kw}-{j}</h1>{keuze}<p>Status: {status}.</p>{acties}{tabel}"
     return http.html_response(weergave.render("Journaal", inhoud))

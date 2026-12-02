@@ -4,6 +4,7 @@ so hunt
 so journaal
 so btw
 so rekeningen
+so tijdvak
 so "../../lib/datum.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
@@ -201,7 +202,7 @@ wow
 such boek_betalingen much store, betalingen:
     such gezien = journaal.geboekte_sleutels(store, "mollie_payment_id")
     such ongekoppeld = ongekoppelde_refunds(journaal.alle(store))
-    such aangiften = store.laad(collectie.AANGIFTEN, [])
+    such aangiften = tijdvak.alle(store)
     such rek_lijst = rekeningen.alle(store)
     such afgehandeld = afgehandelde_ids(store)
     such geboekt, overgeslagen = [0, 0]
@@ -227,13 +228,12 @@ such boek_betalingen much store, betalingen:
             very overgeslagen = overgeslagen + 1
             continue
         such post = betaling_naar_post(b)
-        such verschuift = false
-        if not journaal.tijdvak_open(aangiften, post["datum"]):
-            if not journaal.tijdvak_open(aangiften, store.vandaag()):
+        such verschuift = not tijdvak.is_open(aangiften, post["datum"])
+        if verschuift:
+            if not tijdvak.is_open(aangiften, store.vandaag()):
                 vergrendeld.append(pid)
                 continue
             verschuif(post, "betaald", store.vandaag())
-            very verschuift = true
         if ongekoppeld.has(pid):
             post["terugbetaald_via"] = ongekoppeld[pid]
         if not probeer_post(store, post, rek_lijst, aangiften, "mollie-payment", pid, mislukt):
@@ -281,7 +281,7 @@ wow
 such boek_refund_lijst much store, refunds:
     such gezien = journaal.geboekte_sleutels(store, "mollie_refund_id")
     such betaal_posten = betaal_index(journaal.alle(store))
-    such aangiften = store.laad(collectie.AANGIFTEN, [])
+    such aangiften = tijdvak.alle(store)
     such rek_lijst = rekeningen.alle(store)
     such afgehandeld = afgehandelde_ids(store)
     such geboekt, overgeslagen = [0, 0]
@@ -307,13 +307,12 @@ such boek_refund_lijst much store, refunds:
             continue
         such post = refund_naar_post(r)
         koppel_betaling(post, r, betaal_posten)
-        such verschuift = false
-        if not journaal.tijdvak_open(aangiften, post["datum"]):
-            if not journaal.tijdvak_open(aangiften, store.vandaag()):
+        such verschuift = not tijdvak.is_open(aangiften, post["datum"])
+        if verschuift:
+            if not tijdvak.is_open(aangiften, store.vandaag()):
                 vergrendeld.append(rid)
                 continue
             verschuif(post, "terugbetaald", store.vandaag())
-            very verschuift = true
         if not probeer_post(store, post, rek_lijst, aangiften, "mollie-refund", rid, mislukt):
             continue
         nieuw.append(post)

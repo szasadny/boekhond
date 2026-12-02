@@ -1,1 +1,1 @@
-lange regels=4
+lange regels=3

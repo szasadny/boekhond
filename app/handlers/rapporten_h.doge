@@ -1,7 +1,7 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
 so "../services/rapporten.doge"
-so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../services/btw.doge"
 so "../services/journaal.doge"
 so "../../lib/geld.doge"
@@ -24,7 +24,7 @@ such rapport_kop much req, pad, j:
             soorten.append("<strong>{html.escape(r[1])}</strong>")
         else:
             soorten.append(html.link("{r[0]}?j={j}", r[1]))
-    such bereik = aangifte.jaar_bereik(invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
+    such bereik = tijdvak.jaar_bereik(invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req)))
     such jaren = []
     for jr in range(bereik[0], bereik[1] + 1):
         if jr == j:
@@ -50,7 +50,7 @@ wow
 such balans_pagina much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such b = rapporten.balans(store, j)
@@ -69,7 +69,7 @@ wow
 such balans_csv much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such b = rapporten.balans(store, j)
@@ -90,7 +90,7 @@ wow
 such winst_verlies_pagina much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such wv = rapporten.winst_verlies(store, j)
@@ -106,7 +106,7 @@ wow
 such winst_verlies_csv much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such wv = rapporten.winst_verlies(store, j)
@@ -124,7 +124,7 @@ wow
 such jaaroverzicht_pagina much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such jo = rapporten.jaaroverzicht(store, j)
@@ -146,7 +146,7 @@ wow
 such jaaroverzicht_csv much req:
     such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(req, j, 1)
+    such fout = weergave.tijdvak_fout(req, j)
     if fout != none:
         return fout
     such jo = rapporten.jaaroverzicht(store, j)

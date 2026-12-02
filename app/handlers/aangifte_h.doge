@@ -2,6 +2,7 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/aangifte.doge"
+so "../services/tijdvak.doge"
 so "../services/btw.doge"
 so "../services/mollie.doge"
 so "../services/bijlagen.doge"
@@ -15,7 +16,7 @@ so weergave
 so invoer_h
 
 such huidig_jkw much req:
-    such tv = aangifte.te_doen_tijdvak(invoer_h.store(req), invoer_h.vandaag(req))
+    such tv = tijdvak.te_doen(invoer_h.store(req), invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req)))
     such j = forms.geheel(req["query"], "j", tv[0])
     such kw = forms.geheel(req["query"], "kw", tv[1])
     return [j, kw]
@@ -166,7 +167,7 @@ such overzicht_inhoud much ov, vandaag, melding, bladeren = "":
     such kpi_b = "<div class=\"kpi\"><span class=\"kpi-label\">5b voorbelasting</span><span class=\"kpi-waarde\">{r5b}</span></div>"
     such kpi_s = "<div class=\"kpi kpi-saldo\"><span class=\"kpi-label\">Saldo</span><span class=\"kpi-waarde\">{saldo}</span></div>"
     such totalen = "<div class=\"samenvatting\">{kpi_a}{kpi_b}{kpi_s}</div>"
-    such dl = aangifte.deadline(j, kw)
+    such dl = tijdvak.deadline(j, kw)
     such dlregel = ""
     if ov["status"] != "ingediend":
         such st = weergave.termijn_status(ov["status"], j, kw, vandaag)
@@ -259,12 +260,10 @@ such dien_in much req:
 wow
 
 such export_csv much req:
-    such jk = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(req, jk[0], jk[1])
+    such j, kw = huidig_jkw(req)
+    such fout = weergave.tijdvak_fout(req, j, kw)
     if fout != none:
         return fout
-    such j = jk[0]
-    such kw = jk[1]
     such ov = aangifte.overzicht(invoer_h.store(req), j, kw)
     such rub = ov["rubrieken"]
     such rijen = []
@@ -296,7 +295,7 @@ wow
 such lijst much req:
     such body = ""
     such aantal = 0
-    for a in aangifte.alle(invoer_h.store(req)):
+    for a in tijdvak.alle(invoer_h.store(req)):
         such tv = a["tijdvak"]
         such j = a["jaar"]
         such kwn = int(tv[1:])
@@ -334,7 +333,7 @@ such doen_inhoud much req, ov, melding:
     else:
         such inboxlink = html.link("/inbox", "Naar inbox")
         very items = items + "<li>{inboxn} ongekoppelde bewijzen in de inbox. {inboxlink}</li>"
-    for t in aangifte.openstaande_tijdvakken(invoer_h.store(req), invoer_h.vandaag(req)):
+    for t in tijdvak.openstaande(invoer_h.store(req), invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req))):
         such tj = t["jaar"]
         such tkw = t["kwartaal"]
         if tj < j or (tj == j and tkw < kw):
@@ -357,7 +356,7 @@ such doen_inhoud much req, ov, melding:
         very prive = "<div class=\"banner\"><p>Q4: denk aan de btw-correctie privégebruik (rubriek 1d) als je zakelijke goederen of diensten privé gebruikt.</p>{f}</div>"
     such ptabel = html.tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], btw.portaal_rijen(ov), [2, 3]))
     such saldo = ov[btw.SALDO]
-    such dl = aangifte.deadline(j, kw)
+    such dl = tijdvak.deadline(j, kw)
     such verstreken = weergave.termijn_status(ov["status"], j, kw, invoer_h.vandaag(req))
     such actie = ""
     if ov["status"] == "ingediend":

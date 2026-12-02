@@ -1,7 +1,7 @@
 so strings
 so "../app/handlers/weergave.doge"
 so "../app/handlers/dashboard_h.doge"
-so "../lib/datum.doge"
+so fakes
 so fixtures
 
 such test_btw_legenda_inkoop:
@@ -25,13 +25,31 @@ such test_nav_actief:
 wow
 
 such test_tijdvak_fout:
-    such s = fixtures.kale_store("weergave")
-    such j = datum.jaar(datum.vandaag())
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such j = 2026
     such req = fixtures.get(s, "/")
     amaze weergave.tijdvak_fout(req, j, 1) == none
     amaze weergave.tijdvak_fout(req, j, 7)["status"] == 400
     amaze weergave.tijdvak_fout(req, j + 2, 1)["status"] == 400
     amaze weergave.tijdvak_fout(req, j - 2, 1)["status"] == 400
+    amaze weergave.tijdvak_fout(req, j - 1) == none
+    amaze weergave.tijdvak_fout(req, j + 2)["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    fixtures.schoon("weergave")
+wow
+
+# Corrupte journaaldata is geen gebruikersfout: de ValueError gaat naar de 500, niet als 400 met de interne tekst.
+such test_tijdvak_fout_geeft_niet_domeinfout_door:
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    s.bewaar("journaal", [{"id": "j-1", "datum": "kapot", "regels": []}])
+    such req = fixtures.get(s, "/")
+    such met_kwartaal:
+        weergave.tijdvak_fout(req, 2026, 3)
+    wow
+    such alleen_jaar:
+        weergave.tijdvak_fout(req, 2026)
+    wow
+    amaze fixtures.vang(met_kwartaal).type == "ValueError"
+    amaze fixtures.vang(alleen_jaar).type == "ValueError"
     fixtures.schoon("weergave")
 wow
 such test_domeinfout_alleen_bonk:
@@ -58,8 +76,8 @@ such test_tijdvak_href:
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:
-    such s = fixtures.kale_store("weergave")
-    such j = datum.jaar(datum.vandaag())
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such j = 2026
     such req = fixtures.get(s, "/")
     such midden = weergave.kwartaal_nav(req, "/journaal", j, 1)
     amaze strings.contains(midden, "<a href=\"/journaal?j={j - 1}&amp;kw=4\">← Q4-{j - 1}</a>")
