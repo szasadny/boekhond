@@ -315,7 +315,7 @@ such test_portaal_rijen:
     for r in rijen:
         per[r[0]] = r
     amaze len(rijen) == 15
-    such gevallen = [["1a", "1000", "210"], ["1c", "0", "0"], ["1e", "50", ""], ["5a", "", "276"], ["5b", "", "63"], ["5c", "", "213"], ["5d", "", "0"]]
+    such gevallen = [["1a", "1.000", "210"], ["1c", "0", "0"], ["1e", "50", ""], ["5a", "", "276"], ["5b", "", "63"], ["5c", "", "213"], ["5d", "", "0"]]
     for g in gevallen:
         amaze per[g[0]][2] == g[1], g[0]
         amaze per[g[0]][3] == g[2], g[0]

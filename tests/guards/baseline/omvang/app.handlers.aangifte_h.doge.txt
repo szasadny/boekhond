@@ -1,3 +1,0 @@
-bestand=381
-functie doen_inhoud=62
-lange regels=12

@@ -5,7 +5,7 @@ so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
 so "../app/services/mollie.doge"
 so "../app/handlers/aangifte_h.doge"
-so "../lib/datum.doge"
+so fakes
 so fixtures
 so voorbeeld_journaal
 so voorbeeld_mollie
@@ -21,7 +21,7 @@ wow
 such test_overzicht_open:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-15"))
-    such ov = aangifte.overzicht(s, 2026, 3)
+    such ov = aangifte.overzicht(s, 2026, 3, s.vandaag())
     amaze ov["status"] == "open"
     amaze ov["rubrieken"]["1a"]["bedrag"] == 1000
     amaze ov["rubrieken"]["1a"]["btw"] == 210
@@ -36,7 +36,7 @@ such test_overzicht_onbekende_btw_code:
     such lijst = s.laad("journaal", [])
     lijst.append({"id": "j-99", "datum": "2026-07-20", "omschrijving": "oud", "relatie": "", "bron": "memoriaal", "bijlage_ids": [], "regels": [{"rekening": "1300", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "100", "btw_code": "bogus"}]})
     s.bewaar("journaal", lijst)
-    such ov = aangifte.overzicht(s, 2026, 3)
+    such ov = aangifte.overzicht(s, 2026, 3, s.vandaag())
     amaze ov["rubrieken"]["1a"]["bedrag"] == 1000
     amaze ov["saldo"] == 210
     amaze ov["onbekend"] == ["j-99"]
@@ -74,7 +74,7 @@ such test_overzicht_toont_snapshot_na_indienen:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
     aangifte.dien_in(s, 2020, 2)
-    such ov = aangifte.overzicht(s, 2020, 2)
+    such ov = aangifte.overzicht(s, 2020, 2, s.vandaag())
     amaze ov["status"] == "ingediend"
     amaze ov["saldo"] == 210
     amaze len(ov["ingediend_op"]) == 20
@@ -84,7 +84,7 @@ wow
 such test_icp_flag:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "EU-levering", "", [{"rekening": "1300", "debet": "500", "credit": "", "btw_code": none}, {"rekening": "8100", "debet": "", "credit": "500", "btw_code": "levering_eu"}]))
-    such ov = aangifte.overzicht(s, 2026, 3)
+    such ov = aangifte.overzicht(s, 2026, 3, s.vandaag())
     amaze ov["icp"] == true
     amaze ov["rubrieken"]["3b"]["bedrag"] == 500
     fixtures.schoon("aangifte")
@@ -184,56 +184,36 @@ such test_markeer_correctie_weigert_open_tijdvak:
     fixtures.schoon("aangifte")
 wow
 
-# Elk eerder openstaand tijdvak, maar niet het bekeken tijdvak zelf.
-such test_doen_eerdere_tijdvakken:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
-    such ov = aangifte.overzicht(s, 2026, 2)
-    such uit = aangifte_h.doen_inhoud(fixtures.get(s, "/aangifte/doen"), ov, "")
-    amaze "Eerder tijdvak Q2-2025 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
-    amaze "Eerder tijdvak Q1-2026 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
-    amaze "Eerder tijdvak Q2-2026" not in uit
-    fixtures.schoon("aangifte")
-wow
-
-such test_overzicht_termijn_status:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
-    such open = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), s.vandaag(), "")
-    amaze "Uiterste indiendatum: 2025-07-31." in open
-    amaze "Termijn verstreken." in open
-    aangifte.dien_in(s, 2025, 2)
-    such ingediend = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), s.vandaag(), "")
-    amaze "Termijn verstreken." not in ingediend
-    amaze "Uiterste indiendatum" not in ingediend
-    fixtures.schoon("aangifte")
-wow
-
 such test_privegebruik_post_overzicht:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, journaal.privegebruik_post("2026-12-31", dec("500")))
-    such ov = aangifte.overzicht(s, 2026, 4)
+    such ov = aangifte.overzicht(s, 2026, 4, s.vandaag())
     amaze ov["rubrieken"]["1d"]["bedrag"] == 500
     amaze ov["rubrieken"]["1d"]["btw"] == 105
-    amaze ov["5a"] == 105
+    amaze ov["verschuldigd"] == 105
     amaze ov["saldo"] == 105
     fixtures.schoon("aangifte")
 wow
 
-# Een ingediend snapshot van vóór rubriek 1d mist de "1d"-key: de weergave mag niet crashen.
-such oud_snapshot_ov:
+# Een ingediend snapshot van vóór rubriek 1d mist de "1d"-key.
+such bewaar_oud_snapshot much s:
     such rub = {"1a": {"bedrag": 1000, "btw": 210}, "1b": {"bedrag": 0, "btw": 0}, "1e": {"bedrag": 0, "btw": 0}, "2a": {"bedrag": 0, "btw": 0}, "3a": {"bedrag": 0, "btw": 0}, "3b": {"bedrag": 0, "btw": 0}, "4a": {"bedrag": 0, "btw": 0}, "4b": {"bedrag": 0, "btw": 0}}
-    return {"jaar": 2025, "kwartaal": 4, "status": "ingediend", "ingediend_op": "2026-01-20T00:00:00Z", "rubrieken": rub, "5a": 210, "5b": 0, "saldo": 210}
+    such rec = {"id": "a-1", "jaar": 2025, "tijdvak": "Q4", "status": "ingediend", "ingediend_op": "2026-01-20T00:00:00Z", "rubrieken": rub, "5a": 210, "5b": 0, "saldo": 210}
+    s.commit("aangiften", [rec], "ingediend", "aangifte", "a-1", rec)
 wow
 
-such test_oude_snapshot_zonder_1d_rendert:
-    such ov = oud_snapshot_ov()
-    such prijen = btw.portaal_rijen(ov)
-    amaze prijen[3][0] == "1d"
-    amaze prijen[3][2] == "0"
-    such body = aangifte_h.rubriek_rijen(ov)
-    amaze len(body) > 0
+such test_oude_snapshot_zonder_1d_wordt_aangevuld:
+    such s = fixtures.verse_store("aangifte")
+    bewaar_oud_snapshot(s)
+    such ov = aangifte.overzicht(s, 2025, 4, s.vandaag())
+    amaze ov["ingediend"]
+    amaze ov["rubrieken"]["1a"]["bedrag"] == 1000
+    amaze ov["rubrieken"]["1d"] == {"bedrag": 0, "btw": 0}
+    amaze ov["portaal_rijen"][3][0] == "1d"
+    amaze ov["portaal_rijen"][3][2] == "0"
+    amaze strings.contains(aangifte_h.rubriek_tabel(ov), "<tr><td>1d</td><td class=\"num\">0</td>")
+    amaze strings.contains(aangifte.export(s, 2025, 4)["tekst"], "1d;0;0")
+    fixtures.schoon("aangifte")
 wow
 
 such test_dien_in_toekomstig_tijdvak_geweigerd:
@@ -260,7 +240,7 @@ such test_icp_subeuro_levering:
     such s = fixtures.verse_store("aangifte")
     such regels = [{"rekening": "8000", "debet": "", "credit": "0.50", "btw_code": "levering_eu"}, {"rekening": "1100", "debet": "0.50", "credit": "", "btw_code": none}]
     journaal.bewaar(s, journaal.memoriaal_post("2026-10-05", "EU levering", "klant", regels))
-    such ov = aangifte.overzicht(s, 2026, 4)
+    such ov = aangifte.overzicht(s, 2026, 4, s.vandaag())
     amaze ov["icp"]
     amaze ov["rubrieken"]["3b"]["bedrag"] == 0
     fixtures.schoon("aangifte")
@@ -274,9 +254,9 @@ such test_uitleg_afronding_verlegd:
     journaal.bewaar(s, journaal.inkoop_post("2026-10-17", "Mailer", "Mailing", dec("17.88"), "verwerving_eu", "4000"))
     such codex = journaal.bewaar(s, journaal.inkoop_post("2026-10-18", "OpenAI", "Codex", dec("19.01"), "import_buiten_eu", "4000"))
     journaal.bewaar(s, journaal.storno_post(codex, "2026-10-18"))
-    such ov = aangifte.overzicht(s, 2026, 4)
-    amaze ov["5a"] == 3
-    amaze ov["5b"] == 4
+    such ov = aangifte.overzicht(s, 2026, 4, s.vandaag())
+    amaze ov["verschuldigd"] == 3
+    amaze ov["voorbelasting"] == 4
     amaze ov["saldo"] == -1
     such u = ov["uitleg"]
     amaze len(u["posten"]) == 4
@@ -302,7 +282,7 @@ such test_uitleg_controle_afwijking:
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-15"))
     journaal.bewaar(s, journaal.memoriaal_post("2026-07-16", "fout", "", [{"rekening": "1300", "debet": "1200", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "200", "btw_code": none}]))
     journaal.bewaar(s, journaal.prive_post("2026-07-17", "storting", "1100", dec("50"), "storting"))
-    such u = aangifte.uitleg(s, 2026, 3)
+    such u = aangifte.overzicht(s, 2026, 3, s.vandaag())["uitleg"]
     amaze len(u["posten"]) == 2
     amaze u["zonder_btw"] == 1
     amaze len(u["afwijkend"]) == 1
@@ -311,10 +291,53 @@ such test_uitleg_controle_afwijking:
     fixtures.schoon("aangifte")
 wow
 
-such test_conclusie_tekst:
-    amaze aangifte_h.conclusie(210) == "Je betaalt € 210 btw aan de Belastingdienst."
-    amaze aangifte_h.conclusie(-1) == "Je krijgt € 1 btw terug van de Belastingdienst."
-    amaze aangifte_h.conclusie(0) == "Je hoeft niets te betalen en krijgt niets terug."
+# Het read model voegt alleen velden toe; de specificatie uit btw blijft onaangeroerd.
+such test_uitleg_uit_muteert_spec_niet:
+    such s = fixtures.verse_store("aangifte")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-15"))
+    such posten = journaal.alle(s)
+    such spec = btw.specificatie(posten, 2026, 3)
+    such u = aangifte.uitleg_uit(posten, spec)
+    amaze u["posten"][0]["klopt"]
+    amaze u["afwijkend"] == []
+    amaze not spec.has("afwijkend")
+    amaze not spec["posten"][0].has("klopt")
+    fixtures.schoon("aangifte")
+wow
+
+# CSV in hele euro's zonder duizendtallen-punt: ex 10000, btw 2100.
+such test_export_machineleesbaar:
+    such s = fixtures.verse_store("aangifte")
+    journaal.bewaar(s, verkoop21_bedrag("2026-07-15", "10000", "2100", "12100"))
+    such e = aangifte.export(s, 2026, 3)
+    amaze e["naam"] == "aangifte-Q3-2026.csv"
+    amaze strings.contains(e["tekst"], "rubriek;bedrag;btw\r\n1a;10000;2100\r\n")
+    amaze strings.contains(e["tekst"], "5a;;2100\r\n5b;;0\r\nsaldo;;2100\r\n")
+    fixtures.schoon("aangifte")
+wow
+
+# Deadline Q1-2026 is 2026-04-30: die dag zelf nog op tijd, een ingediend tijdvak nooit verstreken.
+such test_overzicht_termijn_en_navigatie:
+    such s = fixtures.verse_store("aangifte", fakes.VasteKlok("2026-05-01T10:00:00Z"))
+    such op_tijd = aangifte.overzicht(s, 2026, 1, "2026-04-30")
+    amaze op_tijd["termijn"] == {"deadline": "2026-04-30", "te_laat": false}
+    amaze op_tijd["navigatie"] == {"vorig": [2025, 4], "volgend": [2026, 2]}
+    amaze aangifte.overzicht(s, 2026, 1, "2026-05-01")["termijn"]["te_laat"]
+    aangifte.dien_in(s, 2026, 1)
+    amaze not aangifte.overzicht(s, 2026, 1, "2026-05-01")["termijn"]["te_laat"]
+    fixtures.schoon("aangifte")
+wow
+
+# Alleen Q4 van een open tijdvak, met de laatste dag van het jaar als boekdatum.
+such test_doen_privegebruik_alleen_q4_open:
+    such s = fixtures.verse_store("aangifte")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    such cfg = fixtures.config(s.dir)
+    amaze aangifte.doen(s, cfg, 2020, 4, s.vandaag())["privegebruik"] == {"datum": "2020-12-31"}
+    amaze aangifte.doen(s, cfg, 2020, 3, s.vandaag())["privegebruik"] == none
+    aangifte.dien_in(s, 2020, 4)
+    amaze aangifte.doen(s, cfg, 2020, 4, s.vandaag())["privegebruik"] == none
+    fixtures.schoon("aangifte")
 wow
 
 such test_dien_in_ongeldig_tijdvak_schrijft_niets:
@@ -327,67 +350,6 @@ such test_dien_in_ongeldig_tijdvak_schrijft_niets:
             very gevangen = true
             amaze err.type == "Bonk"
         amaze gevangen
-    amaze len(tijdvak.alle(s)) == 0
-    fixtures.schoon("aangifte")
-wow
-
-such test_dien_in_handler_ongeldig_kwartaal_400:
-    such s = fixtures.verse_store("aangifte")
-    such j = datum.jaar(datum.vandaag()) - 1
-    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j={j}&kw=5"))
-    amaze resp["status"] == 400
-    amaze resp["body"] == "ongeldig kwartaal 5, kies 1 t/m 4"
-    amaze len(tijdvak.alle(s)) == 0
-    fixtures.schoon("aangifte")
-wow
-
-such test_overzicht_handler_ongeldig_kwartaal_400:
-    such s = fixtures.verse_store("aangifte")
-    such resp = aangifte_h.pagina(fixtures.get(s, "/aangifte", "j=2026&kw=7"))
-    amaze resp["status"] == 400
-    fixtures.schoon("aangifte")
-wow
-
-such test_dien_in_zonder_bevestiging_vergrendelt_niet:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
-    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2"))
-    amaze resp["status"] == 200
-    amaze strings.contains(resp["body"], "name=\"bevestig\" value=\"ja\"")
-    amaze len(tijdvak.alle(s)) == 0
-    amaze tijdvak.is_open(tijdvak.alle(s), "2020-05-01")
-    fixtures.schoon("aangifte")
-wow
-
-such test_dien_in_met_bevestiging_vergrendelt:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
-    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2&bevestig=ja"))
-    amaze resp["status"] == 303
-    amaze len(tijdvak.alle(s)) == 1
-    amaze tijdvak.is_open(tijdvak.alle(s), "2020-05-01") == false
-    fixtures.schoon("aangifte")
-wow
-
-such test_dien_in_fout_toont_kwartaalnavigatie:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
-    aangifte.dien_in(s, 2020, 2)
-    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2&bevestig=ja"))
-    amaze resp["status"] == 400
-    amaze strings.contains(resp["body"], "is al ingediend")
-    amaze strings.contains(resp["body"], "/aangifte?j=2020&amp;kw=1")
-    amaze strings.contains(resp["body"], "/aangifte?j=2020&amp;kw=3")
-    fixtures.schoon("aangifte")
-wow
-
-such test_dien_in_form_toont_bevestiging_met_saldo:
-    such s = fixtures.verse_store("aangifte")
-    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
-    such resp = aangifte_h.dien_in_formulier(fixtures.get(s, "/aangifte/dien-in", "j=2020&kw=2"))
-    amaze resp["status"] == 200
-    amaze strings.contains(resp["body"], "Saldo: 210")
-    amaze strings.contains(resp["body"], "vergrendeld")
     amaze len(tijdvak.alle(s)) == 0
     fixtures.schoon("aangifte")
 wow
@@ -405,13 +367,13 @@ such test_aansluiting_normale_flows_klopt:
     journaal.bewaar(s, journaal.prive_post("2026-10-07", "storting", "1100", dec("500"), "storting"))
     journaal.bewaar(s, journaal.privegebruik_post("2026-12-31", dec("100")))
     journaal.bewaar(s, journaal.memoriaal_post("2026-10-20", "btw Q3 betaald", "", [{"rekening": "1510", "debet": "210", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "210", "btw_code": none}]))
-    such a = aangifte.aansluiting(s, 2026, 4)
+    such a = aangifte.overzicht(s, 2026, 4, s.vandaag())["aansluiting"]
     amaze a["verschuldigd"] == dec("48.86")
     amaze a["geboekt_af"] == dec("48.86")
     amaze a["voorbelasting"] == dec("31.50")
     amaze a["geboekt_voor"] == dec("31.50")
     amaze a["klopt"]
-    amaze not strings.contains(aangifte_h.banners(aangifte.overzicht(s, 2026, 4)), "sluit niet aan")
+    amaze not strings.contains(aangifte_h.banners(aangifte.overzicht(s, 2026, 4, s.vandaag())), "sluit niet aan")
     fixtures.schoon("aangifte")
 wow
 
@@ -423,13 +385,13 @@ such test_aansluiting_voorbelasting_zonder_1520:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-15"))
     journaal.bewaar(s, memoriaal_voorbelasting_zonder_1520("2026-07-16"))
-    such a = aangifte.aansluiting(s, 2026, 3)
+    such a = aangifte.overzicht(s, 2026, 3, s.vandaag())["aansluiting"]
     amaze a["verschil_af"] == dec("0")
     amaze a["voorbelasting"] == dec("21.00")
     amaze a["geboekt_voor"] == dec("0")
     amaze a["verschil_voor"] == dec("21.00")
     amaze not a["klopt"]
-    such ban = aangifte_h.banners(aangifte.overzicht(s, 2026, 3))
+    such ban = aangifte_h.banners(aangifte.overzicht(s, 2026, 3, s.vandaag()))
     amaze strings.contains(ban, "sluit niet aan op het grootboek")
     amaze strings.contains(ban, "21,00")
     fixtures.schoon("aangifte")
@@ -438,7 +400,7 @@ wow
 such test_aansluiting_privegebruik_memoriaal_zonder_1510:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "privé", "", [{"rekening": "0900", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "100", "btw_code": "prive_gebruik"}]))
-    such a = aangifte.aansluiting(s, 2026, 3)
+    such a = aangifte.overzicht(s, 2026, 3, s.vandaag())["aansluiting"]
     amaze a["verschuldigd"] == dec("21.00")
     amaze a["geboekt_af"] == dec("0")
     amaze a["verschil_af"] == dec("21.00")
@@ -450,7 +412,7 @@ wow
 such test_aansluiting_btw_boeking_zonder_code:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "btw los", "", [{"rekening": "4500", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "1510", "debet": "", "credit": "50", "btw_code": none}]))
-    such a = aangifte.aansluiting(s, 2026, 3)
+    such a = aangifte.overzicht(s, 2026, 3, s.vandaag())["aansluiting"]
     amaze a["geboekt_af"] == dec("50")
     amaze a["verschil_af"] == dec("-50")
     fixtures.schoon("aangifte")
@@ -460,7 +422,7 @@ such test_aansluiting_storno_herstelt:
     such s = fixtures.verse_store("aangifte")
     such fout = journaal.bewaar(s, memoriaal_voorbelasting_zonder_1520("2026-07-16"))
     journaal.bewaar(s, journaal.storno_post(fout, "2026-07-20"))
-    such a = aangifte.aansluiting(s, 2026, 3)
+    such a = aangifte.overzicht(s, 2026, 3, s.vandaag())["aansluiting"]
     amaze a["voorbelasting"] == dec("0")
     amaze a["klopt"]
     fixtures.schoon("aangifte")
@@ -470,19 +432,9 @@ such test_aansluiting_niet_bij_ingediend_tijdvak:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, memoriaal_voorbelasting_zonder_1520("2020-06-15"))
     aangifte.dien_in(s, 2020, 2)
-    such ov = aangifte.overzicht(s, 2020, 2)
+    such ov = aangifte.overzicht(s, 2020, 2, s.vandaag())
     amaze ov["aansluiting"] == none
     amaze not strings.contains(aangifte_h.banners(ov), "sluit niet aan")
-    fixtures.schoon("aangifte")
-wow
-
-such test_doen_laatste_sync:
-    such s = fixtures.verse_store("aangifte")
-    such req = fixtures.req(s, "GET", "/aangifte/doen", {}, fixtures.config(s.dir, {"mollie_key": "test_x"}))
-    amaze "<li>Nog niet gesynct. <form" in aangifte_h.doen_inhoud(req, aangifte.overzicht(s, 2026, 2), "")
-    such inst = {"mollie_laatste_sync": "2026-07-01"}
-    s.commit("instellingen", inst, "mollie-sync", "instellingen", "instellingen", inst)
-    amaze "<li>Laatste Mollie-sync: 2026-07-01. <form" in aangifte_h.doen_inhoud(req, aangifte.overzicht(s, 2026, 2), "")
     fixtures.schoon("aangifte")
 wow
 wow

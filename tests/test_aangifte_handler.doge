@@ -1,0 +1,156 @@
+so strings
+so "../app/services/aangifte.doge"
+so "../app/services/tijdvak.doge"
+so "../app/services/journaal.doge"
+so "../app/handlers/aangifte_h.doge"
+so "../lib/datum.doge"
+so fixtures
+so voorbeeld_journaal
+
+# Een ingediend Q2-2020 en een open Q4-2020; 1900 valt buiten het jaarbereik.
+such test_statuscodes_per_route:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    aangifte.dien_in(s, 2020, 2)
+    such gevallen = [
+        [aangifte_h.pagina, fixtures.get(s, "/aangifte", "j=2020&kw=2"), 200],
+        [aangifte_h.pagina, fixtures.get(s, "/aangifte", "j=1900&kw=2"), 400],
+        [aangifte_h.doen_pagina, fixtures.get(s, "/aangifte/doen", "j=2020&kw=4"), 200],
+        [aangifte_h.doen_pagina, fixtures.get(s, "/aangifte/doen", "j=2020&kw=9"), 400],
+        [aangifte_h.dien_in_formulier, fixtures.get(s, "/aangifte/dien-in", "j=2020&kw=3"), 200],
+        [aangifte_h.dien_in_formulier, fixtures.get(s, "/aangifte/dien-in", "j=2020&kw=2"), 303],
+        [aangifte_h.dien_in_formulier, fixtures.get(s, "/aangifte/dien-in", "j=2020&kw=0"), 400],
+        [aangifte_h.export_csv, fixtures.get(s, "/aangifte/export.csv", "j=2020&kw=2"), 200],
+        [aangifte_h.export_csv, fixtures.get(s, "/aangifte/export.csv", "j=2020&kw=5"), 400],
+        [aangifte_h.print, fixtures.get(s, "/aangifte/print", "j=2020&kw=2"), 200],
+        [aangifte_h.print, fixtures.get(s, "/aangifte/print", "j=1900&kw=1"), 400],
+        [aangifte_h.lijst, fixtures.get(s, "/aangiften"), 200],
+        [aangifte_h.privegebruik, fixtures.post(s, "/aangifte/privegebruik", "j=2020&kw=4&grondslag=0&datum=2020-12-31"), 400],
+        [aangifte_h.privegebruik, fixtures.post(s, "/aangifte/privegebruik", "j=2020&kw=9&grondslag=100&datum=2020-12-31"), 400],
+        [aangifte_h.privegebruik, fixtures.post(s, "/aangifte/privegebruik", "j=2020&kw=4&grondslag=100&datum=2020-12-31"), 303],
+    ]
+    for i in range(len(gevallen)):
+        such g = gevallen[i]
+        such route = g[0]
+        such status = route(g[1])["status"]
+        amaze status == g[2], "geval {i} ({g[1]["path"]}): {status}"
+    fixtures.schoon("aangifte_handler")
+wow
+
+# Hele euro's in HTML met duizendtallen-punt, in de CSV zonder: ex 10000, btw 2100.
+such test_hele_euros_met_duizendtallen:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, journaal.memoriaal_post("2020-06-15", "grote verkoop", "", [{"rekening": "1300", "debet": "12100", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "10000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "2100", "btw_code": none}]))
+    such pagina = aangifte_h.pagina(fixtures.get(s, "/aangifte", "j=2020&kw=2"))["body"]
+    amaze strings.contains(pagina, "<tr><td>1a</td><td class=\"num\">10.000</td><td class=\"num\">2.100</td></tr>")
+    amaze strings.contains(pagina, "Je betaalt € 2.100 btw aan de Belastingdienst.")
+    amaze strings.contains(aangifte_h.print(fixtures.get(s, "/aangifte/print", "j=2020&kw=2"))["body"], "<td class=\"num\">10.000</td>")
+    such csv = aangifte_h.export_csv(fixtures.get(s, "/aangifte/export.csv", "j=2020&kw=2"))
+    amaze strings.contains(csv["body"], "1a;10000;2100")
+    aangifte.dien_in(s, 2020, 2)
+    amaze strings.contains(aangifte_h.lijst(fixtures.get(s, "/aangiften"))["body"], "<td class=\"num\">2.100</td>")
+    fixtures.schoon("aangifte_handler")
+wow
+
+# Elk eerder openstaand tijdvak, maar niet het bekeken tijdvak zelf.
+such test_doen_eerdere_tijdvakken:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
+    such uit = aangifte_h.doen_inhoud(aangifte.doen(s, fixtures.config(s.dir), 2026, 2, s.vandaag()), "")
+    amaze "Eerder tijdvak Q2-2025 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
+    amaze "Eerder tijdvak Q1-2026 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
+    amaze "Eerder tijdvak Q2-2026" not in uit
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_overzicht_termijn_status:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
+    such open = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2, s.vandaag()), "")
+    amaze "Uiterste indiendatum: 2025-07-31." in open
+    amaze "Termijn verstreken." in open
+    aangifte.dien_in(s, 2025, 2)
+    such ingediend = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2, s.vandaag()), "")
+    amaze "Termijn verstreken." not in ingediend
+    amaze "Uiterste indiendatum" not in ingediend
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_conclusie_tekst:
+    amaze aangifte_h.conclusie(210) == "Je betaalt € 210 btw aan de Belastingdienst."
+    amaze aangifte_h.conclusie(-1) == "Je krijgt € 1 btw terug van de Belastingdienst."
+    amaze aangifte_h.conclusie(0) == "Je hoeft niets te betalen en krijgt niets terug."
+wow
+
+such test_dien_in_handler_ongeldig_kwartaal_400:
+    such s = fixtures.verse_store("aangifte_handler")
+    such j = datum.jaar(datum.vandaag()) - 1
+    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j={j}&kw=5"))
+    amaze resp["status"] == 400
+    amaze resp["body"] == "ongeldig kwartaal 5, kies 1 t/m 4"
+    amaze len(tijdvak.alle(s)) == 0
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_overzicht_handler_ongeldig_kwartaal_400:
+    such s = fixtures.verse_store("aangifte_handler")
+    such resp = aangifte_h.pagina(fixtures.get(s, "/aangifte", "j=2026&kw=7"))
+    amaze resp["status"] == 400
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_dien_in_zonder_bevestiging_vergrendelt_niet:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2"))
+    amaze resp["status"] == 200
+    amaze strings.contains(resp["body"], "name=\"bevestig\" value=\"ja\"")
+    amaze len(tijdvak.alle(s)) == 0
+    amaze tijdvak.is_open(tijdvak.alle(s), "2020-05-01")
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_dien_in_met_bevestiging_vergrendelt:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2&bevestig=ja"))
+    amaze resp["status"] == 303
+    amaze len(tijdvak.alle(s)) == 1
+    amaze tijdvak.is_open(tijdvak.alle(s), "2020-05-01") == false
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_dien_in_fout_toont_kwartaalnavigatie:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    aangifte.dien_in(s, 2020, 2)
+    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2&bevestig=ja"))
+    amaze resp["status"] == 400
+    amaze strings.contains(resp["body"], "is al ingediend")
+    amaze strings.contains(resp["body"], "/aangifte?j=2020&amp;kw=1")
+    amaze strings.contains(resp["body"], "/aangifte?j=2020&amp;kw=3")
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_dien_in_form_toont_bevestiging_met_saldo:
+    such s = fixtures.verse_store("aangifte_handler")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
+    such resp = aangifte_h.dien_in_formulier(fixtures.get(s, "/aangifte/dien-in", "j=2020&kw=2"))
+    amaze resp["status"] == 200
+    amaze strings.contains(resp["body"], "Saldo: 210")
+    amaze strings.contains(resp["body"], "vergrendeld")
+    amaze len(tijdvak.alle(s)) == 0
+    fixtures.schoon("aangifte_handler")
+wow
+
+such test_doen_laatste_sync:
+    such s = fixtures.verse_store("aangifte_handler")
+    such cfg = fixtures.config(s.dir, {"mollie_key": "test_x"})
+    amaze "<li>Nog niet gesynct. <form" in aangifte_h.doen_inhoud(aangifte.doen(s, cfg, 2026, 2, s.vandaag()), "")
+    such inst = {"mollie_laatste_sync": "2026-07-01"}
+    s.commit("instellingen", inst, "mollie-sync", "instellingen", "instellingen", inst)
+    amaze "<li>Laatste Mollie-sync: 2026-07-01. <form" in aangifte_h.doen_inhoud(aangifte.doen(s, cfg, 2026, 2, s.vandaag()), "")
+    fixtures.schoon("aangifte_handler")
+wow
+wow
