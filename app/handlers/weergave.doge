@@ -12,10 +12,40 @@ so "../core/meldingen.doge"
 so "../core/fouten.doge"
 so invoer_h
 
-so LINKS = [["/", "Overzicht"], ["/journaal", "Journaal"], ["/terugkerend", "Kosten"], ["/mollie", "Inkomsten"], ["/aangifte", "Aangifte"], ["/rapporten/balans", "Rapporten"], ["/rekeningen", "Rekeningen"], ["/inbox", "Inbox"], ["/overdracht", "Export/import"]]
+so ASSETS = {"css": paden.CSS, "js": paden.JS, "icoon": paden.ICOON}
+so LINKS = [
+    [paden.HOME, "Overzicht"],
+    [paden.JOURNAAL, "Journaal"],
+    [paden.TERUGKEREND, "Kosten"],
+    [paden.MOLLIE, "Inkomsten"],
+    [paden.AANGIFTE, "Aangifte"],
+    [paden.RAPPORT_BALANS, "Rapporten"],
+    [paden.REKENINGEN, "Rekeningen"],
+    [paden.INBOX, "Inbox"],
+    [paden.OVERDRACHT, "Export/import"],
+]
 
 # Titels zonder entry (printversies, onbekende pagina's) krijgen geen actieve nav-link.
-so SECTIE = {"Overzicht": "/", "Journaal": "/journaal", "Inkoop": "/journaal", "Bank": "/journaal", "Memoriaal": "/journaal", "Storno": "/journaal", "Kosten": "/terugkerend", "Inkomsten": "/mollie", "Aangifte": "/aangifte", "Aangifte doen": "/aangifte", "Aangiften": "/aangifte", "Rekeningen": "/rekeningen", "Uploaden": "/inbox", "Inbox": "/inbox", "Balans": "/rapporten/balans", "Winst en verlies": "/rapporten/balans", "Jaaroverzicht": "/rapporten/balans", "Export en import": "/overdracht"}
+so SECTIE = {
+    "Overzicht": paden.HOME,
+    "Journaal": paden.JOURNAAL,
+    "Inkoop": paden.JOURNAAL,
+    "Bank": paden.JOURNAAL,
+    "Memoriaal": paden.JOURNAAL,
+    "Storno": paden.JOURNAAL,
+    "Kosten": paden.TERUGKEREND,
+    "Inkomsten": paden.MOLLIE,
+    "Aangifte": paden.AANGIFTE,
+    "Aangifte doen": paden.AANGIFTE,
+    "Aangiften": paden.AANGIFTE,
+    "Rekeningen": paden.REKENINGEN,
+    "Uploaden": paden.INBOX,
+    "Inbox": paden.INBOX,
+    "Balans": paden.RAPPORT_BALANS,
+    "Winst en verlies": paden.RAPPORT_BALANS,
+    "Jaaroverzicht": paden.RAPPORT_BALANS,
+    "Export en import": paden.OVERDRACHT,
+}
 
 such nav much actief:
     such items = ""
@@ -29,7 +59,7 @@ such render much titel, inhoud, klasse = "":
     such actief = ""
     if SECTIE.has(titel):
         very actief = SECTIE[titel]
-    return html.layout(titel, nav(actief), inhoud, klasse)
+    return html.layout(titel, nav(actief), inhoud, ASSETS, klasse)
 wow
 
 such fout much bericht:
@@ -82,7 +112,7 @@ wow
 
 such kaal much titel, inhoud:
     such body = "<main id=\"inhoud\">\n{inhoud}\n</main>"
-    return html.pagina(titel, body)
+    return html.pagina(titel, body, ASSETS)
 wow
 
 such btw_legenda much soort:

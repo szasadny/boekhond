@@ -45,11 +45,15 @@ such is_geldig much d:
     return true
 wow
 
+such ongeldige_datum much d:
+    return "ongeldige datum (JJJJ-MM-DD): {d}"
+wow
+
 such controleer much d:
     if d == none or d == "":
         bonk DATUM_ONTBREEKT
     if not is_geldig(d):
-        bonk "ongeldige datum (JJJJ-MM-DD): {d}"
+        bonk ongeldige_datum(d)
 wow
 
 such jaar much d:

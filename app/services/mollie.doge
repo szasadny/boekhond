@@ -5,6 +5,7 @@ so btw
 so rekeningen
 so tijdvak
 so extern_api
+so mollie_api
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
@@ -13,10 +14,7 @@ so "../core/auditacties.doge"
 so "../core/meldingen.doge"
 so "../core/fouten.doge"
 
-so BASIS = "https://api.mollie.com/v2"
 so VALUTA = "EUR"
-so LIMIET = 250
-so MAX_PAGINAS = 200
 so MAX_ID_LENGTE = 64
 so MOLLIE_BTW_CODE = btw.HOOG_21
 so PAYMENT = "mollie-payment"
@@ -33,50 +31,9 @@ so SAMENVATTING = [
     ["geweigerd", meldingen.mollie_niet_in_eur], ["mislukt", meldingen.mollie_post_geweigerd],
 ]
 
-such haal_pagina much key, url:
-    return extern_api.haal_json(extern_api.MOLLIE, key, url, {})
-wow
-
-# Geen early stop op mollie_laatste_sync: een oudere payment kan na de vorige sync nog betaald worden.
-such haal_alle much haal, key, url, soort:
-    such uit = []
-    such volgende = url
-    such paginas = 0
-    while volgende != none:
-        if paginas >= MAX_PAGINAS:
-            bonk meldingen.mollie_te_veel_paginas(soort, MAX_PAGINAS)
-        such data = haal(key, volgende)
-        such items = extern_api.veld(data, ["_embedded", soort])
-        if items == none:
-            bonk meldingen.MOLLIE_ONGELDIG_ANTWOORD
-        for x in items:
-            uit.append(x)
-        very paginas = paginas + 1
-        very volgende = volgende_url(data)
-    return uit
-wow
-
-such volgende_url much data:
-    return extern_api.veld(data, ["_links", "next", "href"])
-wow
-
-many MollieApi:
-    such init much key:
-        self.key = key
-    wow
-
-    such betalingen:
-        return haal_alle(haal_pagina, self.key, "{BASIS}/payments?limit={LIMIET}", "payments")
-    wow
-
-    such refunds:
-        return haal_alle(haal_pagina, self.key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
-    wow
-wow
-
 # Zonder MOLLIE_API_KEY none: geen sync.
 such bron much cfg:
-    return none if cfg["mollie_key"] == none else MollieApi(cfg["mollie_key"])
+    return none if cfg["mollie_key"] == none else mollie_api.MollieApi(cfg["mollie_key"])
 wow
 
 such gebrek much item, velden, datumveld:

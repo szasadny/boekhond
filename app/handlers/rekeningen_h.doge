@@ -68,7 +68,12 @@ such toevoegen much req:
     such btw_code = none
     if code != "":
         very btw_code = code
-    such rek = {"nummer": forms.enkel(velden, "nummer", ""), "naam": forms.enkel(velden, "naam", ""), "type": forms.enkel(velden, "type", rekeningen.TYPE_KOSTEN), "btw_code": btw_code}
+    such rek = {
+        "nummer": forms.enkel(velden, "nummer", ""),
+        "naam": forms.enkel(velden, "naam", ""),
+        "type": forms.enkel(velden, "type", rekeningen.TYPE_KOSTEN),
+        "btw_code": btw_code,
+    }
     pls
         rekeningen.voeg_toe(store, rek)
     oh no err!

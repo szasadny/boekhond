@@ -5,15 +5,6 @@ such zoek much xs, sleutel, waarde:
     return none
 wow
 
-such index much xs, sleutel, waarde:
-    such i = 0
-    while i < len(xs):
-        if xs[i][sleutel] == waarde:
-            return i
-        i += 1
-    return -1
-wow
-
 such ondiep much d:
     such uit = {}
     for k in d:

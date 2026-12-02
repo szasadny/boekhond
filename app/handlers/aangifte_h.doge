@@ -6,6 +6,7 @@ so "../services/aangifte.doge"
 so "../services/tijdvak.doge"
 so "../services/btw.doge"
 so "../services/journaal.doge"
+so "../services/boekingen.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
@@ -327,8 +328,7 @@ such privegebruik much req:
     if fout != none:
         return fout
     pls
-        such post = journaal.privegebruik_post(forms.enkel(v, "datum", ""), geld.parse(forms.enkel(v, "grondslag", "")))
-        journaal.bewaar(invoer_h.store(req), post)
+        such post = boekingen.boek_privegebruik(invoer_h.store(req), forms.enkel(v, "datum", ""), geld.parse(forms.enkel(v, "grondslag", "")))
         return http.redirect(weergave.tijdvak_href(paden.AANGIFTE_DOEN, post["datum"]))
     oh no err!
         if not fouten.is_domein(err):

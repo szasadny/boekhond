@@ -38,7 +38,14 @@ such exporteer much store:
     such bestanden = {}
     for b in store.laad(collectie.BIJLAGEN, []):
         bestanden[b["id"]] = store.laad_bestand(b["pad"]).b64()
-    such bundel = {"formaat": FORMAAT, "versie": VERSIE, "gemaakt_op": store.stempel(), "collecties": collecties, "bestanden": bestanden, "audit": store.laad_audit()}
+    such bundel = {
+        "formaat": FORMAAT,
+        "versie": VERSIE,
+        "gemaakt_op": store.stempel(),
+        "collecties": collecties,
+        "bestanden": bestanden,
+        "audit": store.laad_audit(),
+    }
     return json.emit(bundel)
 wow
 

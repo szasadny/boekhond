@@ -89,7 +89,13 @@ such kostenrekening much lijst, nummer:
 wow
 
 such voeg_toe much store, invoer:
-    such rekening = {"nummer": strings.trim(invoer["nummer"]), "naam": strings.trim(invoer["naam"]), "type": invoer["type"], "btw_code": invoer["btw_code"], "actief": true}
+    such rekening = {
+        "nummer": strings.trim(invoer["nummer"]),
+        "naam": strings.trim(invoer["naam"]),
+        "type": invoer["type"],
+        "btw_code": invoer["btw_code"],
+        "actief": true,
+    }
     if rekening["nummer"] == "":
         bonk meldingen.REKENINGNUMMER_VERPLICHT
     # Het nummer staat in URL-paden (/rekeningen/{nummer}/deactiveer).

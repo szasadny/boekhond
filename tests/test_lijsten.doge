@@ -23,14 +23,6 @@ such test_zoek_geeft_hetzelfde_dict:
     amaze xs[0]["nr"] == 9
 wow
 
-such test_index:
-    such xs = voorbeeld_lijst()
-    such gevallen = [["id", "a", 0], ["id", "b", 1], ["nr", 3, 2], ["id", "x", -1], ["nr", "2", -1]]
-    for g in gevallen:
-        amaze lijsten.index(xs, g[0], g[1]) == g[2], "{g[0]}={g[1]}"
-    amaze lijsten.index([], "id", "a") == -1
-wow
-
 such test_kopie_rijen:
     such orig = [{"z": 1, "a": "x"}, {"z": 2, "a": "y"}]
     such k = lijsten.kopie_rijen(orig)

@@ -70,7 +70,16 @@ such bewaar much store, part, bron:
     such jaar = store.vandaag()[0:4]
     such id = store.nieuw_id("b")
     such pad = "uploads/{jaar}/{id}.{ext}"
-    such meta = {"id": id, "journaalpost_id": none, "bron": bron, "bestandsnaam_origineel": part["filename"], "pad": pad, "mime": MIME[ext], "grootte_bytes": len(part["data"]), "geupload_op": geupload_op}
+    such meta = {
+        "id": id,
+        "journaalpost_id": none,
+        "bron": bron,
+        "bestandsnaam_origineel": part["filename"],
+        "pad": pad,
+        "mime": MIME[ext],
+        "grootte_bytes": len(part["data"]),
+        "geupload_op": geupload_op,
+    }
     such lijst = alle(store)
     store.bewaar_bestand(pad, part["data"])
     lijst.append(meta)

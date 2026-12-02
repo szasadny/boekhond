@@ -1,6 +1,8 @@
 so strings
 so "../web/html.doge"
 
+so ASSETS = {"css": "/static/style.css", "js": "/static/js/boekhond.js", "icoon": "/static/favicon.svg"}
+
 such test_escape_tags:
     amaze html.escape("<script>alert(1)</script>") == "&lt;script&gt;alert(1)&lt;/script&gt;"
 wow
@@ -29,36 +31,38 @@ such test_tabel_cellen_escaped:
 wow
 
 such test_pagina_bevat_titel_en_body:
-    such p = html.pagina("Overzicht", "<p>hoi</p>")
+    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
     amaze strings.contains(p, "<!DOCTYPE html>")
     amaze strings.contains(p, "<title>Overzicht · Boekhond</title>")
     amaze strings.contains(p, "<p>hoi</p>")
 wow
 
 such test_pagina_head:
-    such p = html.pagina("Overzicht", "<p>hoi</p>")
+    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
     amaze strings.contains(p, "<html lang=\"nl\">")
     amaze strings.contains(p, "<meta charset=\"utf-8\">")
     amaze strings.contains(p, "<meta name=\"color-scheme\" content=\"light dark\">")
     amaze strings.contains(p, "<meta name=\"text-scale\" content=\"scale\">")
+    amaze strings.contains(p, "<link rel=\"icon\" href=\"/static/favicon.svg\">")
+    amaze strings.contains(p, "<link rel=\"stylesheet\" href=\"/static/style.css\">")
     amaze strings.contains(p, "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">")
-    amaze strings.contains(html.pagina("<b>", ""), "<title>&lt;b&gt; · Boekhond</title>")
+    amaze strings.contains(html.pagina("<b>", "", ASSETS), "<title>&lt;b&gt; · Boekhond</title>")
 wow
 
 such test_layout_skip_link_eerst_en_main_doel:
-    such p = html.layout("Journaal", "<nav><a href=\"/\">Overzicht</a></nav>", "<p>hoi</p>", "breed")
+    such p = html.layout("Journaal", "<nav><a href=\"/\">Overzicht</a></nav>", "<p>hoi</p>", ASSETS, "breed")
     such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
     amaze strings.contains(p, "<body>\n" + skip + "\n<header>")
     amaze strings.contains(p, "<main id=\"inhoud\" class=\"breed\">")
 wow
 
 such test_pagina_zet_skip_link_voor_de_inhoud:
-    such p = html.pagina("Aangifte", "<main id=\"inhoud\">\n<p>print</p>\n</main>")
+    such p = html.pagina("Aangifte", "<main id=\"inhoud\">\n<p>print</p>\n</main>", ASSETS)
     amaze strings.contains(p, "<body>\n<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">")
 wow
 
 such test_pagina_laadt_deferred_script:
-    such p = html.pagina("Overzicht", "<p>hoi</p>")
+    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
     amaze strings.contains(p, "<script src=\"/static/js/boekhond.js\" defer></script>")
     amaze strings.contains(p, "boekhond.js\" defer></script>\n</body>")
 wow

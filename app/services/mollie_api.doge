@@ -1,0 +1,48 @@
+so extern_api
+so "../core/meldingen.doge"
+
+so BASIS = "https://api.mollie.com/v2"
+so LIMIET = 250
+so MAX_PAGINAS = 200
+
+such haal_pagina much key, url:
+    return extern_api.haal_json(extern_api.MOLLIE, key, url, {})
+wow
+
+# Geen early stop op mollie_laatste_sync: een oudere payment kan na de vorige sync nog betaald worden.
+such haal_alle much haal, key, url, soort:
+    such uit = []
+    such volgende = url
+    such paginas = 0
+    while volgende != none:
+        if paginas >= MAX_PAGINAS:
+            bonk meldingen.mollie_te_veel_paginas(soort, MAX_PAGINAS)
+        such data = haal(key, volgende)
+        such items = extern_api.veld(data, ["_embedded", soort])
+        if items == none:
+            bonk meldingen.MOLLIE_ONGELDIG_ANTWOORD
+        for x in items:
+            uit.append(x)
+        very paginas = paginas + 1
+        very volgende = volgende_url(data)
+    return uit
+wow
+
+such volgende_url much data:
+    return extern_api.veld(data, ["_links", "next", "href"])
+wow
+
+many MollieApi:
+    such init much key:
+        self.key = key
+    wow
+
+    such betalingen:
+        return haal_alle(haal_pagina, self.key, "{BASIS}/payments?limit={LIMIET}", "payments")
+    wow
+
+    such refunds:
+        return haal_alle(haal_pagina, self.key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
+    wow
+wow
+wow

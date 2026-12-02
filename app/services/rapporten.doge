@@ -108,7 +108,10 @@ such balans much store, j:
     such resultaat_voorgaand = cumulatief - resultaat
     very totaal_passiva_ev = totaal_passiva_ev + cumulatief
     such klopt = geld.rond2(totaal_activa) == geld.rond2(totaal_passiva_ev)
-    return {"activa": activa, "passiva": passiva, "eigen_vermogen": ev, "resultaat": resultaat, "resultaat_voorgaand": resultaat_voorgaand, "totaal_activa": totaal_activa, "totaal_passiva_ev": totaal_passiva_ev, "klopt": klopt}
+    return {
+        "activa": activa, "passiva": passiva, "eigen_vermogen": ev, "resultaat": resultaat, "resultaat_voorgaand": resultaat_voorgaand,
+        "totaal_activa": totaal_activa, "totaal_passiva_ev": totaal_passiva_ev, "klopt": klopt,
+    }
 wow
 
 # Via aangifte.cijfers, zodat ingediende kwartalen hun bevroren snapshot tonen.

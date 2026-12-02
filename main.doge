@@ -7,6 +7,7 @@ so "web/static.doge"
 so "web/herkomst.doge"
 so "app/core/config.doge"
 so "app/core/paden.doge"
+so "app/core/meldingen.doge"
 so "app/routes.doge"
 so "app/store/store.doge"
 so "app/services/rekeningen.doge"
@@ -38,7 +39,7 @@ such afhandel much req, r, winkel, cfg:
         return http.bouw_response(resp, req["method"] == "HEAD")
     oh no err!
         bark "verzoekfout: " + err.message
-        return http.bouw_response(http.tekst_response(500, "interne fout"))
+        return http.bouw_response(http.tekst_response(500, meldingen.INTERNE_FOUT))
 wow
 
 # Pups delen geen state: loopback-HTTP naar /internal/run-recurring is het enige kanaal.

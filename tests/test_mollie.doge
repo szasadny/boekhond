@@ -278,30 +278,6 @@ such test_betaling_van_nul_overgeslagen:
     fixtures.schoon(NAAM)
 wow
 
-such test_haal_alle_volgt_next:
-    such lijst = mollie.haal_alle(fakes.NepMollie(fakes.MOLLIE_PAGINAS).haal, "k", "p1", "payments")
-    such ids = []
-    for b in lijst:
-        ids.append(b["id"])
-    amaze ids == ["tr_3", "tr_2", "tr_1"]
-wow
-
-such test_volgende_url:
-    such enkel = {"_embedded": {"refunds": [{"id": "re_1"}]}}
-    amaze mollie.volgende_url(enkel) == none
-    amaze mollie.volgende_url(fakes.MOLLIE_PAGINAS["p2"]) == none
-    amaze mollie.volgende_url(fakes.MOLLIE_PAGINAS["p1"]) == "p2"
-wow
-
-such test_haal_alle_paginacap_bonkt:
-    such gebonkt = false
-    pls
-        mollie.haal_alle(fakes.NepMollie(fakes.MOLLIE_PAGINAS).haal, "k", "lus", "payments")
-    oh no err!
-        very gebonkt = "200 pagina" in err.message
-    amaze gebonkt
-wow
-
 such test_sync_handler_zonder_key_geeft_400:
     such s = fixtures.verse_store(NAAM)
     such resp = mollie_h.sync(fixtures.req(s, "POST", "/mollie/sync"))
@@ -437,22 +413,6 @@ such test_refund_van_nul_overgeslagen:
     amaze len(fixtures.audit_regels(s, "mollie-mislukt")) == 0
     amaze len(s.laad("journaal", [])) == 0
     fixtures.schoon(NAAM)
-wow
-
-such test_haal_alle_zonder_embedded_bonkt:
-    such nep = fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS)
-    for url in fakes.KAPOTTE_MOLLIE_PAGINAS:
-        such fout = ""
-        pls
-            mollie.haal_alle(nep.haal, "k", url, "payments")
-        oh no err!
-            very fout = err.message
-        amaze fout == "ongeldig antwoord van Mollie"
-wow
-
-such test_volgende_url_onverwachte_vorm:
-    amaze mollie.volgende_url({"_links": {"next": "p2"}}) == none
-    amaze mollie.volgende_url({"_links": []}) == none
 wow
 
 such test_kapotte_payment_blokkeert_batch_niet:

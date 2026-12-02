@@ -262,6 +262,8 @@ such peer_host much conn:
         such info = howl.peer(conn)
         return info["host"]
     oh no err!
+        if err.type != "IOError":
+            bonk err
         return none
 wow
 

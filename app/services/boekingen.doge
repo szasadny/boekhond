@@ -161,6 +161,10 @@ such boek_bank much store, invoer:
     return journaal.bewaar(store, post)
 wow
 
+such boek_privegebruik much store, datum_s, grondslag_ex:
+    return journaal.bewaar(store, journaal.privegebruik_post(datum_s, grondslag_ex))
+wow
+
 # Een regel zonder debet en credit telt niet mee.
 such memoriaal_regels much invoer:
     such uit = []

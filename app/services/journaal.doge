@@ -105,9 +105,8 @@ such controleer_regel much r, rek_lijst, soort, storno:
     return bedrag
 wow
 
-# sleutel is JJJJMMDD als Int, dus + 10000 is dezelfde dag een jaar later.
 such controleer_boekdatum much d, vandaag:
-    if datum.sleutel(d) > datum.sleutel(vandaag) + 10000:
+    if datum.sleutel(d) > datum.jaar_later_sleutel(vandaag):
         bonk meldingen.boekdatum_te_ver(d)
 wow
 

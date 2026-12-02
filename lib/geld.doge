@@ -35,6 +35,22 @@ such bedrag much s:
     return dec(s)
 wow
 
+such ambigu_bedrag much tekst:
+    return "ambigu bedrag (gebruik een komma voor centen): {tekst}"
+wow
+
+such ongeldig_bedrag much tekst:
+    return "ongeldig bedrag: {tekst}"
+wow
+
+such te_veel_decimalen much tekst:
+    return "bedrag heeft meer dan twee decimalen: {tekst}"
+wow
+
+such te_groot much tekst:
+    return "bedrag te groot (maximaal {formatteer(MAX_BEDRAG)}): {tekst}"
+wow
+
 # Accepteert NL-invoer zoals "1.234,56", "19,99", "1234.56" en "€ 12,50".
 such parse much tekst:
     such t = strings.trim(tekst)
@@ -46,14 +62,14 @@ such parse much tekst:
         very t = strings.replace(t, ".", "")
         very t = strings.replace(t, ",", ".")
     elif hunt.test("^-?[0-9]\{1,3\}(\\.[0-9]\{3\})+$", t):
-        bonk "ambigu bedrag (gebruik een komma voor centen): {tekst}"
+        bonk ambigu_bedrag(tekst)
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", t):
-        bonk "ongeldig bedrag: {tekst}"
+        bonk ongeldig_bedrag(tekst)
     if hunt.test("\\.[0-9]\{3,\}$", t):
-        bonk "bedrag heeft meer dan twee decimalen: {tekst}"
+        bonk te_veel_decimalen(tekst)
     such b = dec(t)
     if not binnen_grens(b):
-        bonk "bedrag te groot (maximaal {formatteer(MAX_BEDRAG)}): {tekst}"
+        bonk te_groot(tekst)
     return b
 wow
 
@@ -66,7 +82,7 @@ such waarde much s:
     if s == none or strings.trim(s) == "":
         bonk BEDRAG_ONTBREEKT
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", s):
-        bonk "ongeldig bedrag: {s}"
+        bonk ongeldig_bedrag(s)
     return dec(s)
 wow
 

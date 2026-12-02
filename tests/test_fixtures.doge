@@ -5,6 +5,7 @@ so "../app/services/journaal.doge"
 so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
 so "../app/services/mollie.doge"
+so "../app/services/mollie_api.doge"
 so "../app/services/terugkerend.doge"
 so "../app/handlers/bijlagen_h.doge"
 so "../web/forms.doge"
@@ -181,13 +182,13 @@ wow
 such test_nep_mollie_pagineert:
     such nep = fakes.NepMollie(fakes.MOLLIE_PAGINAS)
     such ids = []
-    for b in mollie.haal_alle(nep.haal, "k", "p1", "payments"):
+    for b in mollie_api.haal_alle(nep.haal, "k", "p1", "payments"):
         ids.append(b["id"])
     amaze ids == ["tr_3", "tr_2", "tr_1"]
     amaze nep.verzoeken == ["p1", "p2"]
-    amaze mollie.haal_alle(nep.haal, "k", "r1", "refunds") == [{"id": "re_1"}]
+    amaze mollie_api.haal_alle(nep.haal, "k", "r1", "refunds") == [{"id": "re_1"}]
     such lus:
-        mollie.haal_alle(nep.haal, "k", "lus", "payments")
+        mollie_api.haal_alle(nep.haal, "k", "lus", "payments")
     wow
     amaze "200 pagina" in fixtures.fout_van(lus)
     such vreemde_key:
@@ -200,7 +201,7 @@ such test_nep_mollie_kapotte_paginas:
     such nep = fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS)
     for url in fakes.KAPOTTE_MOLLIE_PAGINAS:
         such haal:
-            mollie.haal_alle(nep.haal, "k", url, "payments")
+            mollie_api.haal_alle(nep.haal, "k", url, "payments")
         wow
         amaze fixtures.fout_van(haal) == "ongeldig antwoord van Mollie", url
 wow

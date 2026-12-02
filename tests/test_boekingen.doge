@@ -133,6 +133,16 @@ such test_boek_inkoop_en_bank:
     fixtures.schoon(NAAM)
 wow
 
+# 250,50 x 21% = 52,605 -> 52,61; debet privé 303,11.
+such test_boek_privegebruik_bewaart_post:
+    such s = store_met_klok()
+    such p = boekingen.boek_privegebruik(s, "2026-12-31", dec("250.50"))
+    amaze [p["datum"], p["regels"][0]["debet"], p["regels"][2]["credit"]] == ["2026-12-31", "303.11", "52.61"]
+    such opgeslagen = s.laad("journaal", [])
+    amaze len(opgeslagen) == 1 and opgeslagen[0]["id"] == p["id"]
+    fixtures.schoon(NAAM)
+wow
+
 such test_boek_memoriaal_met_correctie:
     such s = store_met_klok()
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-01-15"))

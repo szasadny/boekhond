@@ -78,7 +78,16 @@ such toevoegen much req:
         such dag = forms.geheel(v, "dag", none)
         if dag == none:
             bonk meldingen.dag_buiten_bereik(terugkerend.MAX_DAG)
-        such sjabloon = {"leverancier": forms.enkel(v, "leverancier", ""), "omschrijving": forms.enkel(v, "omschrijving", ""), "kosten_rek": forms.enkel(v, "kosten_rek", ""), "btw_code": forms.enkel(v, "btw_code", ""), "bedrag_ex": invoer_h.bedrag(v, "bedrag_ex"), "valuta": forms.enkel(v, "valuta", "EUR"), "dag": dag, "vanaf": forms.enkel(v, "vanaf", "")}
+        such sjabloon = {
+            "leverancier": forms.enkel(v, "leverancier", ""),
+            "omschrijving": forms.enkel(v, "omschrijving", ""),
+            "kosten_rek": forms.enkel(v, "kosten_rek", ""),
+            "btw_code": forms.enkel(v, "btw_code", ""),
+            "bedrag_ex": invoer_h.bedrag(v, "bedrag_ex"),
+            "valuta": forms.enkel(v, "valuta", "EUR"),
+            "dag": dag,
+            "vanaf": forms.enkel(v, "vanaf", ""),
+        }
         terugkerend.voeg_toe(invoer_h.store(req), sjabloon)
         return http.redirect(paden.TERUGKEREND)
     oh no err!

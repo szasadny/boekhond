@@ -5,7 +5,6 @@ so "../../web/forms.doge"
 so "../services/journaal.doge"
 so "../services/boekingen.doge"
 so "../../lib/geld.doge"
-so "../../lib/datum.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
 so "../core/fouten.doge"
@@ -55,18 +54,6 @@ such tijdvak_keuze much m:
     return "<form action=\"{paden.JOURNAAL}\" method=\"get\" class=\"inline\"><label>Tijdvak {sel}</label>{kn}</form>"
 wow
 
-such kwartaal_nav much buren:
-    such delen = []
-    for kant in [["vorig", "← ", ""], ["volgend", "", " →"]]:
-        such b = buren[kant[0]]
-        if b != none:
-            such label = kant[1] + datum.kwartaal_label(b[0], b[1]) + kant[2]
-            delen.append(html.link(paden.met_tijdvak(paden.JOURNAAL, b[0], b[1]), label))
-    if len(delen) == 0:
-        return ""
-    return "<p>{strings.join(delen, " · ")}</p>"
-wow
-
 such storno_status much s:
     such ref = s["ref"]
     such l = html.link(paden.journaal_post(ref), ref)
@@ -95,7 +82,7 @@ such lijst_inhoud much m:
     such l_bank = html.link(paden.JOURNAAL_BANK, "Bank/privé boeken")
     such l_memo = html.link(paden.JOURNAAL_MEMORIAAL, "Memoriaalpost")
     such l_csv = html.link(paden.met_tijdvak(paden.JOURNAAL_EXPORT, j, kw), "CSV")
-    such keuze = tijdvak_keuze(m) + kwartaal_nav(m["navigatie"])
+    such keuze = tijdvak_keuze(m) + weergave.kwartaal_nav(paden.JOURNAAL, m["navigatie"])
     such status = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak" if m["ingediend"] else "open"
     return "<h1>Journaal Q{kw}-{j}</h1>{keuze}<p>Status: {status}.</p><p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>{tabel}"
 wow

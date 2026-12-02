@@ -1,5 +1,5 @@
 so nap
-so "../app/services/mollie.doge"
+so "../app/services/mollie_api.doge"
 
 so MOLLIE_PAGINAS = {"p1": {"_embedded": {"payments": [{"id": "tr_3"}, {"id": "tr_2"}]}, "_links": {"next": {"href": "p2"}}}, "p2": {"_embedded": {"payments": [{"id": "tr_1"}]}, "_links": {"next": none}}, "lus": {"_embedded": {"payments": []}, "_links": {"next": {"href": "lus"}}}, "r1": {"_embedded": {"refunds": [{"id": "re_1"}]}, "_links": {"next": none}}}
 so KAPOTTE_MOLLIE_PAGINAS = {"leeg": {"count": 0}, "ander_soort": {"_embedded": {"refunds": []}}, "tekst": {"_embedded": "x"}, "lijst": []}
@@ -35,8 +35,8 @@ many KapotteKoersbron:
     wow
 wow
 
-# haal heeft de vorm van mollie.haal_pagina: geef nep.haal mee aan mollie.haal_alle.
-# betalingen()/refunds() hebben de vorm van mollie.MollieApi en pagineren vanaf "p1" en "r1".
+# haal heeft de vorm van mollie_api.haal_pagina: geef nep.haal mee aan mollie_api.haal_alle.
+# betalingen()/refunds() hebben de vorm van mollie_api.MollieApi en pagineren vanaf "p1" en "r1".
 many NepMollie:
     such init much paginas, key = "k":
         self.paginas = paginas
@@ -51,11 +51,11 @@ many NepMollie:
     wow
 
     such betalingen:
-        return mollie.haal_alle(self.haal, self.key, "p1", "payments")
+        return mollie_api.haal_alle(self.haal, self.key, "p1", "payments")
     wow
 
     such refunds:
-        return mollie.haal_alle(self.haal, self.key, "r1", "refunds")
+        return mollie_api.haal_alle(self.haal, self.key, "r1", "refunds")
     wow
 wow
 wow

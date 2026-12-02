@@ -4,7 +4,21 @@ so crypto
 so http
 so "../lib/teksten.doge"
 
-so CONTENT_TYPES = {"css": "text/css", "js": "text/javascript", "html": http.HTML, "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "ico": "image/x-icon", "woff2": "font/woff2", "json": http.JSON, "pdf": "application/pdf", "txt": http.PLAIN}
+so CONTENT_TYPES = {
+    "css": "text/css",
+    "js": "text/javascript",
+    "html": http.HTML,
+    "svg": "image/svg+xml",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "ico": "image/x-icon",
+    "woff2": "font/woff2",
+    "json": http.JSON,
+    "pdf": "application/pdf",
+    "txt": http.PLAIN,
+}
 
 such content_type much pad:
     such e = teksten.extensie(pad)
