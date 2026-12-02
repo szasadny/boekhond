@@ -1,0 +1,50 @@
+so mollie
+so terugkerend
+so bijlagen
+so "../core/fouten.doge"
+so "../core/meldingen.doge"
+
+so MOLLIE = "mollie"
+so TERUGKEREND = "terugkerend"
+so SCAN = "scan"
+
+such mollie_stap much store, bron:
+    return mollie.samenvatting(mollie.sync(store, bron))
+wow
+
+such terugkerend_stap much store, koersbron:
+    return terugkerend.genereer(store, koersbron)
+wow
+
+such scan_stap much store, bron:
+    return bijlagen.scan_samenvatting(bijlagen.scan_import(store))
+wow
+
+# Vangt alles zodat de volgende stappen doorlopen; een interne fout gaat zonder message naar de log,
+# want die kan velden van een bron (API-key) bevatten.
+such voer_uit much naam, stap, store, bron:
+    pls
+        return {"stap": naam, "resultaat": stap(store, bron), "fout": none, "intern": false}
+    oh no err!
+        if fouten.is_domein(err):
+            return {"stap": naam, "resultaat": none, "fout": err.message, "intern": false}
+        bark "dagtaak-fout {naam}: {err.type} in {err.file}:{err.line}"
+        return {"stap": naam, "resultaat": none, "fout": meldingen.INTERNE_FOUT, "intern": true}
+wow
+
+such draai much store, bronnen:
+    such stappen = []
+    if bronnen["mollie"] != none:
+        stappen.append(voer_uit(MOLLIE, mollie_stap, store, bronnen["mollie"]))
+    stappen.append(voer_uit(TERUGKEREND, terugkerend_stap, store, bronnen["koers"]))
+    stappen.append(voer_uit(SCAN, scan_stap, store, none))
+    return stappen
+wow
+
+such interne_fout much stappen:
+    for s in stappen:
+        if s["intern"]:
+            return true
+    return false
+wow
+wow

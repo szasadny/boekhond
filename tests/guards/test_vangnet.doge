@@ -3,13 +3,13 @@ so strings
 so broncode
 
 so CATCH_PATROON = "^( *)oh no ([A-Za-z_][A-Za-z0-9_]*)!$"
-# Buitenste lussen die nooit mogen sneuvelen; dagtaak vangt per stap, de functienamen liggen nog niet vast.
+# Buitenste lussen die nooit mogen sneuvelen; dagtaak vangt per stap.
 so TOEGESTAAN = [
     ["main.doge", "afhandel"],
     ["main.doge", "scheduler_lus"],
     ["web/http.doge", "serveer"],
     ["web/http.doge", "verbinding"],
-    ["app/services/dagtaak.doge", "*"],
+    ["app/services/dagtaak.doge", "voer_uit"],
 ]
 so HINT = "vang smal: lees \{x}.type, roep fouten.is_domein(\{x}) of antwoord_h.melding(\{x}) aan, of begin het blok met bonk \{x}"
 

@@ -33,6 +33,7 @@ so GEEN_BOEKHOND_EXPORT = "geen Boekhond-export"
 so GEEN_EXPORTBESTAND = "geen exportbestand geüpload"
 so INSTANCE_NIET_LEEG = "deze instance heeft al een administratie; importeren kan alleen op een lege instance"
 so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
+so INTERNE_FOUT = "interne fout"
 
 such onbekende_btw_code much code:
     return "onbekende btw-code: {code}"

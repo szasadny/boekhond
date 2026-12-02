@@ -1,7 +1,9 @@
 so "../app/services/koppeling.doge"
+so "../app/services/terugkerend.doge"
 so "../app/handlers/intern_h.doge"
 so fixtures
 so voorbeeld_bijlagen
+so voorbeeld_terugkerend
 
 so NAAM = "intern"
 so PAD = "/internal/run-recurring"
@@ -56,6 +58,26 @@ such test_intern_niet_loopback_peer:
     such resp = draai(s, {"headers": token(fixtures.INTERN_TOKEN), "peer_host": "10.0.0.5"})
     amaze resp["status"] == 403
     amaze len(koppeling.inbox(s)) == 0
+    fixtures.schoon(NAAM)
+wow
+
+such test_intern_respons_somt_stappen_op:
+    such s = store_met_factuur()
+    such resp = draai(s, {"headers": token(fixtures.INTERN_TOKEN)})
+    amaze resp["body"] == "terugkerend 0 geboekt; scan 1 geïmporteerd"
+    fixtures.schoon(NAAM)
+wow
+
+# Zonder WISE_API_TOKEN blijft een USD-sjabloon ongeboekt: een fout per stap, geen 500.
+such test_intern_fout_in_stap_geeft_200:
+    such s = store_met_factuur()
+    such usd = voorbeeld_terugkerend.sjabloon()
+    usd["valuta"] = "USD"
+    terugkerend.voeg_toe(s, usd)
+    such resp = draai(s, {"headers": token(fixtures.INTERN_TOKEN)})
+    amaze resp["status"] == 200
+    amaze "terugkerend fout: " in resp["body"]
+    amaze len(koppeling.inbox(s)) == 1
     fixtures.schoon(NAAM)
 wow
 wow

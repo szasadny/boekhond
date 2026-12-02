@@ -1,0 +1,78 @@
+so "../app/services/dagtaak.doge"
+so "../app/services/terugkerend.doge"
+so "../app/services/koppeling.doge"
+so fixtures
+so fakes
+so voorbeeld_bijlagen
+so voorbeeld_terugkerend
+
+so NAAM = "dagtaak"
+
+such store_met_werk:
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok("2026-07-15T10:00:00Z"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    fixtures.drop(s, "factuur.pdf", voorbeeld_bijlagen.pdf())
+    return s
+wow
+
+such draai_met much s, mollie_bron:
+    return dagtaak.draai(s, {"mollie": mollie_bron, "koers": none})
+wow
+
+such controleer_rest much s, stappen:
+    amaze stappen[1]["stap"] == dagtaak.TERUGKEREND
+    amaze stappen[1]["resultaat"]["geboekt"] == 1
+    amaze stappen[2] == {"stap": dagtaak.SCAN, "resultaat": "1 geïmporteerd", "fout": none, "intern": false}
+    amaze len(koppeling.inbox(s)) == 1
+wow
+
+# Pagina "p1" ontbreekt in de nep-bron: een KeyError, geen domeinfout.
+such test_dagtaak_interne_fout_blokkeert_rest_niet_en_lekt_niet:
+    such s = store_met_werk()
+    such stappen = draai_met(s, fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS))
+    amaze stappen[0] == {"stap": dagtaak.MOLLIE, "resultaat": none, "fout": "interne fout", "intern": true}
+    controleer_rest(s, stappen)
+    amaze dagtaak.interne_fout(stappen)
+    fixtures.schoon(NAAM)
+wow
+
+such test_dagtaak_domeinfout_per_stap:
+    such s = store_met_werk()
+    such stappen = draai_met(s, fakes.NepMollie({"p1": {"count": 0}}))
+    amaze stappen[0] == {"stap": dagtaak.MOLLIE, "resultaat": none, "fout": "ongeldig antwoord van Mollie", "intern": false}
+    controleer_rest(s, stappen)
+    amaze not dagtaak.interne_fout(stappen)
+    fixtures.schoon(NAAM)
+wow
+
+such test_dagtaak_mollie_geeft_samenvatting:
+    such s = store_met_werk()
+    such stappen = draai_met(s, fakes.NepMollie(fakes.MOLLIE_PAGINAS))
+    such r = stappen[0]["resultaat"]
+    amaze r["geboekt"] == 0
+    amaze r["geweigerd"] == 4
+    amaze len(r["meldingen"]) == 1
+    amaze r["meldingen"][0][0] == "mislukt"
+    controleer_rest(s, stappen)
+    fixtures.schoon(NAAM)
+wow
+
+such test_dagtaak_zonder_mollie_bron_slaat_mollie_over:
+    such s = store_met_werk()
+    such stappen = draai_met(s, none)
+    amaze len(stappen) == 2
+    amaze stappen[0]["stap"] == dagtaak.TERUGKEREND
+    amaze stappen[1]["stap"] == dagtaak.SCAN
+    fixtures.schoon(NAAM)
+wow
+
+such test_dagtaak_tweede_run_boekt_niets_dubbel:
+    such s = store_met_werk()
+    draai_met(s, none)
+    such stappen = draai_met(s, none)
+    amaze stappen[0]["resultaat"]["geboekt"] == 0
+    amaze stappen[1]["resultaat"] == "0 geïmporteerd"
+    amaze len(koppeling.inbox(s)) == 1
+    fixtures.schoon(NAAM)
+wow
+wow
