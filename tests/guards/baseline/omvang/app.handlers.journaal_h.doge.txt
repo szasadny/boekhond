@@ -1,3 +1,1 @@
-bestand=359
-functie detail_inhoud=42
-lange regels=3
+lange regels=2

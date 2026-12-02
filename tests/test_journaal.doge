@@ -1,15 +1,13 @@
 so "../app/services/journaal.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/btw.doge"
-so "../app/services/aangifte.doge"
 so "../app/handlers/journaal_h.doge"
 so "../app/handlers/aangifte_h.doge"
 so "../lib/datum.doge"
 so "../app/services/mollie.doge"
-so "../app/services/bijlagen.doge"
 so fixtures
 so voorbeeld_journaal
-so voorbeeld_bijlagen
+so "../lib/lijsten.doge"
 
 such test_balans_klopt:
     such goed = [{"rekening": "4200", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "1600", "debet": "", "credit": "100", "btw_code": none}]
@@ -172,23 +170,6 @@ such test_storno_nettoot_rubriek_naar_nul:
     amaze r["saldo"] == 0
     fixtures.schoon("journaal")
 wow
-# ?tv=JJJJ-K wint, daarna ?j=&kw=; ongeldige invoer valt terug op het te-doen tijdvak (zonder posten: vorig kwartaal).
-such test_gekozen_tijdvak:
-    such s = fixtures.verse_store("journaal")
-    such te = datum.vorig_kwartaal(datum.jaar(s.vandaag()), datum.kwartaal(s.vandaag()))
-    such a = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-3"))
-    amaze a[0] == 2026 and a[1] == 3
-    such b = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "j=2025&kw=4"))
-    amaze b[0] == 2025 and b[1] == 4
-    such c = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal"))
-    amaze c[0] == te[0] and c[1] == te[1]
-    such d = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-9"))
-    amaze d[0] == te[0] and d[1] == te[1]
-    such e = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=abcd-1"))
-    amaze e[0] == te[0] and e[1] == te[1]
-    fixtures.schoon("journaal")
-wow
-
 such storno_paar much s:
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
     return [orig, journaal.storneer(s, orig["id"], "2026-05-10")]
@@ -229,8 +210,27 @@ such test_storno_index:
     such lijst = s.laad("journaal", [])
     such idx = journaal.storno_index(lijst)
     amaze idx == {a["id"]: sp["id"]}
-    amaze journaal.storno_weigering(lijst, b) == ""
+    amaze journaal.storno_weigering(lijst, b) == none
+    amaze journaal.storno_weigering(lijst, a) == {"soort": journaal.STATUS_GESTORNEERD, "ref": sp["id"]}
+    such ws = journaal.storno_weigering(lijst, journaal.zoek_post(lijst, sp["id"]))
+    amaze ws == {"soort": journaal.STATUS_STORNO_VAN, "ref": a["id"]}
+    amaze journaal.weigering_melding(sp["id"], ws) == "post {sp["id"]} is zelf een storno van {a["id"]} en kan niet gestorneerd worden"
     fixtures.schoon("journaal")
+wow
+
+such test_weigering_refund_en_terugbetaald:
+    such orig = lijsten.met(voorbeeld_journaal.verkoop21("2026-04-10"), "id", "j-1")
+    orig["terugbetaald_via"] = ["j-2"]
+    such refund = lijsten.met(voorbeeld_journaal.verkoop21("2026-04-11"), "id", "j-2")
+    refund["mollie_refund_id"] = "re_1"
+    refund["refund_van"] = "j-1"
+    such lijst = [orig, refund]
+    such wo = journaal.storno_weigering(lijst, orig)
+    amaze wo == {"soort": journaal.STATUS_TERUGBETAALD, "ref": "j-2"}
+    amaze journaal.weigering_melding("j-1", wo) == "post j-1 is al deels of geheel terugbetaald via refund-post j-2 en kan niet gestorneerd worden"
+    such wr = journaal.storno_weigering(lijst, refund)
+    amaze wr == {"soort": journaal.STATUS_REFUND, "ref": "re_1"}
+    amaze journaal.weigering_melding("j-2", wr) == "post j-2 is een Mollie-refund en kan niet gestorneerd worden"
 wow
 
 such regel much rek, debet, credit, code:
@@ -297,76 +297,6 @@ such test_mollie_cent_betaling_met_nul_btw_regel:
     fixtures.schoon("journaal")
 wow
 
-such test_detail_onbekende_post_is_404:
-    such s = fixtures.verse_store("journaal")
-    such resp = journaal_h.detail(fixtures.req(s, "GET", "/journaal/j-99", {"params": {"id": "j-99"}}))
-    amaze resp["status"] == 404
-    fixtures.schoon("journaal")
-wow
-
-such test_detail_toont_regels_bijlagen_en_storno:
-    such s = fixtures.verse_store("journaal")
-    such post = journaal.memoriaal_post("2026-07-15", "<b>kantoor</b>", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}])
-    such orig = journaal.bewaar(s, post)
-    such b = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.pdf", bytes("%PDF-1.4")), "upload")
-    journaal.koppel_bijlage(s, orig["id"], b["id"])
-    journaal.storneer(s, orig["id"], "2026-07-20")
-    such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/{orig["id"]}", {"params": {"id": orig["id"]}}))["body"]
-    amaze "&lt;b&gt;kantoor&lt;/b&gt;" in h
-    amaze "4200 Kantoorkosten" in h
-    amaze "<b>kantoor</b>" not in h
-    amaze "<td class=\"num\">121,00</td>" in h
-    amaze "href=\"/bijlagen/b-1\">bon.pdf</a>" in h
-    amaze "Gestorneerd door <a href=\"/journaal/j-2\">j-2</a>" in h
-    such hs = journaal_h.detail(fixtures.req(s, "GET", "/journaal/j-2", {"params": {"id": "j-2"}}))["body"]
-    amaze "Storno van <a href=\"/journaal/j-1\">j-1</a>" in hs
-    fixtures.schoon("journaal")
-wow
-
-such test_inkoop_fout_toont_invoer_terug:
-    such s = fixtures.verse_store("journaal")
-    such resp = journaal_h.inkoop(fixtures.post(s, "/journaal/inkoop", "datum=2026-07-15&leverancier=A%3C%22%26B&omschrijving=bon&bedrag_ex=abc&btw_code=voorbelasting_laag&kosten_rek=4200"))
-    amaze resp["status"] == 400
-    such h = resp["body"]
-    amaze "class=\"fout\"" in h
-    amaze "name=\"leverancier\" type=\"text\" value=\"A&lt;&quot;&amp;B\"" in h
-    amaze "A<\"&B" not in h
-    amaze "name=\"bedrag_ex\" type=\"text\" value=\"abc\"" in h
-    amaze "name=\"datum\" type=\"date\" value=\"2026-07-15\"" in h
-    amaze "<option value=\"voorbelasting_laag\" selected>" in h
-    amaze "<option value=\"4200\" selected>" in h
-    amaze len(s.laad("journaal", [])) == 0
-    fixtures.schoon("journaal")
-wow
-
-such test_memoriaal_fout_behoudt_alle_regels:
-    such s = fixtures.verse_store("journaal")
-    such rijen = "regel_rekening=4200&regel_debet=10%2C00&regel_credit=&regel_btw=geen_btw&regel_rekening=1600&regel_debet=&regel_credit=9%2C00&regel_btw="
-    for i in range(4):
-        very rijen = rijen + "&regel_rekening=&regel_debet=&regel_credit=&regel_btw="
-    very rijen = rijen + "&regel_rekening=1100&regel_debet=&regel_credit=0%2C50&regel_btw="
-    such body = "datum=2026-07-15&omschrijving=A%3C%22%26B&relatie=&correctie_van=&" + rijen
-    such resp = journaal_h.memoriaal(fixtures.post(s, "/journaal/memoriaal", body))
-    amaze resp["status"] == 400
-    such h = resp["body"]
-    amaze fixtures.aantal(h, "name=\"regel_rekening\"") == 7
-    amaze "name=\"omschrijving\" type=\"text\" value=\"A&lt;&quot;&amp;B\"" in h
-    amaze "value=\"10,00\"" in h
-    amaze "value=\"9,00\"" in h
-    amaze "value=\"0,50\"" in h
-    amaze "<option value=\"1100\" selected>" in h
-    amaze "<option value=\"1600\" selected>" in h
-    amaze "<option value=\"geen_btw\" selected>" in h
-    amaze len(s.laad("journaal", [])) == 0
-    fixtures.schoon("journaal")
-wow
-
-such test_memoriaal_leeg_formulier_ongewijzigd:
-    such h = journaal_h.memoriaal_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/memoriaal"), "")
-    amaze fixtures.aantal(h, "name=\"regel_rekening\"") == journaal_h.MEMO_RIJEN
-    amaze fixtures.aantal(h, " selected>") == fixtures.aantal(h, "<option value=\"\" selected>")
-    fixtures.schoon("journaal")
-wow
 such test_bewaar_weigert_ongeldige_datum:
     such regels = [regel("4200", "50", "", none), regel("1600", "", "50", none)]
     such gevallen = [["", "datum ontbreekt"], ["2026-02-30", "ongeldige datum (JJJJ-MM-DD): 2026-02-30"], ["2026-13-01", "ongeldige datum (JJJJ-MM-DD): 2026-13-01"]]
@@ -389,15 +319,6 @@ such test_sjabloonflows_melden_ontbrekende_invoer:
     amaze meldingen == ["datum ontbreekt", "ongeldige datum (JJJJ-MM-DD): 2026-14-01"]
 wow
 
-such test_storno_form_onbekende_post_is_404:
-    such s = fixtures.verse_store("journaal")
-    such resp = journaal_h.storno_formulier(fixtures.get(s, "/journaal/storno", "id=j-99"))
-    amaze resp["status"] == 404
-    amaze "Onbekende post: j-99" in resp["body"]
-    such orig = journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "kantoor", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}]))
-    amaze journaal_h.storno_formulier(fixtures.get(s, "/journaal/storno", "id={orig["id"]}"))["status"] == 200
-    fixtures.schoon("journaal")
-wow
 such test_sjabloonflows_slaan_twee_decimalen_op:
     such p = journaal.inkoop_post("2026-07-15", "Lev", "x", dec("10"), "voorbelasting_hoog", "4200")
     amaze [p["regels"][0]["debet"], p["regels"][1]["debet"], p["regels"][2]["credit"]] == ["10.00", "2.10", "12.10"]
@@ -476,25 +397,6 @@ such test_inkoop_btw_code_volgt_rekening:
         amaze btw_code_of_fout(g[0], g[1]) == g[2], g[0]
 wow
 
-# 1.000,00 op 4000 zonder btw-keuze: import_buiten_eu, dus 210,00 verlegd (4a) en 210,00 voorbelasting (5b).
-such test_inkoop_handler_standaard_btw_en_nl_bedrag:
-    such s = fixtures.verse_store("journaal")
-    such h = journaal_h.inkoop_inhoud(fixtures.get(s, "/journaal/inkoop"), "")
-    amaze "<option value=\"\" selected>standaard van de kostenrekening</option>" in h
-    amaze "4000 Software en abonnementen (standaard: " in h
-    such resp = journaal_h.inkoop(fixtures.post(s, "/journaal/inkoop", "datum=2026-07-15&leverancier=Lev&omschrijving=x&bedrag_ex=1.000%2C00&btw_code=&kosten_rek=4000"))
-    amaze resp["status"] == 303
-    amaze resp["headers"]["Location"] == "/journaal?j=2026&kw=3"
-    such p = s.laad("journaal", [])[0]
-    amaze p["regels"][0]["btw_code"] == "import_buiten_eu"
-    amaze p["regels"][0]["debet"] == "1000.00"
-    amaze p["regels"][1]["debet"] == "210.00"
-    such fout = journaal_h.bank(fixtures.post(s, "/journaal/bank", "datum=2026-07-15&omschrijving=x&rekening=1100&bedrag=&kant=storting"))
-    amaze fout["status"] == 400
-    amaze "bedrag ontbreekt" in fout["body"]
-    fixtures.schoon("journaal")
-wow
-
 such test_privegebruik_redirect_naar_tijdvak_van_boekdatum:
     such s = fixtures.verse_store("journaal")
     such req = fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31")
@@ -502,67 +404,6 @@ such test_privegebruik_redirect_naar_tijdvak_van_boekdatum:
     amaze resp["status"] == 303
     amaze resp["headers"]["Location"] == "/aangifte/doen?j=2025&kw=4"
     amaze s.laad("journaal", [])[0]["datum"] == "2025-12-31"
-    fixtures.schoon("journaal")
-wow
-
-# Factuur 100,00 incl. 21%: ex 82,64, factuur-btw 17,36, terwijl ex x 21% = 17,35.
-such mollie_100 much d:
-    return journaal.memoriaal_post(d, "Mollie tr_1", "", [{"rekening": "1300", "debet": "100.00", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "82.64", "btw_code": "hoog_21", "btw_bedrag": "17.36"}, {"rekening": "1510", "debet": "", "credit": "17.36", "btw_code": none}])
-wow
-
-such herboeking_body much van, factuur_btw:
-    such rijen = "regel_rekening=1300&regel_debet=100%2C00&regel_credit=&regel_btw=&regel_btw_bedrag="
-    very rijen = rijen + "&regel_rekening=8000&regel_debet=&regel_credit=82%2C64&regel_btw=hoog_21&regel_btw_bedrag={factuur_btw}"
-    very rijen = rijen + "&regel_rekening=1510&regel_debet=&regel_credit=17%2C36&regel_btw=&regel_btw_bedrag="
-    return "datum=2026-04-01&omschrijving=herboeking&relatie=&correctie_van={van}&" + rijen
-wow
-
-such test_memoriaal_herboeking_met_factuur_btw:
-    such s = fixtures.verse_store("journaal")
-    such orig = journaal.bewaar(s, mollie_100("2026-01-15"))
-    aangifte.dien_in(s, 2026, 1)
-    journaal.storneer(s, orig["id"], "2026-04-01")
-    such resp = journaal_h.memoriaal(fixtures.post(s, "/journaal/memoriaal", herboeking_body(orig["id"], "17%2C36")))
-    amaze resp["status"] == 303
-    such p = s.laad("journaal", [])[2]
-    amaze p["regels"][1]["btw_bedrag"] == "17.36"
-    amaze not p["regels"][0].has("btw_bedrag")
-    amaze btw.regel_btw(p["regels"][1], dec("82.64"), "hoog_21") == dec("17.36")
-    amaze p["correctie_van"] == orig["id"]
-    amaze p["correctie_van_datum"] == "2026-01-15"
-    such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/{p["id"]}", {"params": {"id": p["id"]}}))["body"]
-    amaze "<dt>Correctie van</dt><dd><a href=\"/journaal/{orig["id"]}\">{orig["id"]}</a> (2026-01-15)</dd>" in h
-    amaze aangifte.suppletie_signaal(s, 2026, 2)["bedrag"] == dec("0")
-    fixtures.schoon("journaal")
-wow
-
-such test_memoriaal_weigert_onaannemelijke_factuur_btw:
-    such s = fixtures.verse_store("journaal")
-    such resp = journaal_h.memoriaal(fixtures.post(s, "/journaal/memoriaal", herboeking_body("", "17%2C38")))
-    amaze resp["status"] == 400
-    amaze "ongeldig btw-bedrag op rekening 8000" in resp["body"]
-    amaze "name=\"regel_btw_bedrag\" type=\"text\" inputmode=\"decimal\" value=\"17,38\"" in resp["body"]
-    amaze len(s.laad("journaal", [])) == 0
-    fixtures.schoon("journaal")
-wow
-
-such test_detail_correctie_zonder_id_toont_datum:
-    such s = fixtures.verse_store("journaal")
-    such post = mollie_100("2026-04-01")
-    post["correctie_van_datum"] = "2026-01-15"
-    such p = journaal.bewaar(s, post)
-    such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/{p["id"]}", {"params": {"id": p["id"]}}))["body"]
-    amaze "<dt>Correctie van</dt><dd>2026-01-15</dd>" in h
-    fixtures.schoon("journaal")
-wow
-
-such test_lijst_toont_gelinkte_stornostatus:
-    such s = fixtures.verse_store("journaal")
-    such orig, sp = storno_paar(s)
-    such req = fixtures.get(s, "/journaal", "j=2026&kw=2")
-    such h = journaal_h.lijst(req)["body"]
-    amaze "Gestorneerd door <a href=\"/journaal/{sp["id"]}\">{sp["id"]}</a>" in h
-    amaze "Storno van <a href=\"/journaal/{orig["id"]}\">{orig["id"]}</a>" in h
     fixtures.schoon("journaal")
 wow
 

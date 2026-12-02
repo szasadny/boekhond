@@ -1,0 +1,205 @@
+so journaal
+so rekeningen
+so tijdvak
+so bijlagen
+so btw
+so "../../lib/geld.doge"
+so "../../lib/csv.doge"
+so "../core/meldingen.doge"
+
+so EXPORT_KOPPEN = ["datum", "post", "omschrijving", "rekening", "debet", "credit", "btw_code", "bron"]
+
+such standaard_tijdvak much store:
+    return tijdvak.te_doen(store, store.vandaag(), journaal.vroegste(store))
+wow
+
+# "" is de ongebruikte kant van een regel.
+such regel_bedrag much rauw:
+    if rauw == "":
+        return none
+    return geld.bedrag(rauw)
+wow
+
+such canoniek much bedrag:
+    if bedrag == none:
+        return ""
+    return str(geld.rond2(bedrag))
+wow
+
+such post_status much p, gestorneerd, terugbetaald:
+    such pid = p["id"]
+    if p.has("storno_van") and p["storno_van"] != none:
+        return {"soort": journaal.STATUS_STORNO_VAN, "ref": p["storno_van"]}
+    if gestorneerd.has(pid):
+        return {"soort": journaal.STATUS_GESTORNEERD, "ref": gestorneerd[pid]}
+    if terugbetaald.has(pid):
+        return {"soort": journaal.STATUS_TERUGBETAALD, "ref": terugbetaald[pid]}
+    return {"soort": journaal.STATUS_STORNEERBAAR, "ref": pid}
+wow
+
+such tijdvak_keuzes much store, vandaag, vroegste:
+    such uit = []
+    for t in tijdvak.lijst(store, vandaag, vroegste, journaal.laatste(store)):
+        uit.append({"jaar": t["jaar"], "kwartaal": t["kwartaal"], "ingediend": t["status"] == tijdvak.INGEDIEND})
+    return uit
+wow
+
+such post_rijen much posten, j, kw:
+    such gestorneerd = journaal.storno_index(posten)
+    such terugbetaald = journaal.refund_index(posten)
+    such uit = []
+    for p in posten:
+        if journaal.in_tijdvak(p, j, kw):
+            such totaal = dec("0")
+            for r in p["regels"]:
+                very totaal = totaal + geld.bedrag(r["debet"])
+            such status = post_status(p, gestorneerd, terugbetaald)
+            uit.append({"id": p["id"], "datum": p["datum"], "omschrijving": p["omschrijving"], "bron": p["bron"], "totaal": totaal, "status": status})
+    return uit
+wow
+
+such lijst much store, keuze:
+    such j = keuze[0]
+    such kw = keuze[1]
+    such vandaag = store.vandaag()
+    such vroegste = journaal.vroegste(store)
+    tijdvak.controleer(j, kw, vandaag, vroegste)
+    return {
+        "jaar": j,
+        "kwartaal": kw,
+        "ingediend": tijdvak.is_ingediend(tijdvak.alle(store), j, kw),
+        "keuzes": tijdvak_keuzes(store, vandaag, vroegste),
+        "navigatie": tijdvak.buren(j, kw, vandaag, vroegste),
+        "posten": post_rijen(journaal.alle(store), j, kw),
+    }
+wow
+
+such regel_rijen much store, regels:
+    such rek_lijst = rekeningen.alle(store)
+    such uit = []
+    for r in regels:
+        such rek = rekeningen.zoek(rek_lijst, r["rekening"])
+        such naam = "" if rek == none else rek["naam"]
+        such code = r["btw_code"] if btw.heeft_code(r) else none
+        uit.append({"rekening": r["rekening"], "naam": naam, "debet": regel_bedrag(r["debet"]), "credit": regel_bedrag(r["credit"]), "btw_code": code})
+    return uit
+wow
+
+# Zonder bijlage blijft de naam het id.
+such bijlage_rijen much store, ids:
+    if len(ids) == 0:
+        return []
+    such alle_bijlagen = bijlagen.alle(store)
+    such uit = []
+    for bid in ids:
+        such b = bijlagen.zoek(alle_bijlagen, bid)
+        uit.append({"id": bid, "naam": bid if b == none else b["bestandsnaam_origineel"]})
+    return uit
+wow
+
+such veld_of_none much p, veld:
+    return p[veld] if p.has(veld) else none
+wow
+
+such detail much store, id:
+    such posten = journaal.alle(store)
+    such p = journaal.zoek_post(posten, id)
+    if p == none:
+        return none
+    return {
+        "id": p["id"],
+        "datum": p["datum"],
+        "omschrijving": p["omschrijving"],
+        "bron": p["bron"],
+        "relatie": p["relatie"] if p.has("relatie") else "",
+        "correctie_van": veld_of_none(p, "correctie_van"),
+        "correctie_van_datum": veld_of_none(p, "correctie_van_datum"),
+        "status": post_status(p, journaal.storno_index(posten), journaal.refund_index(posten)),
+        "regels": regel_rijen(store, p["regels"]),
+        "bijlagen": bijlage_rijen(store, p["bijlage_ids"] if p.has("bijlage_ids") else []),
+    }
+wow
+
+such actieve_rekeningen much store, behalve = "":
+    such uit = []
+    for r in rekeningen.alle(store):
+        if r["actief"] and r["nummer"] != behalve:
+            uit.append({"nummer": r["nummer"], "naam": r["naam"]})
+    return uit
+wow
+
+such inkoop_formulier much store, vandaag:
+    return {"datum": vandaag}
+wow
+
+such bank_formulier much store, vandaag:
+    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store, rekeningen.REK_PRIVE), "kant": journaal.KANT_STORTING}
+wow
+
+such memoriaal_formulier much store, vandaag:
+    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store)}
+wow
+
+such storno_formulier much store, id, vandaag:
+    such posten = journaal.alle(store)
+    such orig = journaal.zoek_post(posten, id)
+    if orig == none:
+        return none
+    such weigering = journaal.storno_weigering(posten, orig)
+    return {"id": orig["id"], "datum": orig["datum"], "omschrijving": orig["omschrijving"], "weigering": weigering, "storno_datum": vandaag}
+wow
+
+such boek_inkoop much store, invoer:
+    such rek = invoer["kosten_rek"]
+    such code = journaal.inkoop_btw_code(rekeningen.alle(store), rek, invoer["btw_code"])
+    such post = journaal.inkoop_post(invoer["datum"], invoer["leverancier"], invoer["omschrijving"], invoer["bedrag_ex"], code, rek)
+    return journaal.bewaar(store, post)
+wow
+
+such boek_bank much store, invoer:
+    such post = journaal.prive_post(invoer["datum"], invoer["omschrijving"], invoer["rekening"], invoer["bedrag"], invoer["kant"])
+    return journaal.bewaar(store, post)
+wow
+
+# Een regel zonder debet en credit telt niet mee.
+such memoriaal_regels much invoer:
+    such uit = []
+    for r in invoer:
+        if r["debet"] == none and r["credit"] == none:
+            continue
+        if r["rekening"] == "":
+            bonk meldingen.REGEL_MET_BEDRAG_ZONDER_REKENING
+        such code = none if r["btw_code"] == "" else r["btw_code"]
+        such nieuw = journaal.regel(r["rekening"], canoniek(r["debet"]), canoniek(r["credit"]), code)
+        if r["btw_bedrag"] != none:
+            nieuw["btw_bedrag"] = canoniek(r["btw_bedrag"])
+        uit.append(nieuw)
+    return uit
+wow
+
+such boek_memoriaal much store, invoer:
+    such post = journaal.memoriaal_post(invoer["datum"], invoer["omschrijving"], invoer["relatie"], memoriaal_regels(invoer["regels"]))
+    if invoer["correctie_van"] != "":
+        journaal.markeer_correctie(store, post, invoer["correctie_van"])
+    return journaal.bewaar(store, post)
+wow
+
+such csv_bedrag much rauw:
+    such b = regel_bedrag(rauw)
+    return "" if b == none else geld.formatteer(b)
+wow
+
+such export much store, keuze:
+    such j = keuze[0]
+    such kw = keuze[1]
+    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
+    such rijen = []
+    for p in journaal.alle(store):
+        if not journaal.in_tijdvak(p, j, kw):
+            continue
+        for r in p["regels"]:
+            such code = r["btw_code"] if btw.heeft_code(r) else ""
+            rijen.append([p["datum"], p["id"], p["omschrijving"], r["rekening"], csv_bedrag(r["debet"]), csv_bedrag(r["credit"]), code, p["bron"]])
+    return {"naam": "journaal-Q{kw}-{j}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
+wow
+wow

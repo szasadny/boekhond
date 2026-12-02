@@ -67,4 +67,34 @@ such test_upload_bestanden:
     amaze bestanden[0]["filename"] == "bon.pdf"
     fixtures.schoon(NAAM)
 wow
+
+such bedrag_fout much velden, naam:
+    such lees_bedrag:
+        invoer_h.bedrag(velden, naam)
+    wow
+    return fixtures.fout_van(lees_bedrag)
+wow
+
+such test_bedrag_en_bedrag_of_none:
+    such v = {"a": ["1.234,56"], "b": [""], "c": ["abc"], "d": [" "]}
+    amaze invoer_h.bedrag(v, "a") == dec("1234.56")
+    amaze bedrag_fout(v, "b") == "bedrag ontbreekt"
+    amaze bedrag_fout(v, "x") == "bedrag ontbreekt"
+    amaze bedrag_fout(v, "c") == "ongeldig bedrag: abc"
+    amaze invoer_h.bedrag_of_none(v, "a") == dec("1234.56")
+    amaze invoer_h.bedrag_of_none(v, "b") == none
+    amaze invoer_h.bedrag_of_none(v, "x") == none
+    such lees_spatie:
+        invoer_h.bedrag_of_none(v, "d")
+    wow
+    amaze fixtures.fout_van(lees_spatie) == "bedrag ontbreekt"
+wow
+
+# Het eerste veld bepaalt het aantal rijen; een kortere kolom laat het veld weg.
+such test_rijen:
+    such v = {"r": ["4200", "1100", ""], "d": ["5", ""], "c": ["", "5", "", "9"]}
+    amaze invoer_h.rijen(v, ["r", "d", "c"]) == [{"r": ["4200"], "d": ["5"], "c": [""]}, {"r": ["1100"], "d": [""], "c": ["5"]}, {"r": [""], "c": [""]}]
+    amaze invoer_h.rijen(v, ["x", "r"]) == []
+    amaze invoer_h.rijen({}, ["r"]) == []
+wow
 wow

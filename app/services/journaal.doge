@@ -15,6 +15,14 @@ so BRON_BANK = "bank"
 so BRON_MEMORIAAL = "memoriaal"
 # Sjabloonflows mogen alleen codes van hun eigen soort dragen; memoriaal en storno zijn vrij.
 so SOORT_PER_BRON = {BRON_HANDMATIG: "inkoop", BRON_TERUGKEREND: "inkoop", BRON_MOLLIE: "verkoop"}
+so KANT_STORTING = "storting"
+so KANT_ONTTREKKING = "onttrekking"
+so PRIVEGEBRUIK = "Privégebruik"
+so STATUS_STORNO_VAN = "storno_van"
+so STATUS_REFUND = "refund"
+so STATUS_GESTORNEERD = "gestorneerd"
+so STATUS_TERUGBETAALD = "terugbetaald"
+so STATUS_STORNEERBAAR = "storneerbaar"
 
 such alle much store:
     return store.lees(collectie.JOURNAAL)
@@ -24,20 +32,20 @@ such zoek much store, id:
     return zoek_post(alle(store), id)
 wow
 
-such vroegste much store:
+such uiterste much store, richting:
     such uit = none
     for p in alle(store):
-        if uit == none or datum.sleutel(p["datum"]) < datum.sleutel(uit):
+        if uit == none or (datum.sleutel(p["datum"]) - datum.sleutel(uit)) * richting > 0:
             very uit = p["datum"]
     return uit
 wow
 
+such vroegste much store:
+    return uiterste(store, -1)
+wow
+
 such laatste much store:
-    such uit = none
-    for p in alle(store):
-        if uit == none or datum.sleutel(p["datum"]) > datum.sleutel(uit):
-            very uit = p["datum"]
-    return uit
+    return uiterste(store, 1)
 wow
 
 such in_tijdvak much post, j, kw:
@@ -201,13 +209,12 @@ such inkoop_btw_code much rek_lijst, kosten_rek, code:
     return rek["btw_code"]
 wow
 
-# kant: "storting" of "onttrekking".
 such prive_post much datum_s, omschrijving, rekening, bedrag, kant:
     if rekening == rekeningen.REK_PRIVE:
         bonk meldingen.prive_als_tegenrekening(rekeningen.REK_PRIVE)
     such b = str(geld.rond2(bedrag))
     such regels = []
-    if kant == "storting":
+    if kant == KANT_STORTING:
         regels.append(regel(rekening, debet = b))
         regels.append(regel(rekeningen.REK_PRIVE, credit = b))
     else:
@@ -232,7 +239,7 @@ such privegebruik_post much datum_s, grondslag_ex:
     regels.append(regel(rekeningen.REK_PRIVE, credit = str(ex), btw_code = btw.PRIVE_GEBRUIK))
     regels.append(regel(rekeningen.REK_AF_TE_DRAGEN, credit = str(bb)))
     such j = datum.jaar(datum_s)
-    return nieuwe_post(datum_s, "Privégebruik {j}", "", regels, BRON_MEMORIAAL)
+    return nieuwe_post(datum_s, "{PRIVEGEBRUIK} {j}", "", regels, BRON_MEMORIAAL)
 wow
 
 such memoriaal_post much datum_s, omschrijving, relatie, regels:
@@ -299,19 +306,28 @@ wow
 such storno_weigering much lijst, post:
     such pid = post["id"]
     if post.has("storno_van") and post["storno_van"] != none:
-        such van = post["storno_van"]
-        return meldingen.storno_van_storno(pid, van)
+        return {"soort": STATUS_STORNO_VAN, "ref": post["storno_van"]}
     if post.has("mollie_refund_id") and post["mollie_refund_id"] != none:
-        return meldingen.storno_van_refund(pid)
+        return {"soort": STATUS_REFUND, "ref": post["mollie_refund_id"]}
     such idx = storno_index(lijst)
     if idx.has(pid):
-        such sid = idx[pid]
-        return meldingen.al_gestorneerd(pid, sid)
+        return {"soort": STATUS_GESTORNEERD, "ref": idx[pid]}
     such refunds = refund_index(lijst)
     if refunds.has(pid):
-        such rid = refunds[pid]
-        return meldingen.al_terugbetaald(pid, rid)
-    return ""
+        return {"soort": STATUS_TERUGBETAALD, "ref": refunds[pid]}
+    return none
+wow
+
+such weigering_melding much pid, weigering:
+    such soort = weigering["soort"]
+    such ref = weigering["ref"]
+    if soort == STATUS_STORNO_VAN:
+        return meldingen.storno_van_storno(pid, ref)
+    if soort == STATUS_REFUND:
+        return meldingen.storno_van_refund(pid)
+    if soort == STATUS_GESTORNEERD:
+        return meldingen.al_gestorneerd(pid, ref)
+    return meldingen.al_terugbetaald(pid, ref)
 wow
 
 such storneer much store, post_id, datum_s:
@@ -319,9 +335,9 @@ such storneer much store, post_id, datum_s:
     such orig = zoek_post(lijst, post_id)
     if orig == none:
         bonk meldingen.onbekende_journaalpost(post_id)
-    such reden = storno_weigering(lijst, orig)
-    if reden != "":
-        bonk reden
+    such weigering = storno_weigering(lijst, orig)
+    if weigering != none:
+        bonk weigering_melding(post_id, weigering)
     return bewaar(store, storno_post(orig, datum_s))
 wow
 wow

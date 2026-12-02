@@ -123,12 +123,6 @@ such btw_opties_leeg:
     return [["", "(geen)"]] + btw.opties("alle")
 wow
 
-such bedrag_str much rauw:
-    if rauw == "":
-        return ""
-    return str(geld.rond2(geld.parse(rauw)))
-wow
-
 such boek_samenvatting much geboekt, geweigerd:
     such uit = meldingen.EEN_POST_GEBOEKT if geboekt == 1 else meldingen.posten_geboekt(geboekt)
     if geweigerd > 0:
