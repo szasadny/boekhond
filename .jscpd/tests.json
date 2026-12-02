@@ -6,7 +6,7 @@
   "minLines": 5,
   "minTokens": 50,
   "reporters": ["console"],
-  "threshold": 1.42,
+  "threshold": 0.75,
   "noTips": true,
   "failOnEmpty": true
 }
