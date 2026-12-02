@@ -2,7 +2,7 @@ so fetch
 so hunt
 so broncode
 
-so MIN_TESTS = 603
+so MIN_TESTS = 613
 so FIXTURES = "tests/fixtures.doge"
 so GEDEELD = ["tests/fixtures.doge", "tests/fakes.doge"]
 so TMPMAP_PATROON = "^so[ \\t]+TMPMAP[ \\t]*="

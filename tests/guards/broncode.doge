@@ -8,6 +8,8 @@ so ENV_PATROON = "(^|/)\\.env(\\.|$)"
 so IMPORT_PATROON = "^so[ \\t]+(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))[ \\t]*$"
 so FUNCTIE_PATROON = "^( *)(such|many)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)([ \\t]*|[ \\t]+much[ \\t].*):$"
 so TELLER_PATROON = "^(.*)=([0-9]+)$"
+so KOP_PATROON = "^(#+) "
+so LINK_PATROON = "\\]\\(([^()\\s]+)\\)"
 
 such begint much s, prefix:
     return s[0:len(prefix)] == prefix
@@ -44,15 +46,23 @@ such uniek much xs:
 wow
 
 # Gewist-maar-getrackte paden vallen eruit; .env-varianten worden nooit geopend.
-such bestanden:
+such getrackt:
     such r = chase.run("git", ["ls-files", "-co", "--exclude-standard"], none)
     if r["code"] != 0:
         bonk "git ls-files faalt: " + r["stderr"]
     such uit = []
     for pad in strings.split(r["stdout"], "\n"):
-        if pad == "" or hunt.test(ENV_PATROON, pad) or begint(pad, ".agents/"):
+        if pad == "" or hunt.test(ENV_PATROON, pad):
             continue
         if fetch.exists(pad):
+            uit.append(pad)
+    return uit
+wow
+
+such bestanden:
+    such uit = []
+    for pad in getrackt():
+        if not begint(pad, ".agents/"):
             uit.append(pad)
     return uit
 wow
@@ -389,6 +399,87 @@ wow
 
 such rapport much fouten:
     amaze len(fouten) == 0, "\n" + strings.join(fouten, "\n")
+wow
+
+such is_hek much tekst:
+    return begint(strings.trim(tekst), "```")
+wow
+
+such kopniveau much tekst:
+    such g = hunt.groups(KOP_PATROON, tekst)
+    return 0 if g == none else len(g[1])
+wow
+
+# Markdown-regels buiten ```-blokken, als [nr, tekst].
+such proza_regels much regels:
+    such uit = []
+    such in_blok = false
+    such nr = 0
+    for tekst in regels:
+        nr += 1
+        if is_hek(tekst):
+            in_blok = not in_blok
+        elif not in_blok:
+            uit.append([nr, tekst])
+    return uit
+wow
+
+# Alleen gesloten spans: een losse backtick aan het eind telt niet.
+such code_spans much tekst:
+    such delen = strings.split(tekst, "`")
+    such uit = []
+    such i = 1
+    while i < len(delen) - 1:
+        uit.append(delen[i])
+        i += 2
+    return uit
+wow
+
+such links much tekst:
+    such uit = []
+    for heel in hunt.find_all(LINK_PATROON, tekst):
+        uit.append(hunt.groups(LINK_PATROON, heel)[1])
+    return uit
+wow
+
+# De regels onder kop (een prefix zoals "## 2."), tot de volgende kop van hetzelfde of een hoger niveau.
+such sectie much regels, kop:
+    such niveau = kopniveau(kop)
+    such uit = []
+    such binnen = false
+    such in_blok = false
+    for tekst in regels:
+        such n = 0 if in_blok else kopniveau(tekst)
+        if is_hek(tekst):
+            in_blok = not in_blok
+        if n > 0 and n <= niveau:
+            binnen = begint(tekst, kop)
+        elif binnen:
+            uit.append(tekst)
+    return uit
+wow
+
+such codeblok much regels:
+    such uit = []
+    such in_blok = false
+    for tekst in regels:
+        if is_hek(tekst) and in_blok:
+            return uit
+        if is_hek(tekst):
+            in_blok = true
+        elif in_blok:
+            uit.append(tekst)
+    return uit
+wow
+
+such cellen much tekst:
+    such t = strings.trim(tekst)
+    if not begint(t, "|"):
+        return []
+    such uit = []
+    for c in strings.split(t, "|"):
+        uit.append(strings.trim(c))
+    return uit[1:len(uit) - 1]
 wow
 
 wow

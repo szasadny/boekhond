@@ -14,11 +14,11 @@ Match the task, do the action **before** reading code or writing anything:
 | Writing, editing, or debugging **any `.doge` file** | Load the **`writing-doge`** skill: Python instincts get Doge wrong; never write Doge from memory |
 | A new UI element (form, table, dialog) | Use the **`modern-web-guidance`** skill (`search "<topic>"`): server-rendered HTML, no JS framework |
 | Deciding where any new piece of code belongs | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §0 lookup table: every concern has exactly one home |
-| A change crossing layers or a new shared module | Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (§0, layer table, modularity contract) and add the line that says where it lives |
-| Entities, btw-codes, or rubriek-mapping | Read [docs/DATA-MODEL.md](docs/DATA-MODEL.md) and update it in the same change |
+| A change crossing layers, a new module or a new shared helper | Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (§0, §3 layers and module index, §7 modularity contract) and add the line that says where it lives |
+| Entities, fields, btw-codes, rubriek-mapping or enums | Read [docs/DATA-MODEL.md](docs/DATA-MODEL.md) and update it in the same change |
 | CI, `scripts/`, a failing guard, or a baseline | Read **Testing & Lint** below; the pipeline is `scripts/test.sh`, CI mirrors it in `.github/workflows/ci.yml` |
 | Install, update, deploy, backup, secrets, an incident | Read [docs/PRODUCTION.md](docs/PRODUCTION.md) from Critical invariants |
-| A doc, the Project map, a skill or an agent role is stale; adding/removing a folder | Load the **`maintaining-docs`** skill |
+| A doc, the Project map, a skill or an agent role is stale; adding/removing a folder or module | Load the **`maintaining-docs`** skill; `tests/guards/test_docs.doge` checks the docs against the code |
 
 ## Hard Rules
 
@@ -82,7 +82,7 @@ app/store/              # store.doge (atomic DSON + audit, injected clock), coll
 lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten
 static/djs/ , static/js/, static/   # Dogescript source, compiled output (gitignored), css/favicon
 tests/                  # doge test, mirrors app/: test_<module>.doge; shared fixtures.doge, fakes.doge, voorbeeld_*.doge
-tests/guards/           # guard tests (layers/imports, size, comments, ownership, vangnet, tests, dead code, parity); baselines in baseline/<guard>/<path>.txt
+tests/guards/           # guards (lagen, omvang, commentaar, eigenaarschap, collecties, vangnet, meldingen, routetabel, pariteit, tests, dode_code, docs); broncode.doge parses; baselines in baseline/<guard>/
 scripts/                # test.sh (local CI parity), doge (pinned toolchain), rooktest.sh (smoke test)
 .github/                # workflows/ci.yml (jobs doge, statisch, js, docker) + dependabot.yml
 .jscpd/                 # jscpd duplication thresholds for source and tests
@@ -102,7 +102,7 @@ One DSON collection each; fields and invariants in [docs/DATA-MODEL.md](docs/DAT
 - **Journaalpost**: één transactie met debet-/creditregels, optioneel `btw_code` per regel (`journaal.dson`).
 - **Bijlage**: inkoopbewijs (upload of import), nooit verwijderd (`bijlagen.dson` + `uploads/`).
 - **KostenSjabloon**: terugkerende maandkosten-generator (`terugkerend.dson`).
-- **Aangifte**: één tijdvak, open of ingediend met bevroren rubriek-snapshot (`aangiften.dson`).
+- **Aangifte**: één ingediend tijdvak met bevroren rubriek-snapshot (`aangiften.dson`); een open tijdvak heeft geen record.
 - **Instellingen**, **Tellers**: singleton Dicts (Mollie-sync-staat; id-uitgifte, nooit verlaagd).
 - **Audit**: append-only `audit.dsonl`, één event vóór elke state-write.
 

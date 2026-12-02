@@ -166,6 +166,30 @@ such test_bestanden:
     amaze broncode.doge_tests().contains("tests/guards/test_broncode.doge")
 wow
 
+such test_getrackt_met_agents:
+    such alle = broncode.getrackt()
+    amaze alle.contains(".agents/skills/writing-doge/SKILL.md") and alle.contains("main.doge")
+    for pad in alle:
+        amaze not hunt.test("(^|/)\\.env(\\.|$)", pad), pad
+wow
+
+such test_markdown_proza_en_spans:
+    such rs = ["a `x` b", "```text", "`y`", "```", "c `z` `open"]
+    amaze broncode.proza_regels(rs) == [[1, "a `x` b"], [5, "c `z` `open"]]
+    amaze broncode.code_spans("c `z` `open") == ["z"]
+    amaze broncode.links("[a](b.md) en [c](../d.md#x), (e)") == ["b.md", "../d.md#x"]
+    amaze broncode.cellen("| `a` | b c |") == ["`a`", "b c"]
+    amaze broncode.cellen("tekst") == []
+wow
+
+such test_markdown_sectie_en_codeblok:
+    such rs = ["# T", "## 1. Een", "x", "### 1.1 Sub", "```sh", "# geen kop", "```", "## 2. Twee", "y"]
+    amaze broncode.sectie(rs, "## 1.") == ["x", "### 1.1 Sub", "```sh", "# geen kop", "```"]
+    amaze broncode.sectie(rs, "## 2.") == ["y"]
+    amaze broncode.sectie(rs, "## 3.") == []
+    amaze broncode.codeblok(broncode.sectie(rs, "## 1.")) == ["# geen kop"]
+wow
+
 such test_rapport:
     broncode.rapport([])
     such melding = ""
