@@ -44,7 +44,7 @@ scripts/rooktest.sh
 ```
 
 - Take a backup of `data/` (§7) before every update.
-- Deploy only a commit whose CI run is green; `scripts/rooktest.sh --docker` checks a freshly built image before it replaces the running one.
+- Deploy only a commit whose CI run is green; `scripts/rooktest.sh --docker` checks a freshly built image before it replaces the running one, including the E2E flows (memoriaal, rekeningen, bijlagen, aangifte plus storno, export/import, `/internal/`) on throwaway containers. Against a base-URL it only reads; it never mutates a live administratie.
 
 ---
 
