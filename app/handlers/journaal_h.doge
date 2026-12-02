@@ -155,7 +155,7 @@ such detail_inhoud much store, posten, p:
         such rek = rekeningen.zoek(rek_lijst, nr)
         such naam = "" if rek == none else rek["naam"]
         such code = ""
-        if r.has("btw_code") and r["btw_code"] != none:
+        if btw.heeft_code(r):
             very code = r["btw_code"]
         rijen.append(["{nr} {naam}", bedrag_cel(r["debet"]), bedrag_cel(r["credit"]), code])
     such tabel = html.tabel(["Rekening", "Debet", "Credit", "Btw-code"], rijen, [1, 2])
@@ -391,7 +391,7 @@ such export_csv much req:
             if r["credit"] != "":
                 very cred = geld.formatteer(geld.bedrag(r["credit"]))
             such code = ""
-            if r.has("btw_code") and r["btw_code"] != none:
+            if btw.heeft_code(r):
                 very code = r["btw_code"]
             rijen.append([pd, pid, poms, r["rekening"], deb, cred, code, pbron])
     such koppen = ["datum", "post", "omschrijving", "rekening", "debet", "credit", "btw_code", "bron"]

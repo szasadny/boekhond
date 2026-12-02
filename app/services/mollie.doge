@@ -116,10 +116,10 @@ such betaling_naar_post much betaling:
     if vv != none:
         bonk meldingen.mollie_payment_valuta(vv, VALUTA)
     such incl = dec(betaling["amount"]["value"])
-    such ex, vat = btw.splits_incl(incl, "hoog_21")
+    such code, ex, vat = btw.verkoop_splits(incl)
     such d = datum.lokale_datum(betaling["paidAt"])
     such pid = betaling["id"]
-    such regels = [{"rekening": rekeningen.REK_BANK, "debet": str(incl), "credit": "", "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": "", "credit": str(ex), "btw_code": "hoog_21", "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(vat), "btw_code": none}]
+    such regels = [{"rekening": rekeningen.REK_BANK, "debet": str(incl), "credit": "", "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": "", "credit": str(ex), "btw_code": code, "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(vat), "btw_code": none}]
     return {"datum": d, "omschrijving": betaling["description"], "relatie": "Mollie", "regels": regels, "bron": "mollie", "mollie_payment_id": pid, "bijlage_ids": []}
 wow
 
@@ -129,10 +129,10 @@ such refund_naar_post much refund:
     if vv != none:
         bonk meldingen.mollie_refund_valuta(vv, VALUTA)
     such incl = dec(refund["amount"]["value"])
-    such ex, vat = btw.splits_incl(incl, "hoog_21")
+    such code, ex, vat = btw.verkoop_splits(incl)
     such d = datum.lokale_datum(refund["createdAt"])
     such rid = refund["id"]
-    such regels = [{"rekening": rekeningen.REK_BANK, "debet": "", "credit": str(incl), "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": str(ex), "credit": "", "btw_code": "hoog_21", "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": str(vat), "credit": "", "btw_code": none}]
+    such regels = [{"rekening": rekeningen.REK_BANK, "debet": "", "credit": str(incl), "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": str(ex), "credit": "", "btw_code": code, "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": str(vat), "credit": "", "btw_code": none}]
     return {"datum": d, "omschrijving": "Refund {rid}", "relatie": "Mollie", "regels": regels, "bron": "mollie", "mollie_refund_id": rid, "bijlage_ids": []}
 wow
 

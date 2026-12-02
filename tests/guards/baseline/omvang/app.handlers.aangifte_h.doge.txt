@@ -1,3 +1,3 @@
-bestand=417
+bestand=391
 functie doen_inhoud=62
-lange regels=13
+lange regels=12

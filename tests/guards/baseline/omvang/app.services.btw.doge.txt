@@ -1,2 +1,1 @@
-functie specificatie=41
 lange regels=18

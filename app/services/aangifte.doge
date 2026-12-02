@@ -8,7 +8,6 @@ so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
 
-so SUPPLETIE_DREMPEL = dec("1000")
 so BALANS_TYPES = ["activa", "passiva", "eigen_vermogen"]
 
 such vroegste_datum much posten:
@@ -52,8 +51,7 @@ such is_ingediend much aangiften, j, kw:
     return a != none and a["status"] == "ingediend"
 wow
 
-# Per oorspronkelijk ingediend tijdvak genetteerd, zodat storno plus herboeking alleen het verschil telt;
-# boven de drempel is suppletie verplicht.
+# Per oorspronkelijk ingediend tijdvak genetteerd, zodat storno plus herboeking alleen het verschil telt.
 such suppletie_signaal much store, j, kw:
     such posten = store.laad(collectie.JOURNAAL, [])
     such aangiften = store.laad(collectie.AANGIFTEN, [])
@@ -78,12 +76,8 @@ such suppletie_signaal much store, j, kw:
             netto[tv] = dec("0")
         netto[tv] = netto[tv] + btw.post_effect(p)
         very aantal = aantal + 1
-    such som = dec("0")
-    for tv in netto.keys():
-        such e = netto[tv]
-        very som = som + (0 - e if e < 0 else e)
-    such verplicht = som > SUPPLETIE_DREMPEL
-    return {"bedrag": som, "aantal": aantal, "verplicht": verplicht}
+    such s = btw.suppletie(netto)
+    return {"bedrag": s["bedrag"], "aantal": aantal, "verplicht": s["verplicht"]}
 wow
 
 # Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
@@ -91,21 +85,29 @@ such cijfers much store, j, kw:
     such aangiften = store.laad(collectie.AANGIFTEN, [])
     such a = vind(aangiften, j, kw)
     if a != none and a["status"] == "ingediend":
-        return {"rubrieken": a["rubrieken"], "5a": a["5a"], "5b": a["5b"], "saldo": a["saldo"], "status": "ingediend", "ingediend_op": a["ingediend_op"], "onbekend": []}
+        return {"rubrieken": a["rubrieken"], btw.VERSCHULDIGD: a[btw.VERSCHULDIGD], btw.VOORBELASTING: a[btw.VOORBELASTING], btw.SALDO: a[btw.SALDO], "status": "ingediend", "ingediend_op": a["ingediend_op"], "onbekend": []}
     such r = btw.rubrieken(store.laad(collectie.JOURNAAL, []), j, kw)
-    return {"rubrieken": r["rubrieken"], "5a": r["5a"], "5b": r["5b"], "saldo": r["saldo"], "status": "open", "ingediend_op": none, "onbekend": r["onbekend"]}
+    return {
+        "rubrieken": r["rubrieken"],
+        btw.VERSCHULDIGD: r[btw.VERSCHULDIGD],
+        btw.VOORBELASTING: r[btw.VOORBELASTING],
+        btw.SALDO: r[btw.SALDO],
+        "status": "open",
+        "ingediend_op": none,
+        "onbekend": r["onbekend"],
+    }
 wow
 
 such overzicht much store, j, kw:
     such c = cijfers(store, j, kw)
     such rub = c["rubrieken"]
-    such icp = btw.grondslag_code_tijdvak(store.laad(collectie.JOURNAAL, []), j, kw, "levering_eu") > dec("0")
+    such icp = btw.icp_vereist(store.laad(collectie.JOURNAAL, []), j, kw)
     such supp = suppletie_signaal(store, j, kw)
     such posten = store.laad(collectie.JOURNAAL, [])
     such spec = btw.specificatie(posten, j, kw)
     such u = uitleg_uit(posten, spec)
     such ans = none if c["status"] == "ingediend" else aansluiting_uit(store, posten, j, kw, spec)
-    return {"jaar": j, "kwartaal": kw, "tijdvak": "Q{kw}", "status": c["status"], "ingediend_op": c["ingediend_op"], "rubrieken": rub, "5a": c["5a"], "5b": c["5b"], "saldo": c["saldo"], "icp": icp, "suppletie": supp, "onbekend": c["onbekend"], "uitleg": u, "aansluiting": ans}
+    return {"jaar": j, "kwartaal": kw, "tijdvak": "Q{kw}", "status": c["status"], "ingediend_op": c["ingediend_op"], "rubrieken": rub, btw.VERSCHULDIGD: c[btw.VERSCHULDIGD], btw.VOORBELASTING: c[btw.VOORBELASTING], btw.SALDO: c[btw.SALDO], "icp": icp, "suppletie": supp, "onbekend": c["onbekend"], "uitleg": u, "aansluiting": ans}
 wow
 
 such dien_in much store, j, kw:
@@ -118,7 +120,7 @@ such dien_in much store, j, kw:
         bonk meldingen.tijdvak_niet_afgelopen(kw, j)
     such snap = btw.rubrieken(store.laad(collectie.JOURNAAL, []), j, kw)
     such id = store.nieuw_id("a")
-    such record = {"id": id, "jaar": j, "tijdvak": "Q{kw}", "status": "ingediend", "ingediend_op": nap.stamp(nap.now()), "rubrieken": snap["rubrieken"], "5a": snap["5a"], "5b": snap["5b"], "saldo": snap["saldo"]}
+    such record = {"id": id, "jaar": j, "tijdvak": "Q{kw}", "status": "ingediend", "ingediend_op": nap.stamp(nap.now()), "rubrieken": snap["rubrieken"], btw.VERSCHULDIGD: snap[btw.VERSCHULDIGD], btw.VOORBELASTING: snap[btw.VOORBELASTING], btw.SALDO: snap[btw.SALDO]}
     aangiften.append(record)
     store.commit(collectie.AANGIFTEN, aangiften, auditacties.INGEDIEND, "aangifte", id, record)
     return record

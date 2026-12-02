@@ -2,6 +2,7 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../services/aangifte.doge"
 so "../services/rapporten.doge"
+so "../services/btw.doge"
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../core/paden.doge"
@@ -89,7 +90,7 @@ such pagina much req:
     for k in jo["kwartalen"]:
         such kwn = k["kwartaal"]
         such kwlabel = "Q{kwn}"
-        such kwsaldo = dec(str(k["saldo"]))
+        such kwsaldo = dec(str(k[btw.SALDO]))
         saldoparen.append([kwlabel, kwsaldo])
     such titel_saldo = "Btw-saldo per kwartaal {j}"
     such g2 = html.staafgrafiek(titel_saldo, staaf_rijen(saldoparen))

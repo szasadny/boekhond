@@ -27,13 +27,13 @@ so STANDAARD = [
     {"nummer": "1510", "naam": "Af te dragen omzetbelasting", "type": "passiva", "btw_code": none, "actief": true},
     {"nummer": "1520", "naam": "Te vorderen voorbelasting", "type": "activa", "btw_code": none, "actief": true},
     {"nummer": "1600", "naam": "Crediteuren", "type": "passiva", "btw_code": none, "actief": true},
-    {"nummer": "4000", "naam": "Software en abonnementen", "type": "kosten", "btw_code": "import_buiten_eu", "actief": true},
-    {"nummer": "4100", "naam": "Hosting", "type": "kosten", "btw_code": "import_buiten_eu", "actief": true},
-    {"nummer": "4200", "naam": "Kantoorkosten", "type": "kosten", "btw_code": "voorbelasting_hoog", "actief": true},
-    {"nummer": "4300", "naam": "Verzekeringen", "type": "kosten", "btw_code": "geen_btw", "actief": true},
-    {"nummer": "4400", "naam": "Bankkosten", "type": "kosten", "btw_code": "geen_btw", "actief": true},
-    {"nummer": "4500", "naam": "Overige algemene kosten", "type": "kosten", "btw_code": "voorbelasting_hoog", "actief": true},
-    {"nummer": "8000", "naam": "Omzet 21%", "type": "omzet", "btw_code": "hoog_21", "actief": true},
+    {"nummer": "4000", "naam": "Software en abonnementen", "type": "kosten", "btw_code": btw.IMPORT_BUITEN_EU, "actief": true},
+    {"nummer": "4100", "naam": "Hosting", "type": "kosten", "btw_code": btw.IMPORT_BUITEN_EU, "actief": true},
+    {"nummer": "4200", "naam": "Kantoorkosten", "type": "kosten", "btw_code": btw.VOORBELASTING_HOOG, "actief": true},
+    {"nummer": "4300", "naam": "Verzekeringen", "type": "kosten", "btw_code": btw.GEEN_BTW, "actief": true},
+    {"nummer": "4400", "naam": "Bankkosten", "type": "kosten", "btw_code": btw.GEEN_BTW, "actief": true},
+    {"nummer": "4500", "naam": "Overige algemene kosten", "type": "kosten", "btw_code": btw.VOORBELASTING_HOOG, "actief": true},
+    {"nummer": "8000", "naam": "Omzet 21%", "type": "omzet", "btw_code": btw.HOOG_21, "actief": true},
     {"nummer": "8100", "naam": "Omzet overig", "type": "omzet", "btw_code": none, "actief": true},
     {"nummer": "8900", "naam": "Afrondingsverschillen", "type": "kosten", "btw_code": none, "actief": true},
 ]
@@ -87,9 +87,8 @@ such voeg_toe much store, invoer:
     if zoek(lijst, rekening["nummer"]) != none:
         such n = rekening["nummer"]
         bonk meldingen.rekeningnummer_bestaat(n)
-    if rekening["btw_code"] != none and not btw.bestaat(rekening["btw_code"]):
-        such c = rekening["btw_code"]
-        bonk meldingen.onbekende_btw_code(c)
+    if rekening["btw_code"] != none:
+        btw.controleer_code(rekening["btw_code"])
     lijst.append(rekening)
     store.commit(collectie.REKENINGEN, lijst, auditacties.AANGEMAAKT, "rekening", rekening["nummer"], rekening)
     return rekening

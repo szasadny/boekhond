@@ -125,11 +125,18 @@ such jaaroverzicht much store, j:
     such kw = 1
     while kw <= 4:
         such c = aangifte.cijfers(store, j, kw)
-        kwartalen.append({"kwartaal": kw, "5a": c["5a"], "5b": c["5b"], "saldo": c["saldo"], "status": c["status"]})
-        very jaar_saldo = jaar_saldo + c["saldo"]
+        such rij = {
+            "kwartaal": kw,
+            btw.VERSCHULDIGD: c[btw.VERSCHULDIGD],
+            btw.VOORBELASTING: c[btw.VOORBELASTING],
+            btw.SALDO: c[btw.SALDO],
+            "status": c["status"],
+        }
+        kwartalen.append(rij)
+        very jaar_saldo = jaar_saldo + c[btw.SALDO]
         very kw = kw + 1
     such wv = winst_verlies(store, j)
-    such vrij = btw.grondslag_voor_code(posten, j, "vrijgesteld")
+    such vrij = btw.vrijgestelde_omzet(posten, j)
     return {"jaar": j, "kwartalen": kwartalen, "wv": wv, "vrijgestelde_omzet": vrij, "jaar_saldo": jaar_saldo}
 wow
 wow

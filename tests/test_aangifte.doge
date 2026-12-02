@@ -366,7 +366,7 @@ wow
 
 such test_oude_snapshot_zonder_1d_rendert:
     such ov = oud_snapshot_ov()
-    such prijen = aangifte_h.portaal_rijen(ov)
+    such prijen = btw.portaal_rijen(ov)
     amaze prijen[3][0] == "1d"
     amaze prijen[3][2] == "0"
     such body = aangifte_h.rubriek_rijen(ov)

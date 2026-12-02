@@ -13,9 +13,6 @@ so "../../lib/csv.doge"
 so strings
 so weergave
 
-# Ook de velden die Boekhond niet berekent (1c/3c/5d), zodat de flow-pagina 1-op-1 over te typen is.
-so PORTAAL = [{"code": "1a", "label": "Leveringen/diensten belast met hoog tarief", "kind": "rub", "btw": true}, {"code": "1b", "label": "Leveringen/diensten belast met laag tarief", "kind": "rub", "btw": true}, {"code": "1c", "label": "Leveringen/diensten belast met overige tarieven", "kind": "rub", "btw": true}, {"code": "1d", "label": "Privégebruik", "kind": "rub", "btw": true}, {"code": "1e", "label": "Leveringen/diensten belast met 0% of niet bij u belast", "kind": "rub", "btw": false}, {"code": "2a", "label": "Leveringen/diensten waarbij de omzetbelasting naar u is verlegd", "kind": "rub", "btw": true}, {"code": "3a", "label": "Leveringen naar landen buiten de EU (uitvoer)", "kind": "rub", "btw": false}, {"code": "3b", "label": "Leveringen naar/diensten in landen binnen de EU", "kind": "rub", "btw": false}, {"code": "3c", "label": "Installatie/afstandsverkopen binnen de EU", "kind": "rub", "btw": false}, {"code": "4a", "label": "Leveringen/diensten uit landen buiten de EU", "kind": "rub", "btw": true}, {"code": "4b", "label": "Leveringen/diensten uit landen binnen de EU", "kind": "rub", "btw": true}, {"code": "5a", "label": "Verschuldigde omzetbelasting (rubrieken 1a t/m 4b)", "kind": "totaal", "veld": "5a"}, {"code": "5b", "label": "Voorbelasting", "kind": "totaal", "veld": "5b"}, {"code": "5c", "label": "Subtotaal (5a min 5b)", "kind": "totaal", "veld": "5c"}, {"code": "5d", "label": "Vermindering volgens de kleineondernemersregeling", "kind": "totaal", "veld": "5d"}]
-
 such huidig_jkw much req:
     such store = req["ctx"]["store"]
     such vandaag = datum.vandaag()
@@ -46,7 +43,7 @@ such banners much ov:
     such supp = ov["suppletie"]
     if supp["verplicht"]:
         such b = geld.formatteer(supp["bedrag"])
-        very uit = uit + "<p class=\"banner\">Suppletie vereist: gecorrigeerde btw {b} boven het drempelbedrag. Dien de suppletie binnen 8 weken na ontdekking in (verplicht sinds 2025).</p>"
+        very uit = uit + "<p class=\"banner\">Suppletie vereist: gecorrigeerde btw {b} boven het drempelbedrag. Dien de suppletie binnen {btw.SUPPLETIE_TERMIJN_WEKEN} weken na ontdekking in (verplicht sinds 2025).</p>"
     elif supp["bedrag"] > 0:
         such b2 = geld.formatteer(supp["bedrag"])
         very uit = uit + "<p>Correcties verrekend: {b2}</p>"
@@ -120,14 +117,14 @@ such afronding_inhoud much ov, u:
         such rb = rub[code] if rub.has(code) else {"bedrag": 0, "btw": 0}
         if exact != 0 or rb["btw"] != 0:
             rijen.append(["{code} btw", bedrag_tekst(exact), str(rb["btw"])])
-    rijen.append(["5a verschuldigd", bedrag_tekst(u["verschuldigd"]), str(ov["5a"])])
-    rijen.append(["5b voorbelasting", bedrag_tekst(u["voorbelasting"]), str(ov["5b"])])
-    such voet = ["Saldo (5a min 5b)", bedrag_tekst(u["saldo"]), str(ov["saldo"])]
+    rijen.append(["5a verschuldigd", bedrag_tekst(u["verschuldigd"]), str(ov[btw.VERSCHULDIGD])])
+    rijen.append(["5b voorbelasting", bedrag_tekst(u["voorbelasting"]), str(ov[btw.VOORBELASTING])])
+    such voet = ["Saldo (5a min 5b)", bedrag_tekst(u[btw.SALDO]), str(ov[btw.SALDO])]
     such t = html.tabel_regio("Afronding op hele euro's", html.tabel(["", "Op de cent", "Op de aangifte"], rijen, [1, 2], voet))
     such uitleg = "<p>In de aangifte staan hele euro's, en je mag in je eigen voordeel afronden: de verschuldigde btw per rubriek naar beneden, de voorbelasting naar boven.</p>"
-    if ov["saldo"] != u["saldo"]:
-        such s_exact = bedrag_tekst(u["saldo"])
-        such s_aangifte = ov["saldo"]
+    if ov[btw.SALDO] != u[btw.SALDO]:
+        such s_exact = bedrag_tekst(u[btw.SALDO])
+        such s_aangifte = ov[btw.SALDO]
         very uitleg = uitleg + "<p>Daardoor is het saldo {s_aangifte} in plaats van {s_exact}. Dat verschil is geen fout.</p>"
     return "<h3>Afronding</h3>{uitleg}{t}"
 wow
@@ -143,7 +140,7 @@ wow
 # Alle rekenwerk komt uit btw.specificatie; hier alleen weergave.
 such uitleg_inhoud much ov:
     such u = ov["uitleg"]
-    such c = html.escape(conclusie(ov["saldo"]))
+    such c = html.escape(conclusie(ov[btw.SALDO]))
     such ctrl = controle_inhoud(u)
     such tabel = posten_tabel(u)
     such zonder = ""
@@ -163,9 +160,9 @@ such overzicht_inhoud much ov, melding, bladeren = "":
     such j = ov["jaar"]
     such rijen = rubriek_rijen(ov)
     such tabel = "<table><thead><tr><th>Rubriek</th><th class=\"num\">Bedrag</th><th class=\"num\">Btw</th></tr></thead><tbody>{rijen}</tbody></table>"
-    such r5a = ov["5a"]
-    such r5b = ov["5b"]
-    such saldo = ov["saldo"]
+    such r5a = ov[btw.VERSCHULDIGD]
+    such r5b = ov[btw.VOORBELASTING]
+    such saldo = ov[btw.SALDO]
     such kpi_a = "<div class=\"kpi\"><span class=\"kpi-label\">5a verschuldigd</span><span class=\"kpi-waarde\">{r5a}</span></div>"
     such kpi_b = "<div class=\"kpi\"><span class=\"kpi-label\">5b voorbelasting</span><span class=\"kpi-waarde\">{r5b}</span></div>"
     such kpi_s = "<div class=\"kpi kpi-saldo\"><span class=\"kpi-label\">Saldo</span><span class=\"kpi-waarde\">{saldo}</span></div>"
@@ -213,9 +210,9 @@ wow
 such bevestig_inhoud much ov:
     such j = ov["jaar"]
     such kw = ov["kwartaal"]
-    such r5a = ov["5a"]
-    such r5b = ov["5b"]
-    such saldo = ov["saldo"]
+    such r5a = ov[btw.VERSCHULDIGD]
+    such r5b = ov[btw.VOORBELASTING]
+    such saldo = ov[btw.SALDO]
     such cijfers = "<p>5a verschuldigd: {r5a}. 5b voorbelasting: {r5b}. Saldo: {saldo}.</p>"
     such vj = "<input type=\"hidden\" name=\"j\" value=\"{j}\">"
     such vkw = "<input type=\"hidden\" name=\"kw\" value=\"{kw}\">"
@@ -278,9 +275,9 @@ such export_csv much req:
     for code in btw.RUBRIEKEN:
         such rb = rub[code] if rub.has(code) else {"bedrag": 0, "btw": 0}
         rijen.append([code, str(rb["bedrag"]), str(rb["btw"])])
-    rijen.append(["5a", "", str(ov["5a"])])
-    rijen.append(["5b", "", str(ov["5b"])])
-    rijen.append(["saldo", "", str(ov["saldo"])])
+    rijen.append([btw.VERSCHULDIGD, "", str(ov[btw.VERSCHULDIGD])])
+    rijen.append([btw.VOORBELASTING, "", str(ov[btw.VOORBELASTING])])
+    rijen.append([btw.SALDO, "", str(ov[btw.SALDO])])
     such body = csv.bouw(["rubriek", "bedrag", "btw"], rijen)
     such naam = "aangifte-Q{kw}-{j}.csv"
     return http.csv_response(naam, body)
@@ -295,7 +292,7 @@ such print much req:
     such ov = aangifte.overzicht(store, jk[0], jk[1])
     such kw = ov["kwartaal"]
     such j = ov["jaar"]
-    such tabel = html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], portaal_rijen(ov), [2, 3])
+    such tabel = html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], btw.portaal_rijen(ov), [2, 3])
     such inhoud = "<h1>Aangifte Q{kw}-{j}</h1>{tabel}"
     such titel = "Aangifte Q{kw}-{j}"
     return http.html_response(weergave.kaal(titel, inhoud))
@@ -313,7 +310,7 @@ such lijst much req:
         such label = "{tv}-{j}"
         such tvlink = html.link(href, label)
         such op = html.escape(a["ingediend_op"])
-        such sal = html.escape(str(a["saldo"]))
+        such sal = html.escape(str(a[btw.SALDO]))
         very body = body + "<tr><td>{tvlink}</td><td>{op}</td><td class=\"num\">{sal}</td></tr>"
         very aantal = aantal + 1
     such tabel = "<table><thead><tr><th>Tijdvak</th><th>Ingediend op</th><th class=\"num\">Saldo</th></tr></thead><tbody>{body}</tbody></table>"
@@ -321,33 +318,6 @@ such lijst much req:
         very tabel = "<p>Nog geen aangiften ingediend.</p>"
     such inhoud = "<h1>Aangiften</h1><p>Ingediende tijdvakken (het bevroren snapshot, 7 jaar bewaard). Klik een tijdvak voor de details.</p>{tabel}"
     return http.html_response(weergave.render("Aangiften", inhoud))
-wow
-
-# Veilige lookup: oude ingediende snapshots missen de 1d-key.
-such portaal_rijen much ov:
-    such rub = ov["rubrieken"]
-    such rijen = []
-    for v in PORTAAL:
-        such code = v["code"]
-        such bedrag = ""
-        such vat = ""
-        if v["kind"] == "rub":
-            such rb = rub[code] if rub.has(code) else {"bedrag": 0, "btw": 0}
-            very bedrag = str(rb["bedrag"])
-            if v["btw"]:
-                very vat = str(rb["btw"])
-        else:
-            such veld = v["veld"]
-            such w = 0
-            if veld == "5a":
-                very w = ov["5a"]
-            elif veld == "5b":
-                very w = ov["5b"]
-            elif veld == "5c":
-                very w = ov["5a"] - ov["5b"]
-            very vat = str(w)
-        rijen.append([code, v["label"], bedrag, vat])
-    return rijen
 wow
 
 such doen_inhoud much store, cfg, ov, melding:
@@ -381,7 +351,7 @@ such doen_inhoud much store, cfg, ov, melding:
     such checklist = "<ul>{items}</ul>"
     such ban = banners(ov)
     such prive = ""
-    if kw == 4 and ov["status"] != "ingediend":
+    if kw == btw.PRIVEGEBRUIK_KWARTAAL and ov["status"] != "ingediend":
         such grenzen = datum.kwartaal_grenzen(j, 4)
         such standaarddatum = grenzen[1]
         such f_j = "<input type=\"hidden\" name=\"j\" value=\"{j}\">"
@@ -391,8 +361,8 @@ such doen_inhoud much store, cfg, ov, melding:
         such f_knop = html.knop("Privégebruik boeken")
         such f = "<form action=\"/aangifte/privegebruik\" method=\"post\" class=\"inline\">{f_j}{f_kw}{f_g}{f_d}{f_knop}</form>"
         very prive = "<div class=\"banner\"><p>Q4: denk aan de btw-correctie privégebruik (rubriek 1d) als je zakelijke goederen of diensten privé gebruikt.</p>{f}</div>"
-    such ptabel = html.tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], portaal_rijen(ov), [2, 3]))
-    such saldo = ov["saldo"]
+    such ptabel = html.tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], btw.portaal_rijen(ov), [2, 3]))
+    such saldo = ov[btw.SALDO]
     such dl = aangifte.deadline(j, kw)
     such verstreken = weergave.termijn_status(ov["status"], j, kw, datum.vandaag())
     such actie = ""

@@ -3,6 +3,7 @@ so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/rapporten.doge"
 so "../services/aangifte.doge"
+so "../services/btw.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
 so "../../lib/csv.doge"
@@ -130,9 +131,9 @@ such jaaroverzicht_pagina much req:
     such body = ""
     for k in jo["kwartalen"]:
         such kw = k["kwartaal"]
-        such a = k["5a"]
-        such vb = k["5b"]
-        such sal = k["saldo"]
+        such a = k[btw.VERSCHULDIGD]
+        such vb = k[btw.VOORBELASTING]
+        such sal = k[btw.SALDO]
         very body = body + "<tr><td>Q{kw}</td><td class=\"num\">{a}</td><td class=\"num\">{vb}</td><td class=\"num\">{sal}</td></tr>"
     such tabel = "<table><thead><tr><th>Tijdvak</th><th class=\"num\">5a</th><th class=\"num\">5b</th><th class=\"num\">Saldo</th></tr></thead><tbody>{body}</tbody></table>"
     such js = jo["jaar_saldo"]
@@ -152,8 +153,8 @@ such jaaroverzicht_csv much req:
     such rijen = []
     for k in jo["kwartalen"]:
         such kw = k["kwartaal"]
-        rijen.append(["Q{kw}", str(k["5a"]), str(k["5b"]), str(k["saldo"])])
-    such body = csv.bouw(["tijdvak", "5a", "5b", "saldo"], rijen)
+        rijen.append(["Q{kw}", str(k[btw.VERSCHULDIGD]), str(k[btw.VOORBELASTING]), str(k[btw.SALDO])])
+    such body = csv.bouw(["tijdvak", btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO], rijen)
     such naam = "jaaroverzicht-{j}.csv"
     return http.csv_response(naam, body)
 wow

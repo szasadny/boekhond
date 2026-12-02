@@ -52,16 +52,10 @@ such controleer_regel much r, rek_lijst, soort, storno:
     if not geld.binnen_grens(bedrag):
         such max = geld.formatteer(geld.MAX_BEDRAG)
         bonk meldingen.bedrag_te_groot(nr, max)
-    if r.has("btw_code") and r["btw_code"]:
-        such code = r["btw_code"]
-        if not btw.bestaat(code):
-            bonk meldingen.onbekende_btw_code(code)
-        such code_soort = btw.info(code)["soort"]
-        if soort != none and code_soort != soort:
-            bonk meldingen.verkeerde_btw_soort(code, code_soort, soort)
+    if btw.heeft_code(r):
+        btw.controleer_code(r["btw_code"], soort)
     if r.has("btw_bedrag") and r["btw_bedrag"] != none:
-        such code = r["btw_code"] if r.has("btw_code") else none
-        if not code or not btw.factuur_btw_geldig(bedrag, code, geld.bedrag(r["btw_bedrag"])):
+        if not btw.heeft_code(r) or not btw.factuur_btw_geldig(bedrag, r["btw_code"], geld.bedrag(r["btw_bedrag"])):
             bonk meldingen.ongeldig_btw_bedrag(nr)
     return bedrag
 wow
@@ -91,7 +85,7 @@ such controleer_post much post, rek_lijst, aangiften:
         bonk meldingen.POST_ZONDER_BEDRAG
     if soort == "inkoop":
         for r in post["regels"]:
-            if r.has("btw_code") and r["btw_code"]:
+            if btw.heeft_code(r):
                 rekeningen.kostenrekening(rek_lijst, r["rekening"])
     if not tijdvak_open(aangiften, d):
         such tv = datum.kwartaal(d)
@@ -158,20 +152,14 @@ wow
 # Alleen de kostenregel draagt de btw_code; btw- en crediteurenregels bestaan voor de balans.
 such inkoop_post much datum_s, leverancier, omschrijving, bedrag_ex, code, kosten_rek:
     such ex = geld.rond2(bedrag_ex)
-    such c = btw.info(code)
-    such bb = btw.btw_bedrag(ex, code)
+    such b = btw.inkoop_bedragen(ex, code)
     such regels = []
     regels.append({"rekening": kosten_rek, "debet": str(ex), "credit": "", "btw_code": code})
-    if c["zelf"]:
-        # verlegd: factuur is exclusief, zelf afdragen én voorbelasting
-        regels.append({"rekening": rekeningen.REK_VOORBELASTING, "debet": str(bb), "credit": "", "btw_code": none})
-        regels.append({"rekening": rekeningen.REK_CREDITEUREN, "debet": "", "credit": str(ex), "btw_code": none})
-        regels.append({"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(bb), "btw_code": none})
-    elif c["aftrek"]:
-        regels.append({"rekening": rekeningen.REK_VOORBELASTING, "debet": str(bb), "credit": "", "btw_code": none})
-        regels.append({"rekening": rekeningen.REK_CREDITEUREN, "debet": "", "credit": str(geld.rond2(ex + bb)), "btw_code": none})
-    else:
-        regels.append({"rekening": rekeningen.REK_CREDITEUREN, "debet": "", "credit": str(ex), "btw_code": none})
+    if b["voorbelasting"] != none:
+        regels.append({"rekening": rekeningen.REK_VOORBELASTING, "debet": str(b["voorbelasting"]), "credit": "", "btw_code": none})
+    regels.append({"rekening": rekeningen.REK_CREDITEUREN, "debet": "", "credit": str(b["crediteur"]), "btw_code": none})
+    if b["af_te_dragen"] != none:
+        regels.append({"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(b["af_te_dragen"]), "btw_code": none})
     return {"datum": datum_s, "omschrijving": omschrijving, "relatie": leverancier, "regels": regels, "bron": "handmatig", "bijlage_ids": []}
 wow
 
@@ -181,7 +169,7 @@ such inkoop_btw_code much rek_lijst, kosten_rek, code:
     such rek = rekeningen.zoek(rek_lijst, kosten_rek)
     if rek == none:
         bonk meldingen.KIES_KOSTENREKENING
-    if not rek.has("btw_code") or not rek["btw_code"]:
+    if not btw.heeft_code(rek):
         bonk meldingen.kies_btw_code(kosten_rek)
     return rek["btw_code"]
 wow
@@ -205,16 +193,16 @@ wow
 # zodat 1d meetelt zonder de omzet te vervuilen.
 such privegebruik_post much datum_s, grondslag_ex:
     datum.controleer(datum_s)
-    if datum.kwartaal(datum_s) != 4:
+    if datum.kwartaal(datum_s) != btw.PRIVEGEBRUIK_KWARTAAL:
         bonk meldingen.PRIVEGEBRUIK_ALLEEN_IN_Q4
     such ex = geld.rond2(grondslag_ex)
     if ex <= 0:
         bonk meldingen.GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF
-    such bb = btw.btw_bedrag(ex, "prive_gebruik")
+    such bb = btw.btw_bedrag(ex, btw.PRIVE_GEBRUIK)
     such totaal = geld.rond2(ex + bb)
     such regels = []
     regels.append({"rekening": rekeningen.REK_PRIVE, "debet": str(totaal), "credit": "", "btw_code": none})
-    regels.append({"rekening": rekeningen.REK_PRIVE, "debet": "", "credit": str(ex), "btw_code": "prive_gebruik"})
+    regels.append({"rekening": rekeningen.REK_PRIVE, "debet": "", "credit": str(ex), "btw_code": btw.PRIVE_GEBRUIK})
     regels.append({"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(bb), "btw_code": none})
     such j = datum.jaar(datum_s)
     return {"datum": datum_s, "omschrijving": "Privégebruik {j}", "relatie": "", "regels": regels, "bron": "memoriaal", "bijlage_ids": []}

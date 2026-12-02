@@ -96,7 +96,7 @@ such kostenrekening_opties much store, met_btw = false:
             such nr = r["nummer"]
             such naam = r["naam"]
             such label = "{nr} {naam}"
-            if met_btw and r.has("btw_code") and r["btw_code"]:
+            if met_btw and btw.heeft_code(r):
                 very label = label + " (standaard: " + btw.label(r["btw_code"]) + ")"
             o.append([nr, label])
     return o
@@ -107,17 +107,11 @@ such inkoop_btw_opties much met_standaard = false:
     such o = []
     if met_standaard:
         o.append(["", "standaard van de kostenrekening"])
-    for c in btw.CODES:
-        if btw.CODES[c]["soort"] == "inkoop":
-            o.append([c, btw.label(c)])
-    return o
+    return o + btw.opties("inkoop")
 wow
 
 such btw_opties_leeg:
-    such o = [["", "(geen)"]]
-    for c in btw.CODES:
-        o.append([c, btw.label(c)])
-    return o
+    return [["", "(geen)"]] + btw.opties("alle")
 wow
 
 such bedrag_str much rauw:

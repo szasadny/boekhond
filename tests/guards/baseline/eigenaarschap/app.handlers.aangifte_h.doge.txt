@@ -1,3 +1,2 @@
-btw-literal=9
 html-tag=65
 pad=15
