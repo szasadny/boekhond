@@ -1,32 +1,22 @@
-so howl
-so json
+so extern_api
 so "../../lib/geld.doge"
 so "../core/meldingen.doge"
 
 so VALUTA = ["EUR", "USD"]
 so WISE_BASIS = "https://api.wise.com/v1/rates"
 
-# Een ongeldig of anders gevormd Wise-antwoord geeft bij parsen en indexeren alleen deze types;
-# elke andere fout is een bug en moet een 500 worden, geen "geen koers".
-so ANTWOORDFOUTEN = ["ValueError", "TypeError", "KeyError", "IndexOutOfBounds"]
-
-such is_antwoordfout much err:
-    return ANTWOORDFOUTEN.contains(err.type)
-wow
-
-# json.parse in Decimal-modus houdt een koers uit de Float; een hele koers (bv. 1) komt als Int.
+# extern_api parset in Decimal-modus, zodat een koers nooit een Float is; een hele koers (bv. 1) komt als Int.
 # Elke onverwachte vorm wordt één Nederlandse fout.
-such lees_koers much body:
+such lees_koers much data:
     such koers = none
     such tijd = ""
     pls
-        such data = json.parse(body, {"numbers": "decimal"})
         such eerste = data[0]
         very koers = dec(eerste["rate"])
         if eerste.has("time") and eerste["time"] != none:
             very tijd = str(eerste["time"])
     oh no err!
-        if not is_antwoordfout(err):
+        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
             bonk err
         bonk meldingen.WISE_GEEN_KOERS
     if koers <= dec("0"):
@@ -39,19 +29,8 @@ such omreken much bedrag, koers:
 wow
 
 such haal_koers much token, url:
-    such opts = {"headers": {"Authorization": "Bearer {token}"}}
-    such resp = none
-    pls
-        very resp = howl.request("GET", url, opts)
-    oh no err!
-        if err.type != "IOError":
-            bonk err
-        bonk meldingen.WISE_ONBEREIKBAAR
-    such st = resp["status"]
-    if st != 200:
-        bonk meldingen.wise_status(st)
-    such uit = lees_koers(resp["body"])
-    uit["bron"] = "wise"
+    such uit = lees_koers(extern_api.haal_json(extern_api.WISE, token, url, extern_api.DECIMAAL))
+    uit["bron"] = extern_api.WISE
     return uit
 wow
 

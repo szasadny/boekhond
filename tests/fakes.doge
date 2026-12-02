@@ -35,7 +35,7 @@ many KapotteKoersbron:
     wow
 wow
 
-# haal heeft de vorm van mollie.haal_json: geef nep.haal mee aan mollie.haal_alle.
+# haal heeft de vorm van mollie.haal_pagina: geef nep.haal mee aan mollie.haal_alle.
 # betalingen()/refunds() hebben de vorm van mollie.MollieApi en pagineren vanaf "p1" en "r1".
 many NepMollie:
     such init much paginas, key = "k":

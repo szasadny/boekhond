@@ -2,65 +2,56 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/mollie.doge"
-so "../services/journaal.doge"
 so "../../lib/geld.doge"
 so weergave
 so invoer_h
-so strings
 so "../core/meldingen.doge"
-
-such mollie_posten much store:
-    such uit = []
-    for p in journaal.alle(store):
-        if p["bron"] == journaal.BRON_MOLLIE:
-            uit.append(p)
-    return uit
-wow
+so "../core/paden.doge"
+so "../core/fouten.doge"
 
 such overzicht_inhoud much store, cfg, melding:
+    such o = mollie.overzicht(store)
     such heeft_key = cfg.has("mollie_key") and cfg["mollie_key"] != none
-    such ls = mollie.laatste_sync(store)
     such lstxt = "Nog niet gesynct."
-    if ls != none:
-        such lse = html.escape(ls)
+    if o["laatste_sync"] != none:
+        such lse = html.escape(o["laatste_sync"])
         very lstxt = "Laatste Mollie-sync: {lse}."
-    such posten = mollie_posten(store)
-    such payment_van = {}
-    for p in posten:
-        if p.has("mollie_payment_id"):
-            payment_van[p["id"]] = p["mollie_payment_id"]
     such rijen = []
-    for p in posten:
-        such pid = ""
-        if p.has("mollie_payment_id"):
-            very pid = p["mollie_payment_id"]
-        elif p.has("refund_payment_id"):
-            very pid = p["refund_payment_id"]
-        elif p.has("refund_van") and payment_van.has(p["refund_van"]):
-            very pid = payment_van[p["refund_van"]]
-        # Een refund staat credit op de bank en verschijnt dus negatief.
-        such bank = p["regels"][0]
-        such incl = geld.formatteer(geld.bedrag(bank["debet"]) - geld.bedrag(bank["credit"]))
-        rijen.append([p["datum"], p["omschrijving"], incl, pid])
+    for r in o["posten"]:
+        rijen.append([r["datum"], r["omschrijving"], geld.formatteer(r["bedrag"]), r["payment_id"]])
     such tabel = html.tabel(["Datum", "Omschrijving", "Bedrag", "Payment"], rijen, [2])
-    such afg = mollie.afgehandeld(store)
-    if len(afg) > 0:
+    if len(o["afgehandeld"]) > 0:
         such arijen = []
-        for a in afg:
+        for a in o["afgehandeld"]:
             arijen.append([a["datum"], a["soort"], a["id"]])
         such atabel = html.tabel(["Gemarkeerd op", "Soort", "Mollie-id"], arijen)
         very tabel = tabel + "<h2>Met de hand afgehandeld</h2><p>Deze geweigerde items slaat de sync over.</p>{atabel}"
     such actie = ""
     if heeft_key:
         such kn = html.knop("Sync nu")
-        very actie = "<form action=\"/mollie/sync\" method=\"post\">{kn}</form>"
+        very actie = "<form action=\"{paden.MOLLIE_SYNC}\" method=\"post\">{kn}</form>"
     else:
         very actie = "<p class=\"fout\">Geen MOLLIE_API_KEY geconfigureerd (.env).</p>"
     return "{melding}<h1>Inkomsten</h1><p>{lstxt}</p>{actie}{tabel}"
 wow
 
+such inkomsten much store, cfg, melding, status = 200:
+    return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, melding)), status)
+wow
+
 such pagina much req:
-    return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(invoer_h.store(req), invoer_h.config(req), "")))
+    return inkomsten(invoer_h.store(req), invoer_h.config(req), "")
+wow
+
+such sync_melding much res:
+    such s = mollie.samenvatting(res)
+    such kop = html.escape(weergave.boek_samenvatting(s["geboekt"], s["geweigerd"]))
+    such m = "<p>{kop}</p>"
+    for r in s["meldingen"]:
+        very m = m + weergave.fout(r[1])
+        if r[0] == "geweigerd":
+            very m = m + afhandel_formulieren(res["geweigerd_items"])
+    return m
 wow
 
 such sync much req:
@@ -70,26 +61,11 @@ such sync much req:
     pls
         if bron == none:
             bonk meldingen.GEEN_MOLLIE_KEY
-        such res = mollie.sync(store, bron)
-        such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
-        such samenvatting = html.escape(weergave.boek_samenvatting(res["geboekt"], n_geweigerd))
-        such m = "<p>{samenvatting}</p>"
-        if len(res["verschoven"]) > 0:
-            such vs = strings.join(res["verschoven"], ", ")
-            very m = m + weergave.fout(meldingen.mollie_verschoven(vs))
-        if len(res["vergrendeld"]) > 0:
-            such vg = strings.join(res["vergrendeld"], ", ")
-            very m = m + weergave.fout(meldingen.mollie_vergrendeld(vg))
-        if len(res["geweigerd"]) > 0:
-            such gw = strings.join(res["geweigerd"], ", ")
-            very m = m + weergave.fout(meldingen.mollie_niet_in_eur(gw)) + afhandel_formulieren(res["geweigerd_items"])
-        if len(res["mislukt"]) > 0:
-            such ml = strings.join(res["mislukt"], ", ")
-            very m = m + weergave.fout(meldingen.mollie_post_geweigerd(ml))
-        return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, m)))
+        return inkomsten(store, cfg, sync_melding(mollie.sync(store, bron)))
     oh no err!
-        such m = weergave.domeinfout(err)
-        return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, m)), 400)
+        if not fouten.is_domein(err):
+            bonk err
+        return inkomsten(store, cfg, weergave.fout(err.message), 400)
 wow
 such afhandel_formulieren much items:
     such uit = "<p>Boek een geweigerd item met de hand en markeer het daarna als afgehandeld.</p><ul>"
@@ -98,7 +74,7 @@ such afhandel_formulieren much items:
         such id = html.escape(it["id"])
         such bedrag = html.escape(it["bedrag"])
         such kn = html.knop("Markeer als afgehandeld")
-        very uit = uit + "<li><form action=\"/mollie/afgehandeld\" method=\"post\"><input type=\"hidden\" name=\"soort\" value=\"{soort}\"><input type=\"hidden\" name=\"id\" value=\"{id}\">{id} ({bedrag}) {kn}</form></li>"
+        very uit = uit + "<li><form action=\"{paden.MOLLIE_AFGEHANDELD}\" method=\"post\"><input type=\"hidden\" name=\"soort\" value=\"{soort}\"><input type=\"hidden\" name=\"id\" value=\"{id}\">{id} ({bedrag}) {kn}</form></li>"
     return uit + "</ul>"
 wow
 
@@ -109,10 +85,10 @@ such afgehandeld much req:
     pls
         such id = forms.enkel(v, "id", "")
         mollie.markeer_afgehandeld(store, forms.enkel(v, "soort", ""), id)
-        such m = "<p>{html.escape(id)} is als afgehandeld gemarkeerd.</p>"
-        return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, m)))
+        return inkomsten(store, cfg, "<p>{html.escape(id)} is als afgehandeld gemarkeerd.</p>")
     oh no err!
-        such m = weergave.domeinfout(err)
-        return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, m)), 400)
+        if not fouten.is_domein(err):
+            bonk err
+        return inkomsten(store, cfg, weergave.fout(err.message), 400)
 wow
 wow

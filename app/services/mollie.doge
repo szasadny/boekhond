@@ -1,11 +1,13 @@
-so howl
-so json
 so hunt
+so strings
 so journaal
 so btw
 so rekeningen
 so tijdvak
+so extern_api
 so "../../lib/datum.doge"
+so "../../lib/geld.doge"
+so "../../lib/lijsten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -15,29 +17,24 @@ so BASIS = "https://api.mollie.com/v2"
 so VALUTA = "EUR"
 so LIMIET = 250
 so MAX_PAGINAS = 200
-so VORMFOUTEN = ["KeyError", "TypeError", "ValueError", "IndexOutOfBounds", "AttrError"]
+so MAX_ID_LENGTE = 64
+so MOLLIE_BTW_CODE = btw.HOOG_21
+so PAYMENT = "mollie-payment"
+so REFUND = "mollie-refund"
+# Een refund is de gespiegelde omzet-post: omzet en btw op debet, de bank op credit.
+so SPECS = {
+    PAYMENT: {"status": "paid", "sleutel": "mollie_payment_id", "velden": ["description"], "datumveld": "paidAt", "label": "betaald", "gespiegeld": false,
+        "valutafout": meldingen.mollie_payment_valuta},
+    REFUND: {"status": "refunded", "sleutel": "mollie_refund_id", "velden": [], "datumveld": "createdAt", "label": "terugbetaald", "gespiegeld": true,
+        "valutafout": meldingen.mollie_refund_valuta},
+}
+so SAMENVATTING = [
+    ["verschoven", meldingen.mollie_verschoven], ["vergrendeld", meldingen.mollie_vergrendeld],
+    ["geweigerd", meldingen.mollie_niet_in_eur], ["mislukt", meldingen.mollie_post_geweigerd],
+]
 
-such haal_json much key, url:
-    such opts = {"headers": {"Authorization": "Bearer {key}"}}
-    such resp = none
-    pls
-        very resp = howl.request("GET", url, opts)
-    oh no err!
-        if err.type != "IOError":
-            bonk err
-        bonk meldingen.MOLLIE_ONBEREIKBAAR
-    return lees_antwoord(resp)
-wow
-
-such lees_antwoord much resp:
-    if resp["status"] != 200:
-        bonk meldingen.mollie_status(resp["status"])
-    pls
-        return json.parse(resp["body"])
-    oh no err!
-        if err.type != "ValueError":
-            bonk err
-        bonk meldingen.MOLLIE_ONGELDIG_ANTWOORD
+such haal_pagina much key, url:
+    return extern_api.haal_json(extern_api.MOLLIE, key, url, {})
 wow
 
 # Geen early stop op mollie_laatste_sync: een oudere payment kan na de vorige sync nog betaald worden.
@@ -49,7 +46,7 @@ such haal_alle much haal, key, url, soort:
         if paginas >= MAX_PAGINAS:
             bonk meldingen.mollie_te_veel_paginas(soort, MAX_PAGINAS)
         such data = haal(key, volgende)
-        such items = veld(data, ["_embedded", soort])
+        such items = extern_api.veld(data, ["_embedded", soort])
         if items == none:
             bonk meldingen.MOLLIE_ONGELDIG_ANTWOORD
         for x in items:
@@ -60,7 +57,7 @@ such haal_alle much haal, key, url, soort:
 wow
 
 such volgende_url much data:
-    return veld(data, ["_links", "next", "href"])
+    return extern_api.veld(data, ["_links", "next", "href"])
 wow
 
 many MollieApi:
@@ -69,11 +66,11 @@ many MollieApi:
     wow
 
     such betalingen:
-        return haal_alle(haal_json, self.key, "{BASIS}/payments?limit={LIMIET}", "payments")
+        return haal_alle(haal_pagina, self.key, "{BASIS}/payments?limit={LIMIET}", "payments")
     wow
 
     such refunds:
-        return haal_alle(haal_json, self.key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
+        return haal_alle(haal_pagina, self.key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
     wow
 wow
 
@@ -82,33 +79,20 @@ such bron much cfg:
     return none if cfg["mollie_key"] == none else MollieApi(cfg["mollie_key"])
 wow
 
-# Een Mollie-antwoord kan velden missen of een ander type hebben: none in plaats van een KeyError.
-such veld much obj, pad:
-    such v = obj
-    pls
-        for k in pad:
-            very v = v[k]
-    oh no err!
-        if not VORMFOUTEN.contains(err.type):
-            bonk err
-        return none
-    return v
-wow
-
 such gebrek much item, velden, datumveld:
     for v in velden:
-        if veld(item, [v]) == none:
+        if extern_api.veld(item, [v]) == none:
             return v
     pls
-        dec(veld(item, ["amount", "value"]))
+        dec(extern_api.veld(item, ["amount", "value"]))
     oh no err!
-        if not VORMFOUTEN.contains(err.type):
+        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
             bonk err
         return "amount"
     pls
         datum.lokale_datum(item[datumveld])
     oh no err!
-        if not VORMFOUTEN.contains(err.type):
+        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
             bonk err
         return datumveld
     return none
@@ -123,36 +107,34 @@ such vreemde_valuta much bedrag:
     return "{cur} {waarde}"
 wow
 
-such betaling_naar_post much betaling:
-    such vv = vreemde_valuta(betaling["amount"])
-    if vv != none:
-        bonk meldingen.mollie_payment_valuta(vv, VALUTA)
-    such incl = dec(betaling["amount"]["value"])
-    such code, ex, vat = btw.verkoop_splits(incl)
-    such d = datum.lokale_datum(betaling["paidAt"])
-    such pid = betaling["id"]
-    such regels = [{"rekening": rekeningen.REK_BANK, "debet": str(incl), "credit": "", "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": "", "credit": str(ex), "btw_code": code, "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(vat), "btw_code": none}]
-    return {"datum": d, "omschrijving": betaling["description"], "relatie": "Mollie", "regels": regels, "bron": "mollie", "mollie_payment_id": pid, "bijlage_ids": []}
+such regel_op much rekening, bedrag, kant, code = none:
+    if kant == "credit":
+        return journaal.regel(rekening, "", str(bedrag), code)
+    return journaal.regel(rekening, str(bedrag), "", code)
 wow
 
-# hoog_21 op de debet-kant geeft een negatieve grondslag: trekt af van rubriek 1a.
-such refund_naar_post much refund:
-    such vv = vreemde_valuta(refund["amount"])
+# hoog_21 op de debet-kant (refund) geeft een negatieve grondslag: trekt af van rubriek 1a.
+such naar_post much item, spec:
+    such vv = vreemde_valuta(item["amount"])
     if vv != none:
-        bonk meldingen.mollie_refund_valuta(vv, VALUTA)
-    such incl = dec(refund["amount"]["value"])
-    such code, ex, vat = btw.verkoop_splits(incl)
-    such d = datum.lokale_datum(refund["createdAt"])
-    such rid = refund["id"]
-    such regels = [{"rekening": rekeningen.REK_BANK, "debet": "", "credit": str(incl), "btw_code": none}, {"rekening": rekeningen.REK_OMZET_HOOG, "debet": str(ex), "credit": "", "btw_code": code, "btw_bedrag": str(vat)}, {"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": str(vat), "credit": "", "btw_code": none}]
-    return {"datum": d, "omschrijving": "Refund {rid}", "relatie": "Mollie", "regels": regels, "bron": "mollie", "mollie_refund_id": rid, "bijlage_ids": []}
+        such valutafout = spec["valutafout"]
+        bonk valutafout(vv, VALUTA)
+    such incl = dec(item["amount"]["value"])
+    such delen = btw.verkoop_splits(incl)
+    such kant = "debet" if spec["gespiegeld"] else "credit"
+    such bank = "credit" if spec["gespiegeld"] else "debet"
+    such omzet = lijsten.met(regel_op(rekeningen.REK_OMZET_HOOG, delen[1], kant, MOLLIE_BTW_CODE), "btw_bedrag", str(delen[2]))
+    such regels = [regel_op(rekeningen.REK_BANK, incl, bank), omzet, regel_op(rekeningen.REK_AF_TE_DRAGEN, delen[2], kant)]
+    such oms = "Refund {item["id"]}" if spec["gespiegeld"] else item["description"]
+    such post = journaal.nieuwe_post(datum.lokale_datum(item[spec["datumveld"]]), oms, "Mollie", regels, journaal.BRON_MOLLIE)
+    return lijsten.met(post, spec["sleutel"], item["id"])
 wow
 
 # Elke volgende sync meldt (en audit) 'm opnieuw, tot de gebruiker hem als afgehandeld markeert.
-such weiger much store, soort, id, vv, geweigerd, items:
+such weiger much store, soort, id, vv, res:
     store.audit(auditacties.MOLLIE_GEWEIGERD, soort, id, {"reden": "valuta", "bedrag": vv})
-    geweigerd.append("{id} ({vv})")
-    items.append({"soort": soort, "id": id, "bedrag": vv})
+    res["geweigerd"].append("{id} ({vv})")
+    res["geweigerd_items"].append({"soort": soort, "id": id, "bedrag": vv})
 wow
 
 such meld_mislukt much store, soort, id, reden, mislukt:
@@ -161,9 +143,9 @@ such meld_mislukt much store, soort, id, reden, mislukt:
 wow
 
 # Een geweigerde post (bv. inactieve rekening) mag de rest van de batch niet blokkeren.
-such probeer_post much store, post, rek_lijst, aangiften, soort, id, mislukt:
+such probeer_post much store, post, ctx, soort, id, mislukt:
     pls
-        journaal.controleer_post(post, rek_lijst, aangiften, store.vandaag())
+        journaal.controleer_post(post, ctx["rek_lijst"], ctx["aangiften"], ctx["vandaag"])
         return true
     oh no err!
         if not fouten.is_domein(err):
@@ -173,15 +155,16 @@ such probeer_post much store, post, rek_lijst, aangiften, soort, id, mislukt:
 wow
 
 such ongeldig_item much store, item, soort, mislukt:
-    such id = veld(item, ["id"])
-    if id == none or veld(item, ["status"]) == none:
+    such id = extern_api.veld(item, ["id"])
+    if id == none or extern_api.veld(item, ["status"]) == none:
         meld_mislukt(store, soort, "?" if id == none else id, meldingen.MOLLIE_ID_OF_STATUS_ONTBREEKT, mislukt)
         return true
     return false
 wow
 
-such ongeldige_velden much store, item, soort, velden, datumveld, mislukt:
-    such g = gebrek(item, velden, datumveld)
+such ongeldige_velden much store, item, soort, mislukt:
+    such spec = SPECS[soort]
+    such g = gebrek(item, spec["velden"], spec["datumveld"])
     if g == none:
         return false
     meld_mislukt(store, soort, item["id"], meldingen.mollie_veld_ongeldig(g), mislukt)
@@ -192,59 +175,10 @@ wow
 such verschuif much post, soort, vandaag:
     such orig = post["datum"]
     such tv = "Q{datum.kwartaal(orig)}-{datum.jaar(orig)}"
-    such oms = post["omschrijving"]
-    post["datum"] = vandaag
-    post["omschrijving"] = "{oms} ({soort} {orig}, tijdvak {tv} ingediend)"
-    post["correctie_van_datum"] = orig
-    return post
-wow
-
-such boek_betalingen much store, betalingen:
-    such gezien = journaal.geboekte_sleutels(store, "mollie_payment_id")
-    such ongekoppeld = ongekoppelde_refunds(journaal.alle(store))
-    such aangiften = tijdvak.alle(store)
-    such rek_lijst = rekeningen.alle(store)
-    such afgehandeld = afgehandelde_ids(store)
-    such geboekt, overgeslagen = [0, 0]
-    such nieuw, verschoven, vergrendeld, geweigerd, geweigerd_items, mislukt = [[], [], [], [], [], []]
-    for b in betalingen:
-        if ongeldig_item(store, b, "mollie-payment", mislukt):
-            continue
-        such pid = b["id"]
-        if b["status"] != "paid" or gezien.contains(pid):
-            very overgeslagen = overgeslagen + 1
-            continue
-        if ongeldige_velden(store, b, "mollie-payment", ["description"], "paidAt", mislukt):
-            continue
-        such vv = vreemde_valuta(b["amount"])
-        if vv != none:
-            if afgehandeld.contains(pid):
-                very overgeslagen = overgeslagen + 1
-            else:
-                weiger(store, "mollie-payment", pid, vv, geweigerd, geweigerd_items)
-            continue
-        # Een betaling van 0,00 (bv. mandaat-eerste-betaling) heeft geen omzet en dus geen post.
-        if dec(b["amount"]["value"]) == dec("0"):
-            very overgeslagen = overgeslagen + 1
-            continue
-        such post = betaling_naar_post(b)
-        such verschuift = not tijdvak.is_open(aangiften, post["datum"])
-        if verschuift:
-            if not tijdvak.is_open(aangiften, store.vandaag()):
-                vergrendeld.append(pid)
-                continue
-            verschuif(post, "betaald", store.vandaag())
-        if ongekoppeld.has(pid):
-            post["terugbetaald_via"] = ongekoppeld[pid]
-        if not probeer_post(store, post, rek_lijst, aangiften, "mollie-payment", pid, mislukt):
-            continue
-        nieuw.append(post)
-        if verschuift:
-            verschoven.append(pid)
-        gezien.append(pid)
-        very geboekt = geboekt + 1
-    journaal.bewaar_alle(store, nieuw)
-    return {"geboekt": geboekt, "overgeslagen": overgeslagen, "verschoven": verschoven, "vergrendeld": vergrendeld, "geweigerd": geweigerd, "geweigerd_items": geweigerd_items, "mislukt": mislukt}
+    such uit = lijsten.met(post, "datum", vandaag)
+    uit["omschrijving"] = "{post["omschrijving"]} ({SPECS[soort]["label"]} {orig}, tijdvak {tv} ingediend)"
+    uit["correctie_van_datum"] = orig
+    return uit
 wow
 
 such betaal_index much posten:
@@ -257,12 +191,13 @@ wow
 
 # De link zit op de refund-post, zodat de betaal-post in een ingediend tijdvak onaangeroerd blijft.
 such koppel_betaling much post, refund, betaal_posten:
-    if veld(refund, ["paymentId"]) == none:
+    such pid = extern_api.veld(refund, ["paymentId"])
+    if pid == none:
         return post
-    post["refund_payment_id"] = refund["paymentId"]
-    if betaal_posten.has(refund["paymentId"]):
-        post["refund_van"] = betaal_posten[refund["paymentId"]]
-    return post
+    such uit = lijsten.met(post, "refund_payment_id", pid)
+    if betaal_posten.has(pid):
+        return lijsten.met(uit, "refund_van", betaal_posten[pid])
+    return uit
 wow
 
 # Refund-posten die geboekt zijn voordat hun payment een post had. De betaal-post krijgt de link
@@ -278,50 +213,77 @@ such ongekoppelde_refunds much posten:
     return idx
 wow
 
-such boek_refund_lijst much store, refunds:
-    such gezien = journaal.geboekte_sleutels(store, "mollie_refund_id")
-    such betaal_posten = betaal_index(journaal.alle(store))
-    such aangiften = tijdvak.alle(store)
-    such rek_lijst = rekeningen.alle(store)
-    such afgehandeld = afgehandelde_ids(store)
-    such geboekt, overgeslagen = [0, 0]
-    such nieuw, verschoven, vergrendeld, geweigerd, geweigerd_items, mislukt = [[], [], [], [], [], []]
-    for r in refunds:
-        if ongeldig_item(store, r, "mollie-refund", mislukt):
-            continue
-        such rid = r["id"]
-        if r["status"] != "refunded" or gezien.contains(rid):
-            very overgeslagen = overgeslagen + 1
-            continue
-        if ongeldige_velden(store, r, "mollie-refund", [], "createdAt", mislukt):
-            continue
-        such vv = vreemde_valuta(r["amount"])
-        if vv != none:
-            if afgehandeld.contains(rid):
-                very overgeslagen = overgeslagen + 1
-            else:
-                weiger(store, "mollie-refund", rid, vv, geweigerd, geweigerd_items)
-            continue
-        if dec(r["amount"]["value"]) == dec("0"):
-            very overgeslagen = overgeslagen + 1
-            continue
-        such post = refund_naar_post(r)
-        koppel_betaling(post, r, betaal_posten)
-        such verschuift = not tijdvak.is_open(aangiften, post["datum"])
-        if verschuift:
-            if not tijdvak.is_open(aangiften, store.vandaag()):
-                vergrendeld.append(rid)
-                continue
-            verschuif(post, "terugbetaald", store.vandaag())
-        if not probeer_post(store, post, rek_lijst, aangiften, "mollie-refund", rid, mislukt):
-            continue
-        nieuw.append(post)
-        if verschuift:
-            verschoven.append(rid)
-        gezien.append(rid)
-        very geboekt = geboekt + 1
+such koppel much post, item, soort, index:
+    if soort == REFUND:
+        return koppel_betaling(post, item, index)
+    if index.has(item["id"]):
+        return lijsten.met(post, "terugbetaald_via", index[item["id"]])
+    return post
+wow
+
+# false: het item is overgeslagen, geweigerd of mislukt en al zo geteld.
+such te_boeken much store, item, soort, ctx, res:
+    if ongeldig_item(store, item, soort, res["mislukt"]):
+        return false
+    such id = item["id"]
+    if item["status"] != SPECS[soort]["status"] or ctx["gezien"].contains(id):
+        res["overgeslagen"] += 1
+        return false
+    if ongeldige_velden(store, item, soort, res["mislukt"]):
+        return false
+    such vv = vreemde_valuta(item["amount"])
+    if vv != none:
+        if ctx["afgehandeld"].contains(id):
+            res["overgeslagen"] += 1
+        else:
+            weiger(store, soort, id, vv, res)
+        return false
+    # Een betaling van 0,00 (bv. mandaat-eerste-betaling) heeft geen omzet en dus geen post.
+    if dec(item["amount"]["value"]) == dec("0"):
+        res["overgeslagen"] += 1
+        return false
+    return true
+wow
+
+such boek_item much store, item, soort, ctx, res:
+    such id = item["id"]
+    such post = koppel(naar_post(item, SPECS[soort]), item, soort, ctx["index"])
+    such verschuift = not tijdvak.is_open(ctx["aangiften"], post["datum"])
+    if verschuift:
+        if not tijdvak.is_open(ctx["aangiften"], ctx["vandaag"]):
+            res["vergrendeld"].append(id)
+            return none
+        very post = verschuif(post, soort, ctx["vandaag"])
+    if not probeer_post(store, post, ctx, soort, id, res["mislukt"]):
+        return none
+    if verschuift:
+        res["verschoven"].append(id)
+    ctx["gezien"].append(id)
+    res["geboekt"] += 1
+    return post
+wow
+
+such boek_context much store, soort:
+    such posten = journaal.alle(store)
+    such index = ongekoppelde_refunds(posten) if soort == PAYMENT else betaal_index(posten)
+    such ctx = {"gezien": journaal.geboekte_sleutels(store, SPECS[soort]["sleutel"]), "index": index, "afgehandeld": afgehandelde_ids(store)}
+    ctx["aangiften"] = tijdvak.alle(store)
+    ctx["rek_lijst"] = rekeningen.alle(store)
+    ctx["vandaag"] = store.vandaag()
+    return ctx
+wow
+
+such boek_items much store, items, soort:
+    such ctx = boek_context(store, soort)
+    such res = {"geboekt": 0, "overgeslagen": 0, "verschoven": [], "vergrendeld": [], "geweigerd": [], "geweigerd_items": [], "mislukt": []}
+    such nieuw = []
+    for item in items:
+        if te_boeken(store, item, soort, ctx, res):
+            such post = boek_item(store, item, soort, ctx, res)
+            if post != none:
+                nieuw.append(post)
     journaal.bewaar_alle(store, nieuw)
-    return {"geboekt": geboekt, "overgeslagen": overgeslagen, "verschoven": verschoven, "vergrendeld": vergrendeld, "geweigerd": geweigerd, "geweigerd_items": geweigerd_items, "mislukt": mislukt}
+    return res
 wow
 
 such instellingen much store:
@@ -340,8 +302,6 @@ such laatste_sync much store:
 wow
 
 # Geweigerde items die de gebruiker met de hand heeft geboekt.
-so SOORTEN = ["mollie-payment", "mollie-refund"]
-
 such afgehandeld much store:
     such inst = instellingen(store)
     return inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
@@ -355,9 +315,9 @@ such afgehandelde_ids much store:
 wow
 
 such markeer_afgehandeld much store, soort, id:
-    if not SOORTEN.contains(soort):
+    if not SPECS.has(soort):
         bonk meldingen.ONBEKEND_SOORT_MOLLIE_ITEM
-    if len(id) > 64 or not hunt.test("^[A-Za-z0-9_]+$", id):
+    if len(id) > MAX_ID_LENGTE or not hunt.test("^[A-Za-z0-9_]+$", id):
         bonk meldingen.ONGELDIG_MOLLIE_ID
     such inst = instellingen(store)
     such lijst = inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
@@ -372,9 +332,54 @@ such markeer_afgehandeld much store, soort, id:
 wow
 
 such sync much store, bron:
-    such pres = boek_betalingen(store, bron.betalingen())
-    such rres = boek_refund_lijst(store, bron.refunds())
+    such pres = boek_items(store, bron.betalingen(), PAYMENT)
+    such rres = boek_items(store, bron.refunds(), REFUND)
     onthoud_sync(store)
-    return {"betalingen": pres, "refunds": rres, "geboekt": pres["geboekt"] + rres["geboekt"], "verschoven": pres["verschoven"] + rres["verschoven"], "vergrendeld": pres["vergrendeld"] + rres["vergrendeld"], "geweigerd": pres["geweigerd"] + rres["geweigerd"], "geweigerd_items": pres["geweigerd_items"] + rres["geweigerd_items"], "mislukt": pres["mislukt"] + rres["mislukt"]}
+    such uit = {"betalingen": pres, "refunds": rres}
+    for k in ["geboekt", "verschoven", "vergrendeld", "geweigerd", "geweigerd_items", "mislukt"]:
+        uit[k] = pres[k] + rres[k]
+    return uit
+wow
+
+# Kopregel-tellers plus per niet-lege lijst één melding, in vaste volgorde.
+such samenvatting much res:
+    such regels = []
+    for s in SAMENVATTING:
+        if len(res[s[0]]) > 0:
+            such tekst = s[1]
+            regels.append([s[0], tekst(strings.join(res[s[0]], ", "))])
+    such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
+    return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels}
+wow
+
+such payment_id much p, payment_van:
+    if p.has("mollie_payment_id"):
+        return p["mollie_payment_id"]
+    if p.has("refund_payment_id"):
+        return p["refund_payment_id"]
+    if p.has("refund_van") and payment_van.has(p["refund_van"]):
+        return payment_van[p["refund_van"]]
+    return ""
+wow
+
+# Een refund staat credit op de bank en verschijnt dus negatief.
+such post_rijen much posten:
+    such eigen = []
+    such payment_van = {}
+    for p in posten:
+        if p["bron"] == journaal.BRON_MOLLIE:
+            eigen.append(p)
+            if p.has("mollie_payment_id"):
+                payment_van[p["id"]] = p["mollie_payment_id"]
+    such rijen = []
+    for p in eigen:
+        such bank = p["regels"][0]
+        such bedrag = geld.bedrag(bank["debet"]) - geld.bedrag(bank["credit"])
+        rijen.append({"datum": p["datum"], "omschrijving": p["omschrijving"], "bedrag": bedrag, "payment_id": payment_id(p, payment_van)})
+    return rijen
+wow
+
+such overzicht much store:
+    return {"posten": post_rijen(journaal.alle(store)), "laatste_sync": laatste_sync(store), "afgehandeld": afgehandeld(store)}
 wow
 wow

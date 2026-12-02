@@ -224,9 +224,9 @@ such test_voorbeelden_zijn_geldig:
     such s = fixtures.verse_store(NAAM)
     amaze journaal.balans_klopt(voorbeeld_journaal.verkoop21("2026-07-15")["regels"])
     amaze journaal.bewaar(s, voorbeeld_journaal.inbreng("2026-07-15", "100.00"))["id"] == "j-1"
-    such p = mollie.betaling_naar_post(voorbeeld_mollie.betaling("tr_1", "12.10"))
+    such p = mollie.naar_post(voorbeeld_mollie.betaling("tr_1", "12.10"), mollie.SPECS[mollie.PAYMENT])
     amaze p["datum"] == "2026-07-15"
-    amaze mollie.refund_naar_post(voorbeeld_mollie.refund("re_1"))["datum"] == "2026-07-20"
+    amaze mollie.naar_post(voorbeeld_mollie.refund("re_1"), mollie.SPECS[mollie.REFUND])["datum"] == "2026-07-20"
     amaze bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.png", voorbeeld_bijlagen.png()), "upload")["mime"] == "image/png"
     amaze terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())["bedrag_ex"] == "20.00"
     fixtures.schoon(NAAM)

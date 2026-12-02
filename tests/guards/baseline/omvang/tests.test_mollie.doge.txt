@@ -1,1 +1,1 @@
-bestand=557
+bestand=528

@@ -291,7 +291,7 @@ wow
 such test_mollie_cent_betaling_met_nul_btw_regel:
     such s = fixtures.verse_store("journaal")
     such b = {"id": "tr_c", "status": "paid", "amount": {"value": "0.01", "currency": "EUR"}, "paidAt": "2026-07-15T10:00:00+00:00", "description": "x", "amountRefunded": {"value": "0.00", "currency": "EUR"}}
-    such p = mollie.betaling_naar_post(b)
+    such p = mollie.naar_post(b, mollie.SPECS[mollie.PAYMENT])
     amaze dec(p["regels"][2]["credit"]) == dec("0")
     amaze weigering(s, p) == none
     fixtures.schoon("journaal")
