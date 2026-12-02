@@ -1,5 +1,6 @@
 {
   "path": ["../app/", "../web/", "../lib/", "../main.doge"],
+  "ignore": ["../app/routes.doge"],
   "format": ["python"],
   "formatsExts": {"python": ["doge"]},
   "ignoreIdentifiers": "consistent",

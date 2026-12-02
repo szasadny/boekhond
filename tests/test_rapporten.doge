@@ -88,11 +88,11 @@ such test_rapporten_jaar_buiten_bereik:
     such huidig = datum.jaar(datum.vandaag())
     for g in [[huidig - 2, 400], [huidig + 2, 400], [huidig, 200]]:
         such req = fixtures.get(s, "/rapporten/jaaroverzicht", "j={g[0]}")
-        amaze rapporten_h.jaaroverzicht(req)["status"] == g[1]
+        amaze rapporten_h.jaaroverzicht_pagina(req)["status"] == g[1]
         amaze rapporten_h.jaaroverzicht_csv(req)["status"] == g[1]
-        amaze rapporten_h.balans(req)["status"] == g[1]
+        amaze rapporten_h.balans_pagina(req)["status"] == g[1]
         amaze rapporten_h.balans_csv(req)["status"] == g[1]
-        amaze rapporten_h.winst_verlies(req)["status"] == g[1]
+        amaze rapporten_h.winst_verlies_pagina(req)["status"] == g[1]
         amaze rapporten_h.winst_verlies_csv(req)["status"] == g[1]
     fixtures.schoon("rapporten")
 wow

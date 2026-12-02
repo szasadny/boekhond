@@ -10,6 +10,7 @@ so "../services/bijlagen.doge"
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
+so "../core/paden.doge"
 so weergave
 
 so MEMO_RIJEN = 6
@@ -88,7 +89,7 @@ such lijst much req:
             very totaal = totaal + geld.bedrag(r["debet"])
         such d = html.escape(p["datum"])
         such pid = p["id"]
-        such oms = html.link("/journaal/{pid}", p["omschrijving"])
+        such oms = html.link(paden.journaal_post(pid), p["omschrijving"])
         such bron = html.escape(p["bron"])
         such bedrag = html.escape(geld.formatteer(totaal))
         such slink = storno_status(p, gestorneerd, terugbetaald)
@@ -118,16 +119,13 @@ such storno_status much p, gestorneerd, terugbetaald:
     such pid = p["id"]
     if p.has("storno_van") and p["storno_van"] != none:
         such van = p["storno_van"]
-        such l = html.link("/journaal/{van}", van)
-        return "Storno van {l}"
+        return "Storno van {html.link(paden.journaal_post(van), van)}"
     if gestorneerd.has(pid):
         such door = gestorneerd[pid]
-        such l = html.link("/journaal/{door}", door)
-        return "Gestorneerd door {l}"
+        return "Gestorneerd door {html.link(paden.journaal_post(door), door)}"
     if terugbetaald.has(pid):
         such rid = terugbetaald[pid]
-        such l = html.link("/journaal/{rid}", rid)
-        return "Terugbetaald via {l}"
+        return "Terugbetaald via {html.link(paden.journaal_post(rid), rid)}"
     return html.link("/journaal/storno?id={pid}", "Storneer")
 wow
 
@@ -144,7 +142,7 @@ such detail_inhoud much store, posten, p:
         such cd = html.escape(p["correctie_van_datum"])
         if p.has("correctie_van") and p["correctie_van"] != none:
             such van = p["correctie_van"]
-            such l = html.link("/journaal/{van}", van)
+            such l = html.link(paden.journaal_post(van), van)
             very cd = "{l} ({cd})"
         very meta = meta + "<dt>Correctie van</dt><dd>{cd}</dd>"
     such status = storno_status(p, journaal.storno_index(posten), journaal.refund_index(posten))
@@ -168,7 +166,7 @@ such detail_inhoud much store, posten, p:
         for bid in ids:
             such b = bijlagen.zoek(alle, bid)
             such tekst = bid if b == none else b["bestandsnaam_origineel"]
-            such l = html.link("/bijlagen/{bid}", tekst)
+            such l = html.link(paden.bijlage(bid), tekst)
             very items = items + "<li>{l}</li>"
         very bijl = "<ul>{items}</ul>"
     return "<h1>Journaalpost {pid}</h1><dl>{meta}</dl><h2>Regels</h2>{tabel}<h2>Bijlagen</h2>{bijl}"
@@ -197,7 +195,7 @@ such inkoop_inhoud much store, melding, invoer = {}:
     return "{melding}<h1>Inkoop boeken</h1>{form}{leg}"
 wow
 
-such inkoop_form much req:
+such inkoop_formulier much req:
     such store = req["ctx"]["store"]
     return http.html_response(weergave.render("Inkoop", inkoop_inhoud(store, "")))
 wow
@@ -233,7 +231,7 @@ such bank_inhoud much store, melding, invoer = {}:
     return "{melding}<h1>Bank/privé boeken</h1>{form}"
 wow
 
-such bank_form much req:
+such bank_formulier much req:
     such store = req["ctx"]["store"]
     return http.html_response(weergave.render("Bank", bank_inhoud(store, "")))
 wow
@@ -279,7 +277,7 @@ such memoriaal_inhoud much store, melding, invoer = {}:
     return "{melding}<h1>Memoriaalpost</h1>{form}{leg}"
 wow
 
-such memoriaal_form much req:
+such memoriaal_formulier much req:
     such store = req["ctx"]["store"]
     return http.html_response(weergave.render("Memoriaal", memoriaal_inhoud(store, "")))
 wow
@@ -349,7 +347,7 @@ such storno_inhoud much store, post_id, melding:
     return "{melding}<h1>Storno</h1>{info}{form}"
 wow
 
-such storno_form much req:
+such storno_formulier much req:
     such store = req["ctx"]["store"]
     such id = forms.enkel(req["query"], "id", "")
     such status = 404 if journaal.zoek_post(store.laad("journaal", []), id) == none else 200

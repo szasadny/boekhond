@@ -46,7 +46,7 @@ such regels_tabel much data:
     return body
 wow
 
-such balans much req:
+such balans_pagina much req:
     such store = req["ctx"]["store"]
     such j = jaar_uit(req)
     such fout = weergave.tijdvak_fout(store, j, 1)
@@ -86,7 +86,7 @@ such balans_csv much req:
     return http.csv_response(naam, body)
 wow
 
-such winst_verlies much req:
+such winst_verlies_pagina much req:
     such store = req["ctx"]["store"]
     such j = jaar_uit(req)
     such fout = weergave.tijdvak_fout(store, j, 1)
@@ -120,7 +120,7 @@ such winst_verlies_csv much req:
     return http.csv_response(naam, body)
 wow
 
-such jaaroverzicht much req:
+such jaaroverzicht_pagina much req:
     such store = req["ctx"]["store"]
     such j = jaar_uit(req)
     such fout = weergave.tijdvak_fout(store, j, 1)

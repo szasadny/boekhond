@@ -1,0 +1,78 @@
+so strings
+
+so HOME = "/"
+so HEALTH = "/health"
+so STATIC_PREFIX = "/static/"
+so REKENINGEN = "/rekeningen"
+so REKENING_DEACTIVEER = "/rekeningen/\{nummer\}/deactiveer"
+so REKENING_ACTIVEER = "/rekeningen/\{nummer\}/activeer"
+so JOURNAAL = "/journaal"
+so JOURNAAL_INKOOP = "/journaal/inkoop"
+so JOURNAAL_BANK = "/journaal/bank"
+so JOURNAAL_MEMORIAAL = "/journaal/memoriaal"
+so JOURNAAL_STORNO = "/journaal/storno"
+so JOURNAAL_EXPORT = "/journaal/export.csv"
+so JOURNAAL_POST = "/journaal/\{id\}"
+so AANGIFTE = "/aangifte"
+so AANGIFTE_DOEN = "/aangifte/doen"
+so AANGIFTE_PRIVEGEBRUIK = "/aangifte/privegebruik"
+so AANGIFTE_DIEN_IN = "/aangifte/dien-in"
+so AANGIFTE_EXPORT = "/aangifte/export.csv"
+so AANGIFTE_PRINT = "/aangifte/print"
+so AANGIFTEN = "/aangiften"
+so RAPPORT_BALANS = "/rapporten/balans"
+so RAPPORT_BALANS_CSV = "/rapporten/balans.csv"
+so RAPPORT_WINST_VERLIES = "/rapporten/winst-verlies"
+so RAPPORT_WINST_VERLIES_CSV = "/rapporten/winst-verlies.csv"
+so RAPPORT_JAAROVERZICHT = "/rapporten/jaaroverzicht"
+so RAPPORT_JAAROVERZICHT_CSV = "/rapporten/jaaroverzicht.csv"
+so MOLLIE = "/mollie"
+so MOLLIE_SYNC = "/mollie/sync"
+so MOLLIE_AFGEHANDELD = "/mollie/afgehandeld"
+so TERUGKEREND = "/terugkerend"
+so TERUGKEREND_DEACTIVEER = "/terugkerend/\{id\}/deactiveer"
+so TERUGKEREND_ACTIVEER = "/terugkerend/\{id\}/activeer"
+so TERUGKEREND_GENEREER = "/terugkerend/genereer"
+so INTERN_PREFIX = "/internal/"
+so INTERN_RUN = "/internal/run-recurring"
+so UPLOAD = "/upload"
+so INBOX = "/inbox"
+so INBOX_SCAN = "/inbox/scan"
+so KOPPEL = "/koppel"
+so BIJLAGE = "/bijlagen/\{id\}"
+so OVERDRACHT = "/overdracht"
+so OVERDRACHT_EXPORT = "/overdracht/export.json"
+so OVERDRACHT_IMPORT = "/overdracht/import"
+
+such vul much patroon, param, waarde:
+    return strings.replace(patroon, "\{" + param + "\}", str(waarde))
+wow
+
+such journaal_post much id:
+    return vul(JOURNAAL_POST, "id", id)
+wow
+
+such bijlage much id:
+    return vul(BIJLAGE, "id", id)
+wow
+
+such rekening_deactiveer much nummer:
+    return vul(REKENING_DEACTIVEER, "nummer", nummer)
+wow
+
+such rekening_activeer much nummer:
+    return vul(REKENING_ACTIVEER, "nummer", nummer)
+wow
+
+such terugkerend_deactiveer much id:
+    return vul(TERUGKEREND_DEACTIVEER, "id", id)
+wow
+
+such terugkerend_activeer much id:
+    return vul(TERUGKEREND_ACTIVEER, "id", id)
+wow
+
+such met_tijdvak much pad, j, kw:
+    return "{pad}?j={j}&kw={kw}"
+wow
+wow

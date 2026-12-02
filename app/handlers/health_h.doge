@@ -1,0 +1,6 @@
+so "../../web/http.doge"
+
+such pagina much req:
+    return http.tekst_response(200, "ok")
+wow
+wow

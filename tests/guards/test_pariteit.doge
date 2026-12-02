@@ -2,6 +2,8 @@ so fetch
 so strings
 so hunt
 so "../../app/services/bijlagen.doge"
+so "../../app/core/config.doge"
+so "../../app/routes.doge"
 
 so DJS = "static/djs/boekhond.djs"
 so DOGE_VERSIE = ".doge-versie"
@@ -10,7 +12,8 @@ so DOCKERFILE = "Dockerfile"
 so CI = ".github/workflows/ci.yml"
 so COMPOSE = "docker-compose.yml"
 so ENV_VOORBEELD = ".env.example"
-so MAIN = "main.doge"
+so CONFIG = "app/core/config.doge"
+so ROUTES = "app/routes.doge"
 so ROOKTEST = "scripts/rooktest.sh"
 
 such lees much pad:
@@ -42,9 +45,9 @@ wow
 
 such get_routes_zonder_param:
     such uit = []
-    for pad in alle_groepen("voeg_toe\\(\"GET\", \"([^\"]+)\"", lees(MAIN)):
-        if not strings.contains(pad, "\{"):
-            uit.append(pad)
+    for r in routes.ROUTES:
+        if r[0] == "GET" and not strings.contains(r[1], "\{"):
+            uit.append(r[1])
     return uit
 wow
 
@@ -91,7 +94,7 @@ wow
 
 such test_poort_overal_gelijk:
     such dockerfile = lees(DOCKERFILE)
-    such poorten = [["{DOCKERFILE} EXPOSE", groep("EXPOSE ([0-9]+)", dockerfile, DOCKERFILE)], ["{DOCKERFILE} HEALTHCHECK", groep("POORT:-([0-9]+)", dockerfile, DOCKERFILE)], [ENV_VOORBEELD, groep("(?m)^POORT=([0-9]+)", lees(ENV_VOORBEELD), ENV_VOORBEELD)], [MAIN, groep("poort = \"([0-9]+)\"", lees(MAIN), MAIN)]]
+    such poorten = [["{DOCKERFILE} EXPOSE", groep("EXPOSE ([0-9]+)", dockerfile, DOCKERFILE)], ["{DOCKERFILE} HEALTHCHECK", groep("POORT:-([0-9]+)", dockerfile, DOCKERFILE)], [ENV_VOORBEELD, groep("(?m)^POORT=([0-9]+)", lees(ENV_VOORBEELD), ENV_VOORBEELD)], [CONFIG, str(config.STANDAARD_POORT)]]
     such compose = alle_groepen("POORT:-([0-9]+)", lees(COMPOSE))
     amaze len(compose) > 0, "{COMPOSE} noemt geen POORT-default; pas {COMPOSE} aan"
     for p in compose:
@@ -104,10 +107,10 @@ wow
 such test_rooktest_dekt_get_routes:
     such rook = rooktest_routes()
     amaze len(rook) > 0, "geen GET_ROUTES-array in {ROOKTEST}; pas {ROOKTEST} aan"
-    such routes = get_routes_zonder_param()
-    for pad in routes:
+    such app = get_routes_zonder_param()
+    for pad in app:
         amaze rook.contains(pad), "GET {pad} staat niet in GET_ROUTES van {ROOKTEST}; voeg hem toe"
     for pad in rook:
-        amaze routes.contains(pad), "GET_ROUTES in {ROOKTEST} noemt {pad}, maar {MAIN} heeft die GET-route niet; haal hem weg"
+        amaze app.contains(pad), "GET_ROUTES in {ROOKTEST} noemt {pad}, maar {ROUTES} heeft die GET-route niet; haal hem weg"
 wow
 wow

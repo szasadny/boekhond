@@ -199,7 +199,7 @@ such overzicht_inhoud much ov, melding, bladeren = "":
     return "{melding}<h1>Aangifte Q{kw}-{j}</h1>{bladeren}{cta}{dlregel}{ban}<div class=\"kolommen\">{tabel}{zij}</div>{uitleg}"
 wow
 
-such overzicht much req:
+such pagina much req:
     such store = req["ctx"]["store"]
     such jk = huidig_jkw(req)
     such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
@@ -234,7 +234,7 @@ such dien_in_bevestig much store, j, kw:
     return http.html_response(weergave.render("Aangifte", bevestig_inhoud(ov)))
 wow
 
-such dien_in_form much req:
+such dien_in_formulier much req:
     such store = req["ctx"]["store"]
     such j = forms.geheel(req["query"], "j", 0)
     such kw = forms.geheel(req["query"], "kw", 0)
@@ -286,7 +286,7 @@ such export_csv much req:
     return http.csv_response(naam, body)
 wow
 
-such print_view much req:
+such print much req:
     such store = req["ctx"]["store"]
     such jk = huidig_jkw(req)
     such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
@@ -413,7 +413,7 @@ such doen_inhoud much store, cfg, ov, melding:
     return "{melding}<h1>Aangifte doen Q{kw}-{j}</h1>{bladeren}<h2>1. Controleer</h2>{checklist}{prive}{ban}{kop}{ptabel}<h2>3. Indienen</h2>{indien}"
 wow
 
-such doen much req:
+such doen_pagina much req:
     such store = req["ctx"]["store"]
     such cfg = req["ctx"]["config"]
     such jk = huidig_jkw(req)
@@ -425,7 +425,7 @@ such doen much req:
     return http.html_response(weergave.render("Aangifte doen", inhoud, "breed"))
 wow
 
-such boek_privegebruik much req:
+such privegebruik much req:
     such store = req["ctx"]["store"]
     such cfg = req["ctx"]["config"]
     such v = forms.decode(req["body"])

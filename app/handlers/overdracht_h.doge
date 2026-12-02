@@ -10,6 +10,7 @@ so weergave
 
 so TITEL = "Export en import"
 so JSON = "application/json"
+so MAX_IMPORT_BYTES = overdracht.MAX_IMPORT_BYTES
 
 such import_formulier:
     such veld = html.bestand("export", "Exportbestand (.json)", ".json,application/json", true)

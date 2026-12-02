@@ -598,11 +598,11 @@ wow
 
 such test_afgehandeld_handler:
     such s = fixtures.verse_store(NAAM)
-    such resp = mollie_h.markeer_afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=tr_u"))
+    such resp = mollie_h.afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=tr_u"))
     amaze resp["status"] == 200
     amaze "tr_u is als afgehandeld gemarkeerd." in resp["body"]
     amaze "<td>mollie-payment</td><td>tr_u</td>" in resp["body"]
-    such fout = mollie_h.markeer_afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=%3Cb%3E"))
+    such fout = mollie_h.afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=%3Cb%3E"))
     amaze fout["status"] == 400
     amaze "ongeldig Mollie-id" in fout["body"]
     amaze "<b>" not in fout["body"]

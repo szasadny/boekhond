@@ -2,7 +2,7 @@
 # Rooktest: rooktest.sh <base-url> test een draaiende instance, rooktest.sh --docker <image> start er zelf een.
 set -euo pipefail
 
-# Elke GET-route zonder path-parameter uit maak_router in main.doge; tests/guards/test_pariteit.doge bewaakt dit.
+# Elke GET-route zonder path-parameter uit ROUTES in app/routes.doge; tests/guards/test_pariteit.doge bewaakt dit.
 GET_ROUTES=(
     /health
     /

@@ -3,6 +3,7 @@ so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/rekeningen.doge"
 so "../services/btw.doge"
+so "../core/paden.doge"
 so weergave
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
@@ -36,10 +37,10 @@ such rij much r:
         very actie = "systeemrekening"
     elif r["actief"]:
         such knop = html.knop("Deactiveren")
-        very actie = "<form action=\"/rekeningen/{nummer}/deactiveer\" method=\"get\" class=\"inline\">{knop}</form>"
+        very actie = "<form action=\"{paden.rekening_deactiveer(nummer)}\" method=\"get\" class=\"inline\">{knop}</form>"
     else:
         such knop2 = html.knop("Activeren")
-        very actie = "inactief <form action=\"/rekeningen/{nummer}/activeer\" method=\"post\" class=\"inline\">{knop2}</form>"
+        very actie = "inactief <form action=\"{paden.rekening_activeer(nummer)}\" method=\"post\" class=\"inline\">{knop2}</form>"
     return "<tr><td>{nummer}</td><td>{naam}</td><td>{type}</td><td>{code}</td><td>{actie}</td></tr>"
 wow
 
@@ -79,7 +80,7 @@ such bevestig_inhoud much r:
     such nr = r["nummer"]
     such knop = html.knop("Rekening {nr} deactiveren")
     such terug = html.link("/rekeningen", "Annuleren")
-    such form = "<form action=\"/rekeningen/{nummer}/deactiveer\" method=\"post\">{vb}{knop}</form>"
+    such form = "<form action=\"{paden.rekening_deactiveer(nummer)}\" method=\"post\">{vb}{knop}</form>"
     return "<h1>Rekening deactiveren</h1><p>Rekening {nummer} {naam} deactiveren? Daarna kun je er niet meer op boeken. Bestaande boekingen blijven staan, en je kunt de rekening later weer activeren.</p>{form}<p>{terug}</p>"
 wow
 

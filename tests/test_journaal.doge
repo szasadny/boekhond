@@ -391,11 +391,11 @@ wow
 
 such test_storno_form_onbekende_post_is_404:
     such s = fixtures.verse_store("journaal")
-    such resp = journaal_h.storno_form(fixtures.get(s, "/journaal/storno", "id=j-99"))
+    such resp = journaal_h.storno_formulier(fixtures.get(s, "/journaal/storno", "id=j-99"))
     amaze resp["status"] == 404
     amaze "Onbekende post: j-99" in resp["body"]
     such orig = journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "kantoor", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}]))
-    amaze journaal_h.storno_form(fixtures.get(s, "/journaal/storno", "id={orig["id"]}"))["status"] == 200
+    amaze journaal_h.storno_formulier(fixtures.get(s, "/journaal/storno", "id={orig["id"]}"))["status"] == 200
     fixtures.schoon("journaal")
 wow
 such test_sjabloonflows_slaan_twee_decimalen_op:
@@ -498,7 +498,7 @@ wow
 such test_privegebruik_redirect_naar_tijdvak_van_boekdatum:
     such s = fixtures.verse_store("journaal")
     such req = fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31")
-    such resp = aangifte_h.boek_privegebruik(req)
+    such resp = aangifte_h.privegebruik(req)
     amaze resp["status"] == 303
     amaze resp["headers"]["Location"] == "/aangifte/doen?j=2025&kw=4"
     amaze s.laad("journaal", [])[0]["datum"] == "2025-12-31"

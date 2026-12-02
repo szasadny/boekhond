@@ -56,7 +56,7 @@ such overzicht_inhoud much store, cfg, melding:
     return "{melding}<h1>Inkomsten</h1><p>{lstxt}</p>{actie}{tabel}"
 wow
 
-such overzicht much req:
+such pagina much req:
     such store = req["ctx"]["store"]
     such cfg = req["ctx"]["config"]
     return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, "")))
@@ -101,7 +101,7 @@ such afhandel_formulieren much items:
     return uit + "</ul>"
 wow
 
-such markeer_afgehandeld much req:
+such afgehandeld much req:
     such store = req["ctx"]["store"]
     such cfg = req["ctx"]["config"]
     such v = forms.decode(req["body"])

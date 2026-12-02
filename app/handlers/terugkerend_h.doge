@@ -6,6 +6,7 @@ so "../services/btw.doge"
 so "../services/wisselkoers.doge"
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../core/paden.doge"
 so weergave
 
 such valuta_opties:
@@ -51,10 +52,10 @@ such rij much s:
     such actie = ""
     if s["actief"]:
         such knop = html.knop("Deactiveren")
-        very actie = "<form action=\"/terugkerend/{id}/deactiveer\" method=\"get\" class=\"inline\">{knop}</form>"
+        very actie = "<form action=\"{paden.terugkerend_deactiveer(id)}\" method=\"get\" class=\"inline\">{knop}</form>"
     else:
         such knop2 = html.knop("Activeren")
-        very actie = "inactief <form action=\"/terugkerend/{id}/activeer\" method=\"post\" class=\"inline\">{knop2}</form>"
+        very actie = "inactief <form action=\"{paden.terugkerend_activeer(id)}\" method=\"post\" class=\"inline\">{knop2}</form>"
     return "<tr><td>{lev}</td><td>{oms}</td><td class=\"num\">{bedrag}</td><td>{rek}</td><td>{code}</td><td class=\"num\">{dag}</td><td>{vanaf}</td><td>{actie}</td></tr>"
 wow
 
@@ -97,7 +98,7 @@ such bevestig_inhoud much s:
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such knop = html.knop("Sjabloon deactiveren")
     such terug = html.link("/terugkerend", "Annuleren")
-    such form = "<form action=\"/terugkerend/{id}/deactiveer\" method=\"post\">{vb}{knop}</form>"
+    such form = "<form action=\"{paden.terugkerend_deactiveer(id)}\" method=\"post\">{vb}{knop}</form>"
     return "<h1>Kostensjabloon deactiveren</h1><p>Sjabloon {lev}: {oms} deactiveren? Er worden dan geen nieuwe maandposten meer geboekt. Bestaande posten blijven staan, en je kunt het sjabloon later weer activeren.</p>{form}<p>{terug}</p>"
 wow
 

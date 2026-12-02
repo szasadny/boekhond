@@ -6,6 +6,7 @@ so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
 so "../services/aangifte.doge"
 so "../../lib/datum.doge"
+so "../core/paden.doge"
 
 so LINKS = [["/", "Overzicht"], ["/journaal", "Journaal"], ["/terugkerend", "Kosten"], ["/mollie", "Inkomsten"], ["/aangifte", "Aangifte"], ["/rapporten/balans", "Rapporten"], ["/rekeningen", "Rekeningen"], ["/inbox", "Inbox"], ["/overdracht", "Export/import"]]
 
@@ -55,9 +56,7 @@ such termijn_status much status, j, kw, vandaag:
 wow
 
 such tijdvak_href much pad, d:
-    such j = datum.jaar(d)
-    such kw = datum.kwartaal(d)
-    return "{pad}?j={j}&kw={kw}"
+    return paden.met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
 wow
 
 such kwartaal_nav much store, pad, j, kw:
@@ -65,10 +64,10 @@ such kwartaal_nav much store, pad, j, kw:
     such delen = []
     such v = datum.vorig_kwartaal(j, kw)
     if v[0] >= bereik[0]:
-        delen.append(html.link("{pad}?j={v[0]}&kw={v[1]}", "← Q{v[1]}-{v[0]}"))
+        delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← Q{v[1]}-{v[0]}"))
     such n = datum.volgend_kwartaal(j, kw)
     if n[0] <= bereik[1]:
-        delen.append(html.link("{pad}?j={n[0]}&kw={n[1]}", "Q{n[1]}-{n[0]} →"))
+        delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), "Q{n[1]}-{n[0]} →"))
     if len(delen) == 0:
         return ""
     such links = strings.join(delen, " · ")

@@ -1,0 +1,56 @@
+so hunt
+so strings
+so "../app/routes.doge"
+so "../app/core/paden.doge"
+so "../app/core/config.doge"
+so fixtures
+
+so NAAM = "routes"
+# Formulieren die ?id= of ?j=&kw= verwachten antwoorden zonder query zo; gelijk aan AFWIJKENDE_STATUS in de rooktest.
+so AFWIJKEND = {paden.JOURNAAL_STORNO: 404, paden.AANGIFTE_DIEN_IN: 400}
+
+such verwerk much s, methode, pad, extra = {}:
+    return routes.maak_router().verwerk(fixtures.req(s, methode, pad, extra))
+wow
+
+such met_token much extra = {}:
+    such uit = {"headers": {config.INTERN_TOKEN_KOP: [fixtures.INTERN_TOKEN]}}
+    for k in extra:
+        uit[k] = extra[k]
+    return uit
+wow
+
+such test_routes_get_zonder_param:
+    such s = fixtures.verse_store(NAAM)
+    for r in routes.ROUTES:
+        if r[0] != "GET" or strings.contains(r[1], "\{"):
+            continue
+        such verwacht = AFWIJKEND[r[1]] if AFWIJKEND.has(r[1]) else 200
+        such st = verwerk(s, "GET", r[1])["status"]
+        amaze st == verwacht, "GET {r[1]} gaf {st}, verwacht {verwacht}"
+    fixtures.schoon(NAAM)
+wow
+
+such test_routes_onbekend_id_is_404:
+    such s = fixtures.verse_store(NAAM)
+    such n = 0
+    for r in routes.ROUTES:
+        if r[0] != "GET" or not strings.contains(r[1], "\{"):
+            continue
+        such pad = hunt.replace("\\\{[a-z]+\\}", r[1], "onbekend")
+        amaze strings.contains(pad, "onbekend"), pad
+        such st = verwerk(s, "GET", pad)["status"]
+        amaze st == 404, "GET {pad} gaf {st}"
+        n += 1
+    amaze n == 4
+    fixtures.schoon(NAAM)
+wow
+
+such test_routes_intern_vraagt_token_en_loopback:
+    such s = fixtures.verse_store(NAAM)
+    amaze verwerk(s, "POST", paden.INTERN_RUN)["status"] == 403
+    amaze verwerk(s, "POST", paden.INTERN_RUN, met_token({"peer_host": "10.0.0.5"}))["status"] == 403
+    amaze verwerk(s, "POST", paden.INTERN_RUN, met_token())["status"] == 200
+    fixtures.schoon(NAAM)
+wow
+wow

@@ -4,6 +4,7 @@ so "../services/aangifte.doge"
 so "../services/rapporten.doge"
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../core/paden.doge"
 so weergave
 so strings
 
@@ -65,7 +66,7 @@ such openstaand_banner much lijst:
     return "<p class=\"{klasse}\">Aangifte Q{kw}-{j} nog indienen, uiterlijk {dl}.{status}{overig} {lb}</p>"
 wow
 
-such home much req:
+such pagina much req:
     such store = req["ctx"]["store"]
     such vandaag = datum.vandaag()
     such tv = aangifte.te_doen_tijdvak(store, vandaag)
@@ -103,7 +104,7 @@ such home much req:
     for p in recente_posten(posten, vandaag, 5):
         such d = html.escape(p["datum"])
         such pid = p["id"]
-        such oms = html.link("/journaal/{pid}", p["omschrijving"])
+        such oms = html.link(paden.journaal_post(pid), p["omschrijving"])
         very recent = recent + "<li>{d}: {oms}</li>"
     such laatste = "<h2>Laatste posten</h2><ul>{recent}</ul>"
     such inboxn = 0

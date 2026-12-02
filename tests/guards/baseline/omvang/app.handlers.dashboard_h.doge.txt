@@ -1,1 +1,1 @@
-functie home=50
+functie pagina=50

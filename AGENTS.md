@@ -52,7 +52,7 @@ Dubbel boekhouden: elke transactie is een **Journaalpost** met debet-/creditrege
 
 ## Architecture
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) is the reference: the §0 lookup answers "where does X go?", the layer table lists what each layer must and must NOT do, and the modularity contract binds them. `tests/guards/` enforces it. Layers: `main.doge` boots and wires routes; handlers do HTTP (parse → service → render); services own behaviour and `bonk` domain errors; `app/store/` owns persistence; `lib/` and `web/` are domain-free and never import `app/`.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) is the reference: the §0 lookup answers "where does X go?", the layer table lists what each layer must and must NOT do, and the modularity contract binds them. `tests/guards/` enforces it. Layers: `main.doge` boots and wires; `app/routes.doge` holds the route table; handlers do HTTP (parse → service → render); services own behaviour and `bonk` domain errors; `app/store/` owns persistence; `lib/` and `web/` are domain-free and never import `app/`.
 
 ## Stack
 
@@ -72,7 +72,9 @@ Read only the folder relevant to the task; grep before scanning.
 doge.toml               # manifest, entry = main.doge ([dependencies] header required even when empty)
 .doge-versie, .nvmrc    # pinned Doge (version + sha256) and Node versions
 package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs → static/js/; dogescript library-API)
-main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups), route table
+main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups)
+app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
+app/core/               # config.doge (only env.get, non-secret defaults), paden.doge (every route path + builders)
 web/                    # generic HTTP micro-framework (HTTP/1.1 parse, router, cookies, forms, multipart, html escaping, herkomst, static; never imports app/)
 app/handlers/           # one <resource>_h.doge per resource + weergave.doge (shared view helpers); _h avoids the service-import name clash
 app/services/           # business logic: btw, journaal, rekeningen, bijlagen, mollie, wisselkoers, aangifte, rapporten, terugkerend, overdracht

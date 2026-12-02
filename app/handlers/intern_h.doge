@@ -4,6 +4,7 @@ so "../services/terugkerend.doge"
 so "../services/bijlagen.doge"
 so "../services/wisselkoers.doge"
 so "../../lib/datum.doge"
+so "../core/config.doge"
 so crypto
 so strings
 
@@ -18,8 +19,8 @@ such run_recurring much req:
     such verwacht = cfg["intern_token"]
     such kop = req["headers"]
     such gekregen = ""
-    if kop.has("x-intern-token"):
-        very gekregen = kop["x-intern-token"][0]
+    if kop.has(config.INTERN_TOKEN_KOP):
+        very gekregen = kop[config.INTERN_TOKEN_KOP][0]
     if verwacht == none or verwacht == "" or not crypto.same(verwacht, gekregen):
         return http.tekst_response(403, "verboden")
     such regels = []

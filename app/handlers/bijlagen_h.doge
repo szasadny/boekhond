@@ -4,6 +4,7 @@ so "../../web/forms.doge"
 so "../../web/multipart.doge"
 so "../services/bijlagen.doge"
 so "../services/journaal.doge"
+so "../core/paden.doge"
 so weergave
 so strings
 
@@ -12,14 +13,14 @@ so strings
 # RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
 so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
-such upload_formulier:
+such upload_velden:
     such veld = html.bestand("bestand", "Inkoopbewijs (pdf/png/jpg)", ".pdf,.png,.jpg,.jpeg")
     such form = html.formulier("/upload", "post", [veld, html.knop("Uploaden")], "multipart/form-data")
     return "<h1>Bewijs uploaden</h1>{form}"
 wow
 
-such upload_form much req:
-    return http.html_response(weergave.render("Uploaden", upload_formulier()))
+such upload_formulier much req:
+    return http.html_response(weergave.render("Uploaden", upload_velden()))
 wow
 
 such upload much req:
@@ -33,7 +34,7 @@ such upload much req:
         such p = multipart.parse(req["body"], grens)
         bijlagen.bewaar_alle(store, p["bestanden"], "upload")
     oh no err!
-        such fh = weergave.domeinfout(err) + upload_formulier()
+        such fh = weergave.domeinfout(err) + upload_velden()
         return http.html_response(weergave.render("Uploaden", fh), 400)
     return http.redirect("/inbox")
 wow
@@ -61,7 +62,7 @@ wow
 
 such inbox_rij much b:
     such bid = b["id"]
-    such link = html.link("/bijlagen/{bid}", b["bestandsnaam_origineel"])
+    such link = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such keuze = "<input name=\"post_id\" list=\"koppelbare-posten\" required placeholder=\"Zoek op datum of omschrijving\" aria-label=\"Journaalpost\">"
     such hidbid = html.escape(bid)
     such hid = "<input type=\"hidden\" name=\"bijlage_id\" value=\"{hidbid}\">"
@@ -72,11 +73,11 @@ wow
 
 such gekoppeld_rij much b, post:
     such bid = b["id"]
-    such bestand = html.link("/bijlagen/{bid}", b["bestandsnaam_origineel"])
+    such bestand = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such pid = post["id"]
     such pd = post["datum"]
     such po = post["omschrijving"]
-    such naar = html.link("/journaal/{pid}", "{pid} {pd} {po}")
+    such naar = html.link(paden.journaal_post(pid), "{pid} {pd} {po}")
     return "<tr><td>{bestand}</td><td>{naar}</td></tr>"
 wow
 
@@ -135,7 +136,7 @@ such scan much req:
     return http.html_response(weergave.render("Inbox", inbox_inhoud(store, melding)))
 wow
 
-such inbox much req:
+such inbox_pagina much req:
     such store = req["ctx"]["store"]
     return http.html_response(weergave.render("Inbox", inbox_inhoud(store, "")))
 wow
