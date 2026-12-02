@@ -1,2 +1,0 @@
-klok=1
-naam-literal=2

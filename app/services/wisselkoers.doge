@@ -1,6 +1,7 @@
 so howl
 so json
 so "../../lib/geld.doge"
+so "../core/meldingen.doge"
 
 so VALUTA = ["EUR", "USD"]
 so WISE_BASIS = "https://api.wise.com/v1/rates"
@@ -27,9 +28,9 @@ such lees_koers much body:
     oh no err!
         if not is_antwoordfout(err):
             bonk err
-        bonk "geen koers gevonden in het Wise-antwoord"
+        bonk meldingen.WISE_GEEN_KOERS
     if koers <= dec("0"):
-        bonk "ongeldige koers in het Wise-antwoord: {koers}"
+        bonk meldingen.ongeldige_koers(koers)
     return {"koers": koers, "tijd": tijd}
 wow
 
@@ -45,10 +46,10 @@ such haal_koers much token, url:
     oh no err!
         if err.type != "IOError":
             bonk err
-        bonk "Wise is niet bereikbaar"
+        bonk meldingen.WISE_ONBEREIKBAAR
     such st = resp["status"]
     if st != 200:
-        bonk "Wise API gaf status {st}"
+        bonk meldingen.wise_status(st)
     such uit = lees_koers(resp["body"])
     uit["bron"] = "wise"
     return uit

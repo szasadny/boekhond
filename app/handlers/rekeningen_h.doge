@@ -5,6 +5,7 @@ so "../services/rekeningen.doge"
 so "../services/btw.doge"
 so "../core/paden.doge"
 so weergave
+so "../core/meldingen.doge"
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
 
@@ -88,7 +89,7 @@ such deactiveer_bevestig much req:
     such store = req["ctx"]["store"]
     such r = rekeningen.zoek(rekeningen.alle(store), req["params"]["nummer"])
     if r == none:
-        return http.tekst_response(404, "onbekende rekening")
+        return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
     return http.html_response(weergave.render("Rekeningen", bevestig_inhoud(r)))
 wow
 

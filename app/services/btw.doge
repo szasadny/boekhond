@@ -1,5 +1,6 @@
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
+so "../core/meldingen.doge"
 
 # Per code het rubriek-gedrag. aftrek: btw telt ook in 5b;
 # zelf: btw zelf aangegeven, niet aan de wederpartij betaald (incl = ex).
@@ -40,7 +41,7 @@ wow
 
 such info much code:
     if not CODES.has(code):
-        bonk "onbekende btw-code: {code}"
+        bonk meldingen.onbekende_btw_code(code)
     return CODES[code]
 wow
 

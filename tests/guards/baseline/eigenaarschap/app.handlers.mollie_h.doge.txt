@@ -1,4 +1,3 @@
-bonk-literal=1
 html-tag=9
 naam-literal=1
 store-call=1

@@ -1,3 +1,1 @@
-bonk-literal=13
 btw-literal=7
-naam-literal=10

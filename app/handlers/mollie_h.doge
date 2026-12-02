@@ -5,6 +5,7 @@ so "../services/mollie.doge"
 so "../../lib/geld.doge"
 so weergave
 so strings
+so "../core/meldingen.doge"
 
 such mollie_posten much store:
     such uit = []
@@ -68,23 +69,23 @@ such sync much req:
     such key = cfg["mollie_key"]
     pls
         if key == none:
-            bonk "geen MOLLIE_API_KEY geconfigureerd"
+            bonk meldingen.GEEN_MOLLIE_KEY
         such res = mollie.sync(store, key)
         such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
         such samenvatting = html.escape(weergave.boek_samenvatting(res["geboekt"], n_geweigerd))
         such m = "<p>{samenvatting}</p>"
         if len(res["verschoven"]) > 0:
             such vs = strings.join(res["verschoven"], ", ")
-            very m = m + weergave.fout("Eigen tijdvak al ingediend, geboekt in het open tijdvak: {vs}.")
+            very m = m + weergave.fout(meldingen.mollie_verschoven(vs))
         if len(res["vergrendeld"]) > 0:
             such vg = strings.join(res["vergrendeld"], ", ")
-            very m = m + weergave.fout("Niet geboekt, ook het huidige tijdvak is ingediend: {vg}.")
+            very m = m + weergave.fout(meldingen.mollie_vergrendeld(vg))
         if len(res["geweigerd"]) > 0:
             such gw = strings.join(res["geweigerd"], ", ")
-            very m = m + weergave.fout("Niet geboekt, bedrag niet in EUR: {gw}.") + afhandel_formulieren(res["geweigerd_items"])
+            very m = m + weergave.fout(meldingen.mollie_niet_in_eur(gw)) + afhandel_formulieren(res["geweigerd_items"])
         if len(res["mislukt"]) > 0:
             such ml = strings.join(res["mislukt"], ", ")
-            very m = m + weergave.fout("Niet geboekt, post geweigerd: {ml}.")
+            very m = m + weergave.fout(meldingen.mollie_post_geweigerd(ml))
         return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, m)))
     oh no err!
         such m = weergave.domeinfout(err)

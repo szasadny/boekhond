@@ -1,0 +1,21 @@
+so TELLERS = "tellers"
+so INSTELLINGEN = "instellingen"
+so REKENINGEN = "rekeningen"
+so TERUGKEREND = "terugkerend"
+so AANGIFTEN = "aangiften"
+so JOURNAAL = "journaal"
+so BIJLAGEN = "bijlagen"
+
+# Volgorde is de schrijfvolgorde van een overdracht-import: de administratie als laatste.
+so ALLE = [TELLERS, INSTELLINGEN, REKENINGEN, TERUGKEREND, AANGIFTEN, JOURNAAL, BIJLAGEN]
+so ADMINISTRATIE = [TERUGKEREND, AANGIFTEN, JOURNAAL, BIJLAGEN]
+so ONBEKEND = "onbekende collectie"
+
+such leeg much naam:
+    if naam == TELLERS or naam == INSTELLINGEN:
+        return {}
+    if ALLE.contains(naam):
+        return []
+    bonk ONBEKEND + ": " + naam
+wow
+wow

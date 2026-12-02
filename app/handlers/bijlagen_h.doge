@@ -7,6 +7,7 @@ so "../services/journaal.doge"
 so "../core/paden.doge"
 so weergave
 so strings
+so "../core/meldingen.doge"
 
 # Download via een router-route, nooit /static/: bijlagen liggen buiten de static-root.
 
@@ -24,9 +25,9 @@ such upload much req:
     such store = req["ctx"]["store"]
     pls
         if not req["headers"].has("content-type"):
-            bonk "geen multipart-upload"
+            bonk meldingen.GEEN_MULTIPART_UPLOAD
         if len(req["body"]) == 0:
-            bonk "kies een bestand"
+            bonk meldingen.KIES_BESTAND
         such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
         such p = multipart.parse(req["body"], grens)
         bijlagen.bewaar_alle(store, p["bestanden"], "upload")
@@ -111,14 +112,14 @@ such scan_melding much res:
     such n = res["geimporteerd"]
     such over = res["overgeslagen"]
     such k = len(over)
-    such m = "{n} geïmporteerd"
+    such m = meldingen.aantal_geimporteerd(n)
     if k > 0:
         such regels = ""
         for o in over:
             such nm = html.escape(o["naam"])
             such rd = html.escape(o["reden"])
             very regels = regels + "<li>{nm}: {rd}</li>"
-        very m = m + ", {k} overgeslagen<ul>{regels}</ul>"
+        very m = m + meldingen.en_overgeslagen(k) + "<ul>{regels}</ul>"
     return "<p>{m}</p>"
 wow
 
@@ -155,7 +156,7 @@ such download much req:
     such id = req["params"]["id"]
     such b = bijlagen.zoek(bijlagen.alle(store), id)
     if b == none:
-        return http.tekst_response(404, "bijlage niet gevonden")
+        return http.tekst_response(404, meldingen.BIJLAGE_NIET_GEVONDEN)
     such data = store.laad_bestand(b["pad"])
     return http.download_response(b["bestandsnaam_origineel"], b["mime"], data)
 wow

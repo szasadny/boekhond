@@ -3,6 +3,7 @@ so btw
 so aangifte
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../store/collectie.doge"
 
 such netto_per_rekening much posten, van, tot:
     such saldi = {}
@@ -34,7 +35,7 @@ such omzet_per_maand much store, j:
     while i < 12:
         per.append(dec("0"))
         very i = i + 1
-    for p in store.laad("journaal", []):
+    for p in store.laad(collectie.JOURNAAL, []):
         if datum.jaar(p["datum"]) != j:
             continue
         such mnd = datum.maand(p["datum"])
@@ -52,7 +53,7 @@ wow
 such winst_verlies much store, j:
     such g1 = datum.kwartaal_grenzen(j, 1)
     such g4 = datum.kwartaal_grenzen(j, 4)
-    such saldi = netto_per_rekening(store.laad("journaal", []), datum.sleutel(g1[0]), datum.sleutel(g4[1]))
+    such saldi = netto_per_rekening(store.laad(collectie.JOURNAAL, []), datum.sleutel(g1[0]), datum.sleutel(g4[1]))
     such m = rek_map(store)
     such omzet = []
     such kosten = []
@@ -79,7 +80,7 @@ wow
 such balans much store, j:
     such g = datum.kwartaal_grenzen(j, 4)
     such eind = g[1]
-    such saldi = netto_per_rekening(store.laad("journaal", []), 0, datum.sleutel(eind))
+    such saldi = netto_per_rekening(store.laad(collectie.JOURNAAL, []), 0, datum.sleutel(eind))
     such m = rek_map(store)
     such activa = []
     such passiva = []
@@ -118,7 +119,7 @@ wow
 
 # Via aangifte.cijfers, zodat ingediende kwartalen hun bevroren snapshot tonen.
 such jaaroverzicht much store, j:
-    such posten = store.laad("journaal", [])
+    such posten = store.laad(collectie.JOURNAAL, [])
     such kwartalen = []
     such jaar_saldo = 0
     such kw = 1

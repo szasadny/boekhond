@@ -2,6 +2,7 @@ so fetch
 so dson
 so strings
 so fixtures
+so fakes
 
 such test_bewaar_en_laad:
     such s = fixtures.kale_store("data")
@@ -84,6 +85,36 @@ such test_commit_alle_een_write_audit_per_event:
     such regels = strings.split(strings.trim(fetch.read(fetch.join(s.dir, "audit.dsonl"))), "\n")
     amaze len(regels) == 2
     amaze dson.parse(regels[1])["id"] == "p-2"
+    fixtures.schoon("data")
+wow
+
+such test_klok_geeft_vandaag_en_stempel:
+    # 23:30 UTC is in de zomer al de volgende dag in Amsterdam.
+    such s = fixtures.kale_store("data", fakes.VasteKlok("2026-07-15T23:30:00Z"))
+    amaze s.vandaag() == "2026-07-16"
+    amaze s.stempel() == "2026-07-15T23:30:00Z"
+    s.audit("aangemaakt", "boeking", "b-1", {})
+    amaze dson.parse(strings.trim(s.laad_audit()))["ts"] == "2026-07-15T23:30:00Z"
+    fixtures.schoon("data")
+wow
+
+such test_lees_geeft_lege_default_per_collectie:
+    such s = fixtures.kale_store("data")
+    amaze s.lees("journaal") == []
+    amaze s.lees("tellers") == {}
+    such lijst = s.lees("journaal")
+    lijst.append(1)
+    amaze s.lees("journaal") == []
+    s.bewaar("journaal", [1, 2])
+    amaze s.lees("journaal") == [1, 2]
+    fixtures.schoon("data")
+wow
+
+such test_bestaat:
+    such s = fixtures.kale_store("data")
+    amaze not s.bestaat("journaal")
+    s.bewaar("journaal", [])
+    amaze s.bestaat("journaal")
     fixtures.schoon("data")
 wow
 wow

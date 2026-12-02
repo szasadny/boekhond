@@ -1,0 +1,75 @@
+so hunt
+so strings
+so broncode
+
+so MELDINGEN = "app/core/meldingen.doge"
+so CONSTANTE_PATROON = "^so +([A-Za-z_][A-Za-z0-9_]*) *="
+so GEBRUIK_PATROON = "\\bmeldingen\\.[A-Za-z_][A-Za-z0-9_]*"
+
+such sjabloon_van much code_regels:
+    such delen = []
+    for r in code_regels:
+        for l in broncode.strings_van(r[1])["literals"]:
+            delen.append(l)
+    return strings.join(delen, "")
+wow
+
+# Per melding de tekst; een {…}-gat wordt "{}", zodat parameternamen niet meetellen.
+such meldingen_van much regels:
+    such code = broncode.code_regels(regels)
+    such uit = []
+    for r in code:
+        such g = hunt.groups(CONSTANTE_PATROON, r[1])
+        if g != none:
+            uit.append([g[1], sjabloon_van([r])])
+    for f in broncode.functies_van(regels):
+        if not f["top"]:
+            continue
+        such romp = []
+        for r in code:
+            if r[0] > f["start"] and r[0] < f["eind"]:
+                romp.append(r)
+        uit.append([f["naam"], sjabloon_van(romp)])
+    return uit
+wow
+
+such dubbele_fouten much meldingen:
+    such gezien = {}
+    such fouten = []
+    for m in meldingen:
+        if gezien.has(m[1]):
+            fouten.append("Dubbele melding: {m[0]} en {gezien[m[1]]} hebben dezelfde tekst \"{m[1]}\"; gebruik er één.")
+        else:
+            gezien[m[1]] = m[0]
+    return fouten
+wow
+
+such gebruikte_namen:
+    such uit = {}
+    for pad in broncode.doge_bronnen():
+        if pad == MELDINGEN:
+            continue
+        for r in broncode.code_regels(broncode.regels(pad)):
+            for t in hunt.find_all(GEBRUIK_PATROON, broncode.strings_van(r[1])["code"]):
+                uit[t[len("meldingen."):]] = true
+    return uit
+wow
+
+such test_meldingen_uniek_en_gebruikt:
+    such meldingen = meldingen_van(broncode.regels(MELDINGEN))
+    such fouten = dubbele_fouten(meldingen)
+    such gebruikt = gebruikte_namen()
+    for m in meldingen:
+        if not gebruikt.has(m[0]):
+            fouten.append("Ongebruikte melding: meldingen.{m[0]} komt nergens in app/, web/, lib/ of main.doge voor; gebruik of verwijder haar.")
+    broncode.rapport(fouten)
+wow
+
+such test_meldingen_dubbel_ondanks_andere_parameternaam:
+    such regels = ["so A = \"vast\"", "such x much n:", "    return \"onbekend: \{n}\"", "wow", "such y much nr:", "    return \"onbekend: \{nr}\"", "wow"]
+    such meldingen = meldingen_van(regels)
+    amaze meldingen == [["A", "vast"], ["x", "onbekend: \{}"], ["y", "onbekend: \{}"]]
+    amaze len(dubbele_fouten(meldingen)) == 1
+wow
+
+wow

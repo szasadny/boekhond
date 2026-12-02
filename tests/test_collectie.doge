@@ -1,0 +1,37 @@
+so "../app/store/collectie.doge"
+
+such leeg_melding much naam:
+    pls
+        collectie.leeg(naam)
+    oh no err!
+        return err.message
+    return ""
+wow
+
+such test_leeg_per_collectie:
+    such gevallen = [[collectie.TELLERS, {}], [collectie.INSTELLINGEN, {}], [collectie.REKENINGEN, []], [collectie.TERUGKEREND, []]]
+    gevallen = gevallen + [[collectie.AANGIFTEN, []], [collectie.JOURNAAL, []], [collectie.BIJLAGEN, []]]
+    for g in gevallen:
+        amaze collectie.leeg(g[0]) == g[1], g[0]
+wow
+
+such test_leeg_geeft_verse_kopie:
+    such a = collectie.leeg(collectie.JOURNAAL)
+    a.append(1)
+    amaze collectie.leeg(collectie.JOURNAAL) == []
+wow
+
+such test_leeg_onbekende_collectie_bonkt:
+    amaze leeg_melding("proef") == "onbekende collectie: proef"
+wow
+
+such test_namen_ongewijzigd:
+    amaze collectie.ALLE == ["tellers", "instellingen", "rekeningen", "terugkerend", "aangiften", "journaal", "bijlagen"]
+wow
+
+such test_administratie_wordt_als_laatste_geschreven:
+    such n = len(collectie.ADMINISTRATIE)
+    amaze collectie.ALLE[len(collectie.ALLE) - n:] == collectie.ADMINISTRATIE
+    amaze collectie.ADMINISTRATIE == [collectie.TERUGKEREND, collectie.AANGIFTEN, collectie.JOURNAAL, collectie.BIJLAGEN]
+wow
+wow

@@ -7,6 +7,8 @@ so "../../lib/geld.doge"
 so "../services/aangifte.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
+so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
 so LINKS = [["/", "Overzicht"], ["/journaal", "Journaal"], ["/terugkerend", "Kosten"], ["/mollie", "Inkomsten"], ["/aangifte", "Aangifte"], ["/rapporten/balans", "Rapporten"], ["/rekeningen", "Rekeningen"], ["/inbox", "Inbox"], ["/overdracht", "Export/import"]]
 
@@ -34,7 +36,7 @@ wow
 
 # Alleen een bonk is een melding voor de gebruiker; elke andere fout hoort in de 500 van de request-loop.
 such domeinfout much err:
-    if err.type != "Bonk":
+    if not fouten.is_domein(err):
         bonk err
     return fout(err.message)
 wow
@@ -125,9 +127,9 @@ such bedrag_str much rauw:
 wow
 
 such boek_samenvatting much geboekt, geweigerd:
-    such uit = "1 post geboekt" if geboekt == 1 else "{geboekt} posten geboekt"
+    such uit = meldingen.EEN_POST_GEBOEKT if geboekt == 1 else meldingen.posten_geboekt(geboekt)
     if geweigerd > 0:
-        very uit = uit + ", {geweigerd} geweigerd"
+        very uit = uit + meldingen.en_geweigerd(geweigerd)
     return uit + "."
 wow
 

@@ -74,11 +74,11 @@ doge.toml               # manifest, entry = main.doge ([dependencies] header req
 package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs → static/js/; dogescript library-API)
 main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups)
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
-app/core/               # config.doge (only env.get, non-secret defaults), paden.doge (every route path + builders)
+app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties, fouten
 web/                    # generic HTTP micro-framework (HTTP/1.1 parse, router, forms, multipart, html escaping, herkomst, static; never imports app/)
 app/handlers/           # one <resource>_h.doge per resource + weergave.doge (shared view helpers); _h avoids the service-import name clash
 app/services/           # business logic: btw, journaal, rekeningen, bijlagen, mollie, wisselkoers, aangifte, rapporten, terugkerend, overdracht
-app/store/              # store.doge (atomic DSON + audit), one load/save per collection
+app/store/              # store.doge (atomic DSON + audit, injected clock), collectie.doge (collection names + empty defaults)
 lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten
 static/djs/ , static/js/, static/   # Dogescript source, compiled output (gitignored), css/favicon
 tests/                  # doge test, mirrors app/: test_<module>.doge; shared fixtures.doge, fakes.doge, voorbeeld_*.doge

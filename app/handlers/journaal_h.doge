@@ -12,6 +12,7 @@ so "../../lib/geld.doge"
 so "../../lib/csv.doge"
 so "../core/paden.doge"
 so weergave
+so "../core/meldingen.doge"
 
 so MEMO_RIJEN = 6
 
@@ -177,7 +178,7 @@ such detail much req:
     such posten = store.laad("journaal", [])
     such p = journaal.zoek_post(posten, req["params"]["id"])
     if p == none:
-        return http.tekst_response(404, "journaalpost niet gevonden")
+        return http.tekst_response(404, meldingen.JOURNAALPOST_NIET_GEVONDEN)
     return http.html_response(weergave.render("Journaalpost", detail_inhoud(store, posten, p)))
 wow
 
@@ -296,7 +297,7 @@ such bouw_regels much v:
         if deb != "" or cred != "":
             such rek = element(reks, i)
             if rek == "":
-                bonk "regel met bedrag mist een rekening"
+                bonk meldingen.REGEL_MET_BEDRAG_ZONDER_REKENING
             such code = element(btws, i)
             such bc = none
             if code != "":
@@ -329,8 +330,7 @@ such storno_inhoud much store, post_id, melding:
     such posten = store.laad("journaal", [])
     such orig = journaal.zoek_post(posten, post_id)
     if orig == none:
-        such e = html.escape(post_id)
-        return "{melding}<p>Onbekende post: {e}</p>"
+        return "{melding}<p>{meldingen.onbekende_post(html.escape(post_id))}</p>"
     such d = html.escape(orig["datum"])
     such oms = html.escape(orig["omschrijving"])
     such pid = html.escape(post_id)

@@ -4,6 +4,9 @@ so rekeningen
 so nap
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
 
 so SUPPLETIE_DREMPEL = dec("1000")
 so BALANS_TYPES = ["activa", "passiva", "eigen_vermogen"]
@@ -28,12 +31,12 @@ wow
 
 such controleer_tijdvak much j, kw, vandaag, posten:
     if kw < 1 or kw > 4:
-        bonk "ongeldig kwartaal {kw}, kies 1 t/m 4"
+        bonk meldingen.ongeldig_kwartaal(kw)
     such bereik = jaar_bereik(vandaag, posten)
     such min_j = bereik[0]
     such max_j = bereik[1]
     if j < min_j or j > max_j:
-        bonk "ongeldig jaar {j}, kies {min_j} t/m {max_j}"
+        bonk meldingen.ongeldig_jaar(j, min_j, max_j)
 wow
 
 such vind much aangiften, j, kw:
@@ -52,8 +55,8 @@ wow
 # Per oorspronkelijk ingediend tijdvak genetteerd, zodat storno plus herboeking alleen het verschil telt;
 # boven de drempel is suppletie verplicht.
 such suppletie_signaal much store, j, kw:
-    such posten = store.laad("journaal", [])
-    such aangiften = store.laad("aangiften", [])
+    such posten = store.laad(collectie.JOURNAAL, [])
+    such aangiften = store.laad(collectie.AANGIFTEN, [])
     such netto = {}
     such aantal = 0
     for p in posten:
@@ -85,20 +88,20 @@ wow
 
 # Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
 such cijfers much store, j, kw:
-    such aangiften = store.laad("aangiften", [])
+    such aangiften = store.laad(collectie.AANGIFTEN, [])
     such a = vind(aangiften, j, kw)
     if a != none and a["status"] == "ingediend":
         return {"rubrieken": a["rubrieken"], "5a": a["5a"], "5b": a["5b"], "saldo": a["saldo"], "status": "ingediend", "ingediend_op": a["ingediend_op"], "onbekend": []}
-    such r = btw.rubrieken(store.laad("journaal", []), j, kw)
+    such r = btw.rubrieken(store.laad(collectie.JOURNAAL, []), j, kw)
     return {"rubrieken": r["rubrieken"], "5a": r["5a"], "5b": r["5b"], "saldo": r["saldo"], "status": "open", "ingediend_op": none, "onbekend": r["onbekend"]}
 wow
 
 such overzicht much store, j, kw:
     such c = cijfers(store, j, kw)
     such rub = c["rubrieken"]
-    such icp = btw.grondslag_code_tijdvak(store.laad("journaal", []), j, kw, "levering_eu") > dec("0")
+    such icp = btw.grondslag_code_tijdvak(store.laad(collectie.JOURNAAL, []), j, kw, "levering_eu") > dec("0")
     such supp = suppletie_signaal(store, j, kw)
-    such posten = store.laad("journaal", [])
+    such posten = store.laad(collectie.JOURNAAL, [])
     such spec = btw.specificatie(posten, j, kw)
     such u = uitleg_uit(posten, spec)
     such ans = none if c["status"] == "ingediend" else aansluiting_uit(store, posten, j, kw, spec)
@@ -106,23 +109,23 @@ such overzicht much store, j, kw:
 wow
 
 such dien_in much store, j, kw:
-    controleer_tijdvak(j, kw, datum.vandaag(), store.laad("journaal", []))
-    such aangiften = store.laad("aangiften", [])
+    controleer_tijdvak(j, kw, datum.vandaag(), store.laad(collectie.JOURNAAL, []))
+    such aangiften = store.laad(collectie.AANGIFTEN, [])
     if is_ingediend(aangiften, j, kw):
-        bonk "tijdvak Q{kw}-{j} is al ingediend"
+        bonk meldingen.tijdvak_al_ingediend(kw, j)
     such grenzen = datum.kwartaal_grenzen(j, kw)
     if datum.sleutel(datum.vandaag()) <= datum.sleutel(grenzen[1]):
-        bonk "tijdvak Q{kw}-{j} is nog niet afgelopen"
-    such snap = btw.rubrieken(store.laad("journaal", []), j, kw)
+        bonk meldingen.tijdvak_niet_afgelopen(kw, j)
+    such snap = btw.rubrieken(store.laad(collectie.JOURNAAL, []), j, kw)
     such id = store.nieuw_id("a")
     such record = {"id": id, "jaar": j, "tijdvak": "Q{kw}", "status": "ingediend", "ingediend_op": nap.stamp(nap.now()), "rubrieken": snap["rubrieken"], "5a": snap["5a"], "5b": snap["5b"], "saldo": snap["saldo"]}
     aangiften.append(record)
-    store.commit("aangiften", aangiften, "ingediend", "aangifte", id, record)
+    store.commit(collectie.AANGIFTEN, aangiften, auditacties.INGEDIEND, "aangifte", id, record)
     return record
 wow
 
 such alle much store:
-    return store.laad("aangiften", [])
+    return store.laad(collectie.AANGIFTEN, [])
 wow
 
 # Uiterste aangifte-/betaaldatum: laatste dag van de maand ná het tijdvak (Q4 -> 31 jan volgend jaar).
@@ -142,10 +145,10 @@ wow
 # Begint bij de vroegste post, of bij het vorige kwartaal voor een nihil-aangifte;
 # lege kwartalen daartussen tellen mee.
 such openstaande_tijdvakken much store, vandaag:
-    such aangiften = store.laad("aangiften", [])
+    such aangiften = store.laad(collectie.AANGIFTEN, [])
     such hoog = kwartaal_nummer(datum.jaar(vandaag), datum.kwartaal(vandaag)) - 1
     such laag = hoog
-    such vroegste = vroegste_datum(store.laad("journaal", []))
+    such vroegste = vroegste_datum(store.laad(collectie.JOURNAAL, []))
     if vroegste != none:
         such n0 = kwartaal_nummer(datum.jaar(vroegste), datum.kwartaal(vroegste))
         if n0 < laag:
@@ -172,11 +175,11 @@ such kwartaal_nummer much j, kw:
 wow
 
 such tijdvakken much store, vandaag:
-    such aangiften = store.laad("aangiften", [])
+    such aangiften = store.laad(collectie.AANGIFTEN, [])
     such te = te_doen_tijdvak(store, vandaag)
     such laag = kwartaal_nummer(te[0], te[1])
     such hoog = kwartaal_nummer(datum.jaar(vandaag), datum.kwartaal(vandaag))
-    for p in store.laad("journaal", []):
+    for p in store.laad(collectie.JOURNAAL, []):
         such n = kwartaal_nummer(datum.jaar(p["datum"]), datum.kwartaal(p["datum"]))
         if n < laag:
             very laag = n
@@ -203,7 +206,7 @@ wow
 # "afwijkend": posten waarvan de geboekte btw niet aansluit op de btw-codes, in de praktijk
 # een memoriaalpost met een verkeerd btw-bedrag.
 such uitleg much store, j, kw:
-    such posten = store.laad("journaal", [])
+    such posten = store.laad(collectie.JOURNAAL, [])
     return uitleg_uit(posten, btw.specificatie(posten, j, kw))
 wow
 
@@ -233,7 +236,7 @@ wow
 
 # Op de cent, vóór afronding op hele euro's, zodat de toegestane euro-afronding nooit een verschil geeft.
 such aansluiting much store, j, kw:
-    such posten = store.laad("journaal", [])
+    such posten = store.laad(collectie.JOURNAAL, [])
     return aansluiting_uit(store, posten, j, kw, btw.specificatie(posten, j, kw))
 wow
 

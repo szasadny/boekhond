@@ -20,13 +20,13 @@ such schoon much naam:
         fetch.remove_dir(map(naam))
 wow
 
-such kale_store much naam:
+such kale_store much naam, klok = none:
     schoon(naam)
-    return store.Store(map(naam))
+    return store.Store(map(naam), klok)
 wow
 
-such verse_store much naam:
-    such s = kale_store(naam)
+such verse_store much naam, klok = none:
+    such s = kale_store(naam, klok)
     rekeningen.seed(s)
     return s
 wow

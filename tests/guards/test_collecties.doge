@@ -1,0 +1,38 @@
+so hunt
+so broncode
+
+so PATROON = "\\bcollectie\\.([A-Z][A-Z0-9_]*)\\b"
+so VRIJ = ["app/services/overdracht.doge"]
+# aangiften verhuist naar app/services/tijdvak.doge zodra die bestaat.
+so EIGENAAR = {
+    "JOURNAAL": "app/services/journaal.doge",
+    "AANGIFTEN": "app/services/aangifte.doge",
+    "BIJLAGEN": "app/services/bijlagen.doge",
+    "TERUGKEREND": "app/services/terugkerend.doge",
+    "REKENINGEN": "app/services/rekeningen.doge",
+    "INSTELLINGEN": "app/services/mollie.doge",
+    "TELLERS": "app/store/store.doge",
+}
+
+such mag much pad, naam:
+    return VRIJ.contains(pad) or (EIGENAAR.has(naam) and EIGENAAR[naam] == pad)
+wow
+
+such test_collecties:
+    such gevonden = {}
+    for pad in broncode.doge_bronnen():
+        for r in broncode.code_regels(broncode.regels(pad)):
+            for naam in hunt.find_all(PATROON, broncode.zonder_strings(r[1])):
+                such kaal = naam[len("collectie."):]
+                if mag(pad, kaal):
+                    continue
+                if not gevonden.has(pad):
+                    gevonden[pad] = []
+                gevonden[pad].append(naam)
+    such fouten = broncode.ratchet_set("collecties", gevonden)
+    if len(fouten) > 0:
+        fouten.insert(0, "Een collectie wordt alleen gelezen en geschreven door haar eigenaar; vraag de data op via die service.")
+    broncode.rapport(fouten)
+wow
+
+wow

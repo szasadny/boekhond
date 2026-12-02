@@ -1,4 +1,2 @@
-bonk-literal=24
 btw-literal=2
 klok=1
-naam-literal=14

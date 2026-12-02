@@ -62,7 +62,7 @@ such start:
     such cfg = config.laad()
     for melding in config.waarschuwingen(cfg):
         bark melding
-    such winkel = store.Store(cfg["data_dir"])
+    such winkel = store.Store(cfg["data_dir"], datum.Klok())
     rekeningen.seed(winkel)
     such r = routes.maak_router()
     such host = cfg["bind_host"]

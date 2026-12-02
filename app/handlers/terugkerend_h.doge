@@ -8,6 +8,7 @@ so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../core/paden.doge"
 so weergave
+so "../core/meldingen.doge"
 
 such valuta_opties:
     such o = []
@@ -83,7 +84,7 @@ such toevoegen much req:
     pls
         such dag = forms.geheel(v, "dag", none)
         if dag == none:
-            bonk "dag van de maand moet een geheel getal tussen 1 en 28 zijn"
+            bonk meldingen.DAG_GEEN_GEHEEL_GETAL
         such sjabloon = {"leverancier": forms.enkel(v, "leverancier", ""), "omschrijving": forms.enkel(v, "omschrijving", ""), "kosten_rek": forms.enkel(v, "kosten_rek", ""), "btw_code": forms.enkel(v, "btw_code", ""), "bedrag_ex": weergave.bedrag_str(forms.enkel(v, "bedrag_ex", "")), "valuta": forms.enkel(v, "valuta", "EUR"), "dag": dag, "vanaf": forms.enkel(v, "vanaf", "")}
         terugkerend.voeg_toe(store, sjabloon)
         return http.redirect("/terugkerend")
@@ -106,7 +107,7 @@ such deactiveer_bevestig much req:
     such store = req["ctx"]["store"]
     such s = terugkerend.zoek(terugkerend.alle(store), req["params"]["id"])
     if s == none:
-        return http.tekst_response(404, "onbekend kostensjabloon")
+        return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
     return http.html_response(weergave.render("Kosten", bevestig_inhoud(s)))
 wow
 
@@ -137,11 +138,11 @@ such genereer much req:
     pls
         such res = terugkerend.genereer(store, datum.vandaag(), kb)
         such samenvatting = html.escape(weergave.boek_samenvatting(res["geboekt"], len(res["fouten"])))
-        such meldingen = "<p>{samenvatting}</p>"
+        such uitvoer = "<p>{samenvatting}</p>"
         for f in res["fouten"]:
-            very meldingen = meldingen + weergave.fout(f)
+            very uitvoer = uitvoer + weergave.fout(f)
         such status = 400 if len(res["fouten"]) > 0 else 200
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, meldingen)), status)
+        return http.html_response(weergave.render("Kosten", inhoud_van(store, uitvoer)), status)
     oh no err!
         return http.html_response(weergave.render("Kosten", inhoud_van(store, weergave.domeinfout(err))), 400)
 wow

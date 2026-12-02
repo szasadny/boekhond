@@ -1,4 +1,2 @@
-bonk-literal=9
 btw-literal=4
 http-client=1
-naam-literal=12

@@ -4,6 +4,7 @@ so "../../web/multipart.doge"
 so "../services/overdracht.doge"
 so "../../lib/datum.doge"
 so weergave
+so "../core/meldingen.doge"
 
 # Het uploadveld heet bewust niet "bestand": boekhond.js checkt dat veld op de
 # bijlagen-allow-list en zou een .json weigeren.
@@ -45,7 +46,7 @@ such import_melding much aantallen:
     such b = aantallen["bijlagen"]
     such t = aantallen["terugkerend"]
     such a = aantallen["aangiften"]
-    return "<p>Import geslaagd: {j} journaalposten, {b} bijlagen, {t} kostensjablonen, {a} aangiften.</p>"
+    return "<p>{meldingen.import_geslaagd(j, b, t, a)}</p>"
 wow
 
 such importeer much req:
@@ -53,16 +54,16 @@ such importeer much req:
     such melding = ""
     pls
         if not req["headers"].has("content-type") or len(req["body"]) == 0:
-            bonk "geen exportbestand geüpload"
+            bonk meldingen.GEEN_EXPORTBESTAND
         such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
         such p = multipart.parse(req["body"], grens)
         if len(p["bestanden"]) == 0:
-            bonk "geen exportbestand geüpload"
+            bonk meldingen.GEEN_EXPORTBESTAND
         such tekst = ""
         pls
             very tekst = p["bestanden"][0]["data"].decode()
         oh no err!
-            bonk "geen geldige export: geen tekstbestand"
+            bonk meldingen.EXPORT_GEEN_TEKSTBESTAND
         very melding = import_melding(overdracht.importeer(store, tekst))
     oh no err!
         return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.domeinfout(err))), 400)

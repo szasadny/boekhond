@@ -302,9 +302,9 @@ such test_scan_negeert_dotfiles:
 wow
 
 such test_scan_samenvatting:
-    amaze bijlagen.scan_samenvatting({"geimporteerd": 2, "overgeslagen": []}) == "2 geimporteerd"
+    amaze bijlagen.scan_samenvatting({"geimporteerd": 2, "overgeslagen": []}) == "2 geïmporteerd"
     such res = {"geimporteerd": 0, "overgeslagen": [{"naam": "a.exe", "reden": "bestandstype niet toegestaan: exe"}, {"naam": "b.pdf", "reden": "leeg bestand"}]}
-    amaze bijlagen.scan_samenvatting(res) == "0 geimporteerd, 2 overgeslagen: a.exe (bestandstype niet toegestaan: exe), b.pdf (leeg bestand)"
+    amaze bijlagen.scan_samenvatting(res) == "0 geïmporteerd, 2 overgeslagen: a.exe (bestandstype niet toegestaan: exe), b.pdf (leeg bestand)"
 wow
 
 such test_scan_zonder_map:

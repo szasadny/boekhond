@@ -1,0 +1,17 @@
+# audit.dsonl is append-only: een waarde hier wordt nooit hernoemd.
+so AANGEMAAKT = "aangemaakt"
+so GEACTIVEERD = "geactiveerd"
+so GEDEACTIVEERD = "gedeactiveerd"
+so GESEED = "geseed"
+so GEUPLOAD = "geupload"
+so GEKOPPELD = "gekoppeld"
+so BIJLAGE_GEKOPPELD = "bijlage_gekoppeld"
+so INGEDIEND = "ingediend"
+so GEIMPORTEERD = "geimporteerd"
+so IMPORT_OVERGESLAGEN = "import-overgeslagen"
+so TERUGKEREND_MISLUKT = "terugkerend-mislukt"
+so MOLLIE_SYNC = "mollie-sync"
+so MOLLIE_GEWEIGERD = "mollie-geweigerd"
+so MOLLIE_MISLUKT = "mollie-mislukt"
+so MOLLIE_AFGEHANDELD = "mollie-afgehandeld"
+wow

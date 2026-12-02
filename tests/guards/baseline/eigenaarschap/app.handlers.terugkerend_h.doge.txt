@@ -1,3 +1,2 @@
-bonk-literal=1
 html-tag=14
 pad=5

@@ -4,6 +4,10 @@ so btw
 so wisselkoers
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
 # Idempotent per sjabloon+maand via terugkerend_sleutel. Een niet-EUR sjabloon wordt bij het boeken
 # omgerekend met een live koers; koers + vreemd bedrag gaan als audit-metadata mee op de post.
@@ -16,7 +20,7 @@ such valuta_van much s:
 wow
 
 such alle much store:
-    return store.laad("terugkerend", [])
+    return store.laad(collectie.TERUGKEREND, [])
 wow
 
 such zoek much lijst, id:
@@ -46,52 +50,52 @@ such voeg_toe much store, sjabloon:
     such code = journaal.inkoop_btw_code(rek_lijst, sjabloon["kosten_rek"], sjabloon["btw_code"])
     sjabloon["btw_code"] = code
     if not btw.bestaat(code):
-        bonk "onbekende btw-code: {code}"
+        bonk meldingen.onbekende_btw_code(code)
     if btw.info(code)["soort"] != "inkoop":
-        bonk "btw-code {code} hoort bij verkoop, terugkerende kosten vragen een inkoop-code"
+        bonk meldingen.verkoopcode_op_sjabloon(code)
     if geld.waarde(sjabloon["bedrag_ex"]) <= dec("0"):
-        bonk "bedrag moet groter dan nul zijn"
+        bonk meldingen.BEDRAG_NIET_POSITIEF
     such dag = sjabloon["dag"]
     if dag < 1 or dag > 28:
-        bonk "dag van de maand moet tussen 1 en 28 liggen"
+        bonk meldingen.DAG_BUITEN_BEREIK
     if not geldige_maand(sjabloon["vanaf"]):
         such vf = sjabloon["vanaf"]
-        bonk "ongeldige vanaf-maand (JJJJ-MM): {vf}"
+        bonk meldingen.ongeldige_vanaf_maand(vf)
     such val = valuta_van(sjabloon)
     if not wisselkoers.VALUTA.contains(val):
-        bonk "onbekende valuta: {val}"
+        bonk meldingen.onbekende_valuta(val)
     sjabloon["valuta"] = val
-    such lijst = store.laad("terugkerend", [])
+    such lijst = store.laad(collectie.TERUGKEREND, [])
     such id = store.nieuw_id("s")
     sjabloon["id"] = id
     sjabloon["actief"] = true
     lijst.append(sjabloon)
-    store.commit("terugkerend", lijst, "aangemaakt", "kostensjabloon", id, sjabloon)
+    store.commit(collectie.TERUGKEREND, lijst, auditacties.AANGEMAAKT, "kostensjabloon", id, sjabloon)
     return sjabloon
 wow
 
 # Nooit verwijderen (bewaarplicht): deactiveren bewaart de historie.
 such deactiveer much store, id:
-    such lijst = store.laad("terugkerend", [])
+    such lijst = store.laad(collectie.TERUGKEREND, [])
     such s = zoek(lijst, id)
     if s == none:
-        bonk "onbekend kostensjabloon: {id}"
+        bonk meldingen.onbekend_kostensjabloon(id)
     s["actief"] = false
-    store.commit("terugkerend", lijst, "gedeactiveerd", "kostensjabloon", id, s)
+    store.commit(collectie.TERUGKEREND, lijst, auditacties.GEDEACTIVEERD, "kostensjabloon", id, s)
 wow
 
 # Geen dubbele boeking na heractiveren: genereer slaat een al geboekte sjabloon+maand over.
 such activeer much store, id:
-    such lijst = store.laad("terugkerend", [])
+    such lijst = store.laad(collectie.TERUGKEREND, [])
     such s = zoek(lijst, id)
     if s == none:
-        bonk "onbekend kostensjabloon: {id}"
+        bonk meldingen.onbekend_kostensjabloon(id)
     such rek = rekeningen.zoek(rekeningen.alle(store), s["kosten_rek"])
     if rek == none or not rek["actief"]:
         such nr = s["kosten_rek"]
-        bonk "kostenrekening {nr} is inactief, activeer die eerst"
+        bonk meldingen.kostenrekening_eerst_activeren(nr)
     s["actief"] = true
-    store.commit("terugkerend", lijst, "geactiveerd", "kostensjabloon", id, s)
+    store.commit(collectie.TERUGKEREND, lijst, auditacties.GEACTIVEERD, "kostensjabloon", id, s)
 wow
 
 # Alleen de lopende maand, geen backfill. Een koersfout of geweigerde post gaat naar fouten en
@@ -102,8 +106,8 @@ such genereer much store, vandaag, koersbron:
     such gezien = journaal.geboekte_sleutels(store, "terugkerend_sleutel")
     such geboekt = 0
     such overgeslagen = 0
-    such fouten = []
-    for s in store.laad("terugkerend", []):
+    such foutregels = []
+    for s in store.laad(collectie.TERUGKEREND, []):
         such sid = s["id"]
         such sleutel = "{sid}-{maand}"
         if not s["actief"] or maand < s["vanaf"] or dagnu < s["dag"] or gezien.contains(sleutel):
@@ -115,13 +119,13 @@ such genereer much store, vandaag, koersbron:
         such meta = none
         if val != "EUR":
             if koersbron == none:
-                fouten.append("{val}-sjabloon {oms}: geen WISE_API_TOKEN ingesteld, niet geboekt")
+                foutregels.append(meldingen.sjabloon_zonder_wise_token(val, oms))
                 continue
             such k = none
             pls
                 very k = koersbron.koers(val, "EUR")
             oh no err!
-                fouten.append("{val}-sjabloon {oms}: koers ophalen mislukt ({err.message}), niet geboekt")
+                foutregels.append(meldingen.sjabloon_koers_mislukt(val, oms, err.message))
                 continue
             such vreemd = geld.rond2(dec(s["bedrag_ex"]))
             very bedrag_eur = wisselkoers.omreken(vreemd, k["koers"])
@@ -137,13 +141,13 @@ such genereer much store, vandaag, koersbron:
         pls
             journaal.bewaar(store, post)
         oh no err!
-            if err.type != "Bonk":
+            if not fouten.is_domein(err):
                 bonk err
-            store.audit("terugkerend-mislukt", "kostensjabloon", sid, {"reden": err.message})
-            fouten.append("sjabloon {oms}: boeken geweigerd ({err.message}), niet geboekt")
+            store.audit(auditacties.TERUGKEREND_MISLUKT, "kostensjabloon", sid, {"reden": err.message})
+            foutregels.append(meldingen.sjabloon_geweigerd(oms, err.message))
             continue
         gezien.append(sleutel)
         very geboekt = geboekt + 1
-    return {"geboekt": geboekt, "overgeslagen": overgeslagen, "fouten": fouten}
+    return {"geboekt": geboekt, "overgeslagen": overgeslagen, "fouten": foutregels}
 wow
 wow

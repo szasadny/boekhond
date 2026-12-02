@@ -1,0 +1,303 @@
+so REKENINGNUMMER_VERPLICHT = "rekeningnummer is verplicht"
+so REKENINGNUMMER_ALLEEN_CIJFERS = "rekeningnummer mag alleen cijfers bevatten"
+so REKENINGNAAM_VERPLICHT = "rekeningnaam is verplicht"
+so ONBEKENDE_REKENING = "onbekende rekening"
+so REGEL_ZONDER_REKENING = "regel zonder rekening"
+so REGEL_MET_BEDRAG_ZONDER_REKENING = "regel met bedrag mist een rekening"
+so TE_WEINIG_REGELS = "een journaalpost heeft minstens twee regels"
+so POST_BALANCEERT_NIET = "post balanceert niet: som(debet) != som(credit)"
+so POST_ZONDER_BEDRAG = "een journaalpost moet een bedrag groter dan nul hebben"
+so KIES_KOSTENREKENING = "kies een kostenrekening"
+so PRIVEGEBRUIK_ALLEEN_IN_Q4 = "privégebruik-correctie hoort in Q4 (laatste aangifte van het jaar)"
+so GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF = "grondslag privégebruik moet groter zijn dan 0"
+so JOURNAALPOST_NIET_GEVONDEN = "journaalpost niet gevonden"
+so EEN_POST_GEBOEKT = "1 post geboekt"
+so GEEN_MULTIPART_UPLOAD = "geen multipart-upload"
+so KIES_BESTAND = "kies een bestand"
+so LEEG_BESTAND = "leeg bestand"
+so BESTAND_NIET_TE_VERWERKEN = "bestand niet te verwerken"
+so BIJLAGE_NIET_GEVONDEN = "bijlage niet gevonden"
+so BEDRAG_NIET_POSITIEF = "bedrag moet groter dan nul zijn"
+so DAG_BUITEN_BEREIK = "dag van de maand moet tussen 1 en 28 liggen"
+so DAG_GEEN_GEHEEL_GETAL = "dag van de maand moet een geheel getal tussen 1 en 28 zijn"
+so ONBEKEND_KOSTENSJABLOON = "onbekend kostensjabloon"
+so GEEN_MOLLIE_KEY = "geen MOLLIE_API_KEY geconfigureerd"
+so MOLLIE_ONBEREIKBAAR = "Mollie is niet bereikbaar"
+so MOLLIE_ONGELDIG_ANTWOORD = "ongeldig antwoord van Mollie"
+so MOLLIE_ID_OF_STATUS_ONTBREEKT = "ongeldig antwoord van Mollie: id of status ontbreekt"
+so ONBEKEND_SOORT_MOLLIE_ITEM = "onbekend soort Mollie-item"
+so ONGELDIG_MOLLIE_ID = "ongeldig Mollie-id"
+so WISE_ONBEREIKBAAR = "Wise is niet bereikbaar"
+so WISE_GEEN_KOERS = "geen koers gevonden in het Wise-antwoord"
+so EXPORT_GEEN_JSON = "geen geldige export: geen JSON"
+so EXPORT_GEEN_TEKSTBESTAND = "geen geldige export: geen tekstbestand"
+so GEEN_BOEKHOND_EXPORT = "geen Boekhond-export"
+so GEEN_EXPORTBESTAND = "geen exportbestand geüpload"
+so INSTANCE_NIET_LEEG = "deze instance heeft al een administratie; importeren kan alleen op een lege instance"
+so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
+
+such onbekende_btw_code much code:
+    return "onbekende btw-code: {code}"
+wow
+
+such verkeerde_btw_soort much code, code_soort, soort:
+    return "btw-code {code} hoort bij {code_soort}, deze boeking vraagt een {soort}-code"
+wow
+
+such verkoopcode_op_sjabloon much code:
+    return "btw-code {code} hoort bij verkoop, terugkerende kosten vragen een inkoop-code"
+wow
+
+such onbekende_rekening much nummer:
+    return "onbekende rekening: {nummer}"
+wow
+
+such onbekende_kostenrekening much nummer:
+    return "onbekende kostenrekening: {nummer}"
+wow
+
+such kostenrekening_inactief much nummer:
+    return "kostenrekening is inactief: {nummer}"
+wow
+
+such geen_kostenrekening much nummer:
+    return "rekening {nummer} is geen kostenrekening"
+wow
+
+such onbekend_rekeningtype much rekeningtype:
+    return "onbekend rekeningtype: {rekeningtype}"
+wow
+
+such rekeningnummer_bestaat much nummer:
+    return "rekeningnummer bestaat al: {nummer}"
+wow
+
+such systeemrekening much nummer:
+    return "rekening {nummer} kan niet gedeactiveerd worden: de app boekt hier zelf op"
+wow
+
+such rekening_in_sjabloon much nummer, omschrijving:
+    return "rekening {nummer} wordt nog gebruikt door kostensjabloon {omschrijving}, deactiveer dat sjabloon eerst"
+wow
+
+such rekening_inactief much nummer:
+    return "rekening is inactief: {nummer}"
+wow
+
+such een_bedrag_per_regel much nummer:
+    return "regel op rekening {nummer} moet precies één bedrag hebben: debet of credit"
+wow
+
+such negatief_bedrag much nummer:
+    return "negatief bedrag op rekening {nummer}"
+wow
+
+such bedrag_te_groot much nummer, maximum:
+    return "bedrag op rekening {nummer} is te groot (maximaal {maximum})"
+wow
+
+such ongeldig_btw_bedrag much nummer:
+    return "ongeldig btw-bedrag op rekening {nummer}"
+wow
+
+such boekdatum_te_ver much d:
+    return "boekdatum {d} ligt meer dan een jaar in de toekomst"
+wow
+
+such tijdvak_vergrendeld much kw, j:
+    return "tijdvak Q{kw}-{j} is ingediend en vergrendeld"
+wow
+
+such onbekende_journaalpost much id:
+    return "onbekende journaalpost: {id}"
+wow
+
+such post_niet_in_ingediend_tijdvak much id:
+    return "post {id} valt niet in een ingediend tijdvak"
+wow
+
+such kies_btw_code much nummer:
+    return "kies een btw-code: rekening {nummer} heeft geen standaard-btw-code"
+wow
+
+such prive_als_tegenrekening much nummer:
+    return "kies een tegenrekening, niet de privérekening {nummer} zelf"
+wow
+
+such posten_geboekt much n:
+    return "{n} posten geboekt"
+wow
+
+such en_geweigerd much n:
+    return ", {n} geweigerd"
+wow
+
+such storno_van_storno much id, van:
+    return "post {id} is zelf een storno van {van} en kan niet gestorneerd worden"
+wow
+
+such storno_van_refund much id:
+    return "post {id} is een Mollie-refund en kan niet gestorneerd worden"
+wow
+
+such al_gestorneerd much id, storno_id:
+    return "post {id} is al gestorneerd door {storno_id}"
+wow
+
+such al_terugbetaald much id, refund_id:
+    return "post {id} is al deels of geheel terugbetaald via refund-post {refund_id} en kan niet gestorneerd worden"
+wow
+
+such onbekende_post much id:
+    return "Onbekende post: {id}"
+wow
+
+such ongeldig_kwartaal much kw:
+    return "ongeldig kwartaal {kw}, kies 1 t/m 4"
+wow
+
+such ongeldig_jaar much j, min_j, max_j:
+    return "ongeldig jaar {j}, kies {min_j} t/m {max_j}"
+wow
+
+such tijdvak_al_ingediend much kw, j:
+    return "tijdvak Q{kw}-{j} is al ingediend"
+wow
+
+such tijdvak_niet_afgelopen much kw, j:
+    return "tijdvak Q{kw}-{j} is nog niet afgelopen"
+wow
+
+such bestandstype_niet_toegestaan much ext:
+    return "bestandstype niet toegestaan: {ext}"
+wow
+
+such bestand_te_groot much grootte, max_bytes:
+    return "bestand te groot: {grootte} bytes (max {max_bytes})"
+wow
+
+such ongeldige_inhoud much ext:
+    return "inhoud is geen geldig {ext}-bestand"
+wow
+
+such onbekende_bijlage much id:
+    return "onbekende bijlage: {id}"
+wow
+
+such bijlage_al_gekoppeld much id, post_id:
+    return "bijlage {id} is al gekoppeld aan {post_id}"
+wow
+
+such aantal_geimporteerd much n:
+    return "{n} geïmporteerd"
+wow
+
+such en_overgeslagen much n:
+    return ", {n} overgeslagen"
+wow
+
+such ongeldige_vanaf_maand much maand:
+    return "ongeldige vanaf-maand (JJJJ-MM): {maand}"
+wow
+
+such onbekende_valuta much valuta:
+    return "onbekende valuta: {valuta}"
+wow
+
+such onbekend_kostensjabloon much id:
+    return "onbekend kostensjabloon: {id}"
+wow
+
+such kostenrekening_eerst_activeren much nummer:
+    return "kostenrekening {nummer} is inactief, activeer die eerst"
+wow
+
+such sjabloon_zonder_wise_token much valuta, omschrijving:
+    return "{valuta}-sjabloon {omschrijving}: geen WISE_API_TOKEN ingesteld, niet geboekt"
+wow
+
+such sjabloon_koers_mislukt much valuta, omschrijving, reden:
+    return "{valuta}-sjabloon {omschrijving}: koers ophalen mislukt ({reden}), niet geboekt"
+wow
+
+such sjabloon_geweigerd much omschrijving, reden:
+    return "sjabloon {omschrijving}: boeken geweigerd ({reden}), niet geboekt"
+wow
+
+such mollie_status much status:
+    return "Mollie API gaf status {status}"
+wow
+
+such mollie_te_veel_paginas much soort, max_paginas:
+    return "Mollie {soort}: meer dan {max_paginas} pagina's, sync afgebroken"
+wow
+
+such mollie_payment_valuta much bedrag, valuta:
+    return "Mollie-payment in {bedrag} niet geboekt, alleen {valuta}"
+wow
+
+such mollie_refund_valuta much bedrag, valuta:
+    return "Mollie-refund in {bedrag} niet geboekt, alleen {valuta}"
+wow
+
+such mollie_veld_ongeldig much veld:
+    return "ongeldig antwoord van Mollie: {veld} ontbreekt of is ongeldig"
+wow
+
+such mollie_verschoven much ids:
+    return "Eigen tijdvak al ingediend, geboekt in het open tijdvak: {ids}."
+wow
+
+such mollie_vergrendeld much ids:
+    return "Niet geboekt, ook het huidige tijdvak is ingediend: {ids}."
+wow
+
+such mollie_niet_in_eur much ids:
+    return "Niet geboekt, bedrag niet in EUR: {ids}."
+wow
+
+such mollie_post_geweigerd much ids:
+    return "Niet geboekt, post geweigerd: {ids}."
+wow
+
+such wise_status much status:
+    return "Wise API gaf status {status}"
+wow
+
+such ongeldige_koers much koers:
+    return "ongeldige koers in het Wise-antwoord: {koers}"
+wow
+
+such onbekende_exportversie much versie:
+    return "onbekende exportversie: {versie}"
+wow
+
+such onbekende_collectie_in_export much naam:
+    return "onbekende collectie in export: {naam}"
+wow
+
+such export_post_balanceert_niet much id:
+    return "journaalpost {id} balanceert niet"
+wow
+
+such ongeldig_bijlage_pad much id:
+    return "ongeldig bijlage-pad bij {id}"
+wow
+
+such bijlagebestand_ontbreekt much id:
+    return "bestand ontbreekt voor bijlage {id}"
+wow
+
+such bijlagebestand_verkeerde_grootte much id:
+    return "bestand van bijlage {id} heeft niet de verwachte grootte"
+wow
+
+such export_ongeldig much reden:
+    return "export ongeldig: {reden}"
+wow
+
+such import_geslaagd much journaal, bijlagen, sjablonen, aangiften:
+    return "Import geslaagd: {journaal} journaalposten, {bijlagen} bijlagen, {sjablonen} kostensjablonen, {aangiften} aangiften."
+wow
+
+wow

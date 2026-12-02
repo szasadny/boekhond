@@ -1,0 +1,21 @@
+so "../app/core/fouten.doge"
+so fixtures
+
+such bonkt:
+    bonk "kapot"
+wow
+
+such sleutel_ontbreekt:
+    such d = {}
+    return d["x"]
+wow
+
+such test_bonk_is_domeinfout:
+    amaze fouten.is_domein(fixtures.vang(bonkt))
+wow
+
+such test_andere_fout_is_geen_domeinfout:
+    amaze not fouten.is_domein(fixtures.vang(sleutel_ontbreekt))
+wow
+
+wow

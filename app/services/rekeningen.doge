@@ -1,6 +1,9 @@
 so btw
 so hunt
 so strings
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
 
 so REK_PRIVE = "0900"
 so REK_BANK = "1100"
@@ -39,15 +42,15 @@ so STANDAARD = [
 so TYPES = ["activa", "passiva", "eigen_vermogen", "omzet", "kosten"]
 
 such seed much store:
-    such huidig = store.laad("rekeningen", [])
+    such huidig = store.laad(collectie.REKENINGEN, [])
     if len(huidig) > 0:
         return huidig
-    store.commit("rekeningen", STANDAARD, "geseed", "rekeningen", "*", {"aantal": len(STANDAARD)})
+    store.commit(collectie.REKENINGEN, STANDAARD, auditacties.GESEED, "rekeningen", "*", {"aantal": len(STANDAARD)})
     return STANDAARD
 wow
 
 such alle much store:
-    return store.laad("rekeningen", STANDAARD)
+    return store.laad(collectie.REKENINGEN, STANDAARD)
 wow
 
 such zoek much lijst, nummer:
@@ -60,61 +63,61 @@ wow
 such kostenrekening much lijst, nummer:
     such rek = zoek(lijst, nummer)
     if rek == none:
-        bonk "onbekende kostenrekening: {nummer}"
+        bonk meldingen.onbekende_kostenrekening(nummer)
     if not rek["actief"]:
-        bonk "kostenrekening is inactief: {nummer}"
+        bonk meldingen.kostenrekening_inactief(nummer)
     if rek["type"] != "kosten":
-        bonk "rekening {nummer} is geen kostenrekening"
+        bonk meldingen.geen_kostenrekening(nummer)
     return rek
 wow
 
 such voeg_toe much store, invoer:
     such rekening = {"nummer": strings.trim(invoer["nummer"]), "naam": strings.trim(invoer["naam"]), "type": invoer["type"], "btw_code": invoer["btw_code"], "actief": true}
     if rekening["nummer"] == "":
-        bonk "rekeningnummer is verplicht"
+        bonk meldingen.REKENINGNUMMER_VERPLICHT
     # Het nummer staat in URL-paden (/rekeningen/{nummer}/deactiveer).
     if not hunt.test("^[0-9]+$", rekening["nummer"]):
-        bonk "rekeningnummer mag alleen cijfers bevatten"
+        bonk meldingen.REKENINGNUMMER_ALLEEN_CIJFERS
     if rekening["naam"] == "":
-        bonk "rekeningnaam is verplicht"
+        bonk meldingen.REKENINGNAAM_VERPLICHT
     if not TYPES.contains(rekening["type"]):
         such t = rekening["type"]
-        bonk "onbekend rekeningtype: {t}"
-    such lijst = store.laad("rekeningen", [])
+        bonk meldingen.onbekend_rekeningtype(t)
+    such lijst = store.laad(collectie.REKENINGEN, [])
     if zoek(lijst, rekening["nummer"]) != none:
         such n = rekening["nummer"]
-        bonk "rekeningnummer bestaat al: {n}"
+        bonk meldingen.rekeningnummer_bestaat(n)
     if rekening["btw_code"] != none and not btw.bestaat(rekening["btw_code"]):
         such c = rekening["btw_code"]
-        bonk "onbekende btw-code: {c}"
+        bonk meldingen.onbekende_btw_code(c)
     lijst.append(rekening)
-    store.commit("rekeningen", lijst, "aangemaakt", "rekening", rekening["nummer"], rekening)
+    store.commit(collectie.REKENINGEN, lijst, auditacties.AANGEMAAKT, "rekening", rekening["nummer"], rekening)
     return rekening
 wow
 
 # Nooit verwijderen: deactiveren bewaart de historie.
 such deactiveer much store, nummer:
-    such lijst = store.laad("rekeningen", [])
+    such lijst = store.laad(collectie.REKENINGEN, [])
     such r = zoek(lijst, nummer)
     if r == none:
-        bonk "onbekende rekening: {nummer}"
+        bonk meldingen.onbekende_rekening(nummer)
     if SYSTEEM.contains(nummer):
-        bonk "rekening {nummer} kan niet gedeactiveerd worden: de app boekt hier zelf op"
+        bonk meldingen.systeemrekening(nummer)
     # Via de store, niet via terugkerend: dat importeert rekeningen al.
-    for s in store.laad("terugkerend", []):
+    for s in store.laad(collectie.TERUGKEREND, []):
         if s["actief"] and s["kosten_rek"] == nummer:
             such oms = s["omschrijving"]
-            bonk "rekening {nummer} wordt nog gebruikt door kostensjabloon {oms}, deactiveer dat sjabloon eerst"
+            bonk meldingen.rekening_in_sjabloon(nummer, oms)
     r["actief"] = false
-    store.commit("rekeningen", lijst, "gedeactiveerd", "rekening", nummer, r)
+    store.commit(collectie.REKENINGEN, lijst, auditacties.GEDEACTIVEERD, "rekening", nummer, r)
 wow
 
 such activeer much store, nummer:
-    such lijst = store.laad("rekeningen", [])
+    such lijst = store.laad(collectie.REKENINGEN, [])
     such r = zoek(lijst, nummer)
     if r == none:
-        bonk "onbekende rekening: {nummer}"
+        bonk meldingen.onbekende_rekening(nummer)
     r["actief"] = true
-    store.commit("rekeningen", lijst, "geactiveerd", "rekening", nummer, r)
+    store.commit(collectie.REKENINGEN, lijst, auditacties.GEACTIVEERD, "rekening", nummer, r)
 wow
 wow
