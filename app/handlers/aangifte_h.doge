@@ -5,7 +5,7 @@ so "../services/aangifte.doge"
 so "../services/tijdvak.doge"
 so "../services/btw.doge"
 so "../services/mollie.doge"
-so "../services/bijlagen.doge"
+so "../services/koppeling.doge"
 so "../services/journaal.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
@@ -327,7 +327,7 @@ such doen_inhoud much req, ov, melding:
             such le = html.escape(str(laatste))
             very wt = "Laatste Mollie-sync: {le}."
         very items = items + "<li>{wt} {syncknop}</li>"
-    such inboxn = len(bijlagen.inbox(invoer_h.store(req)))
+    such inboxn = len(koppeling.inbox(invoer_h.store(req)))
     if inboxn == 0:
         very items = items + "<li>Inbox leeg: alle bewijzen gekoppeld.</li>"
     else:

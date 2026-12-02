@@ -2,15 +2,11 @@ so fetch
 so strings
 so "../app/services/bijlagen.doge"
 so "../app/services/journaal.doge"
+so "../app/services/koppeling.doge"
 so "../app/handlers/bijlagen_h.doge"
 so fixtures
 so fakes
-so voorbeeld_journaal
 so voorbeeld_bijlagen
-
-such maak_post much s, datum_s = "2026-07-10":
-    return journaal.bewaar(s, voorbeeld_journaal.inbreng(datum_s, "100.00", "test"))
-wow
 
 such groter_dan much n:
     return bytes([0] * (n + 1))
@@ -29,19 +25,6 @@ such bewaar_fout much s, naam, data:
         bijlagen.bewaar(s, voorbeeld_bijlagen.bestand(naam, data), "upload")
     wow
     return fixtures.vang(bewaar_upload)
-wow
-
-such koppel_fout much s, bijlage_id, post_id:
-    such koppel_aan_post:
-        bijlagen.koppel(s, bijlage_id, post_id)
-    wow
-    return fixtures.vang(koppel_aan_post)
-wow
-
-such koppeling_ongewijzigd much s, m, gekoppeld, los:
-    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == gekoppeld["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), gekoppeld["id"])["bijlage_ids"] == [m["id"]]
-    amaze journaal.zoek_post(s.laad("journaal", []), los["id"])["bijlage_ids"] == []
 wow
 
 such test_bewaar_geldig_pdf:
@@ -92,126 +75,12 @@ such test_weiger_te_groot:
     fixtures.schoon("bijlagen")
 wow
 
-such test_koppel_zet_beide_kanten:
-    such s = fixtures.verse_store("bijlagen")
-    such m = pdf_bijlage(s)
-    such post = maak_post(s)
-    bijlagen.koppel(s, m["id"], post["id"])
-    such bl = bijlagen.zoek(bijlagen.alle(s), m["id"])
-    amaze bl["journaalpost_id"] == post["id"]
-    such posten = s.laad("journaal", [])
-    amaze posten[0]["bijlage_ids"].contains(m["id"])
-    amaze len(bijlagen.inbox(s)) == 0
-    fixtures.schoon("bijlagen")
-wow
-
-such test_koppel_vergrendeld_bonkt:
-    such s = fixtures.verse_store("bijlagen")
-    such m = pdf_bijlage(s)
-    such post = maak_post(s)
-    s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
-    amaze koppel_fout(s, m["id"], post["id"]) != none
-    amaze len(bijlagen.inbox(s)) == 1
-    fixtures.schoon("bijlagen")
-wow
-
-such test_koppel_omhangen_geweigerd:
-    such s = fixtures.verse_store("bijlagen")
-    such m = pdf_bijlage(s)
-    such eerste = maak_post(s)
-    such tweede = maak_post(s)
-    bijlagen.koppel(s, m["id"], eerste["id"])
-    such err = koppel_fout(s, m["id"], tweede["id"])
-    amaze err != none
-    amaze strings.contains(err.message, "al gekoppeld")
-    koppeling_ongewijzigd(s, m, eerste, tweede)
-    fixtures.schoon("bijlagen")
-wow
-
-such test_koppel_omhangen_uit_vergrendeld_tijdvak_geweigerd:
-    such s = fixtures.verse_store("bijlagen")
-    such m = pdf_bijlage(s)
-    such oud = maak_post(s, "2026-07-10")
-    such nieuw = maak_post(s, "2026-10-05")
-    bijlagen.koppel(s, m["id"], oud["id"])
-    s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
-    amaze koppel_fout(s, m["id"], nieuw["id"]) != none
-    koppeling_ongewijzigd(s, m, oud, nieuw)
-    fixtures.schoon("bijlagen")
-wow
-
-such test_koppel_zelfde_post_opnieuw_is_noop:
-    such s = fixtures.verse_store("bijlagen")
-    such m = pdf_bijlage(s)
-    such post = maak_post(s)
-    bijlagen.koppel(s, m["id"], post["id"])
-    such audit_voor = fetch.read(fetch.join(s.dir, "audit.dsonl"))
-    such b = bijlagen.koppel(s, m["id"], post["id"])
-    amaze b["journaalpost_id"] == post["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), post["id"])["bijlage_ids"] == [m["id"]]
-    amaze fetch.read(fetch.join(s.dir, "audit.dsonl")) == audit_voor
-    fixtures.schoon("bijlagen")
-wow
-
-# Halve koppeling: de post-kant is geschreven, de bijlage-commit niet.
-such half_gekoppeld much s:
-    such m = pdf_bijlage(s)
-    such post = maak_post(s)
-    journaal.koppel_bijlage(s, post["id"], m["id"])
-    return [m, post]
-wow
-
-such test_halve_koppeling_niet_in_inbox:
-    such s = fixtures.verse_store("bijlagen")
-    half_gekoppeld(s)
-    amaze len(bijlagen.inbox(s)) == 0
-    fixtures.schoon("bijlagen")
-wow
-
-such test_halve_koppeling_elders_geweigerd_en_hersteld:
-    such s = fixtures.verse_store("bijlagen")
-    such m, post = half_gekoppeld(s)
-    such ander = maak_post(s)
-    such err = koppel_fout(s, m["id"], ander["id"])
-    amaze err != none
-    amaze strings.contains(err.message, "al gekoppeld aan {post["id"]}")
-    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == post["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), ander["id"])["bijlage_ids"] == []
-    fixtures.schoon("bijlagen")
-wow
-
-such test_halve_koppeling_opnieuw_afgemaakt:
-    such s = fixtures.verse_store("bijlagen")
-    such m, post = half_gekoppeld(s)
-    such b = bijlagen.koppel(s, m["id"], post["id"])
-    amaze b["journaalpost_id"] == post["id"]
-    amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == post["id"]
-    amaze journaal.zoek_post(s.laad("journaal", []), post["id"])["bijlage_ids"] == [m["id"]]
-    amaze strings.contains(fetch.read(fetch.join(s.dir, "audit.dsonl")), "gekoppeld")
-    fixtures.schoon("bijlagen")
-wow
-
-such test_gekoppeld_toont_post_nieuwste_eerst:
-    such s = fixtures.verse_store("bijlagen")
-    such eerste = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("a.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("b.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    such derde = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("c.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    such post = maak_post(s)
-    bijlagen.koppel(s, eerste["id"], post["id"])
-    journaal.koppel_bijlage(s, post["id"], derde["id"])
-    such g = bijlagen.gekoppeld(s)
-    amaze len(g) == 2
-    amaze g[0][0]["id"] == derde["id"] and g[0][1] == post["id"]
-    amaze g[1][0]["id"] == eerste["id"] and g[1][1] == post["id"]
-    fixtures.schoon("bijlagen")
-wow
-
 such test_inbox_toont_gekoppelde_met_postlink_escaped:
     such s = fixtures.verse_store("bijlagen")
     such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("A&B.pdf", voorbeeld_bijlagen.pdf()), "upload")
     such regels = [{"rekening": "1100", "debet": "10.00", "credit": "", "btw_code": none}, {"rekening": "0800", "debet": "", "credit": "10.00", "btw_code": none}]
     such post = journaal.bewaar(s, journaal.memoriaal_post("2026-07-10", "<b>huur</b>", "", regels))
-    bijlagen.koppel(s, m["id"], post["id"])
+    koppeling.koppel(s, m["id"], post["id"])
     such h = bijlagen_h.inbox_inhoud(s, "")
     amaze strings.contains(h, "Gekoppelde bijlagen")
     amaze strings.contains(h, "<a href=\"/bijlagen/{m["id"]}\">A&amp;B.pdf</a>")
@@ -228,24 +97,12 @@ such test_inbox_zonder_gekoppelde_toont_geen_sectie:
     fixtures.schoon("bijlagen")
 wow
 
-such test_inbox_filtert_gekoppelde:
-    such s = fixtures.verse_store("bijlagen")
-    bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("a.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    such tweede = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("b.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    amaze len(bijlagen.inbox(s)) == 2
-    such post = maak_post(s)
-    bijlagen.koppel(s, tweede["id"], post["id"])
-    amaze len(bijlagen.inbox(s)) == 1
-    amaze len(bijlagen.alle(s)) == 2
-    fixtures.schoon("bijlagen")
-wow
-
 such test_scan_importeert:
     such s = fixtures.verse_store("bijlagen")
     fixtures.drop(s, "factuur.pdf", voorbeeld_bijlagen.pdf())
     such res = bijlagen.scan_import(s)
     amaze res["geimporteerd"] == 1
-    such items = bijlagen.inbox(s)
+    such items = koppeling.inbox(s)
     amaze len(items) == 1
     amaze items[0]["bron"] == "import"
     amaze items[0]["bestandsnaam_origineel"] == "factuur.pdf"
@@ -260,7 +117,7 @@ such test_scan_idempotent:
     bijlagen.scan_import(s)
     such res = bijlagen.scan_import(s)
     amaze res["geimporteerd"] == 0
-    amaze len(bijlagen.inbox(s)) == 1
+    amaze len(koppeling.inbox(s)) == 1
     fixtures.schoon("bijlagen")
 wow
 
@@ -272,7 +129,7 @@ such test_scan_slaat_ongeldig_over:
     amaze res["overgeslagen"] == [{"naam": "notitie.txt", "reden": "bestandstype niet toegestaan: txt"}]
     amaze not fetch.exists(import_pad(s, "notitie.txt"))
     amaze fetch.read(fetch.join(fetch.join(s.dir, "import/overgeslagen"), "notitie.txt")) == "hallo"
-    amaze len(bijlagen.inbox(s)) == 0
+    amaze len(koppeling.inbox(s)) == 0
     such audit = fetch.read(fetch.join(s.dir, "audit.dsonl"))
     amaze strings.contains(audit, "import-overgeslagen")
     amaze strings.contains(audit, "import/overgeslagen/notitie.txt")
@@ -346,7 +203,7 @@ such test_upload_handler_slaat_op:
     such s = fixtures.verse_store("bijlagen")
     such resp = bijlagen_h.upload(fixtures.multipart_req(s, "/upload", [{"name": "bestand", "filename": "bon.pdf", "data": voorbeeld_bijlagen.pdf()}]))
     amaze resp["status"] == 303
-    amaze len(bijlagen.inbox(s)) == 1
+    amaze len(koppeling.inbox(s)) == 1
     fixtures.schoon("bijlagen")
 wow
 
@@ -357,6 +214,7 @@ such test_koppel_handler_onbekende_bijlage_geeft_400:
     amaze strings.contains(resp["body"], "onbekende bijlage: b-9")
     fixtures.schoon("bijlagen")
 wow
+
 such test_geldig_pad:
     amaze bijlagen.geldig_pad("b-1", "uploads/2026/b-1.pdf")
     amaze bijlagen.geldig_pad("b-12", "uploads/2025/b-12.jpeg")
@@ -367,25 +225,6 @@ such test_geldig_pad:
     amaze not bijlagen.geldig_pad("b-1", "uploads/2026/b-1.pdf/x")
     amaze not bijlagen.geldig_pad("../b-1", "uploads/2026/../b-1.pdf")
     amaze not bijlagen.geldig_pad("b-1", "uploads/2026/b-1.PDF")
-wow
-
-such test_post_opties_nieuwste_eerst_zonder_vergrendeld:
-    such s = fixtures.verse_store("bijlagen")
-    such p1 = maak_post(s, "2026-07-10")
-    such p2 = maak_post(s, "2026-05-01")
-    such p3 = maak_post(s, "2026-07-10")
-    such p4 = maak_post(s, "2026-09-01")
-    such ids = []
-    for o in bijlagen_h.post_opties(s):
-        ids.append(o[0])
-    amaze ids == [p4["id"], p3["id"], p1["id"], p2["id"]]
-    s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q2", "status": "ingediend"}])
-    such open_ids = []
-    for o in bijlagen_h.post_opties(s):
-        open_ids.append(o[0])
-    amaze open_ids == [p4["id"], p3["id"], p1["id"]]
-    amaze bijlagen_h.post_opties(s)[0][1] == "2026-09-01 test"
-    fixtures.schoon("bijlagen")
 wow
 
 such test_posten_datalist_escaped:
@@ -428,7 +267,7 @@ such test_bewaar_alle_slaat_niets_op_bij_fout:
     amaze not fetch.exists(fetch.join(s.dir, "uploads"))
     such beide = bijlagen.bewaar_alle(s, [voorbeeld_bijlagen.bestand("a.pdf", voorbeeld_bijlagen.pdf()), voorbeeld_bijlagen.bestand("b.png", voorbeeld_bijlagen.png())], "upload")
     amaze len(beide) == 2
-    amaze len(bijlagen.inbox(s)) == 2
+    amaze len(koppeling.inbox(s)) == 2
     fixtures.schoon("bijlagen")
 wow
 
@@ -463,6 +302,30 @@ such test_upload_jaar_volgt_lokale_datum:
     amaze m["pad"] == "uploads/2027/{m["id"]}.pdf"
     amaze m["geupload_op"] == s.stempel()
     amaze fetch.exists(fetch.join(s.dir, m["pad"]))
+    fixtures.schoon("bijlagen")
+wow
+
+such test_bestand_levert_naam_mime_en_inhoud:
+    such s = fixtures.verse_store("bijlagen")
+    such m = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("Bon.PNG", voorbeeld_bijlagen.png()), "upload")
+    such b = bijlagen.bestand(s, m["id"])
+    amaze b["naam"] == "Bon.PNG"
+    amaze b["mime"] == "image/png"
+    amaze b["data"] == voorbeeld_bijlagen.png()
+    amaze bijlagen.bestand(s, "b-99") == none
+    fixtures.schoon("bijlagen")
+wow
+
+such test_download_handler:
+    such s = fixtures.verse_store("bijlagen")
+    such m = pdf_bijlage(s)
+    such resp = bijlagen_h.download(fixtures.req(s, "GET", "/bijlagen/{m["id"]}", {"params": {"id": m["id"]}}))
+    amaze resp["status"] == 200
+    amaze resp["headers"]["Content-Type"] == "application/pdf"
+    amaze resp["headers"]["Content-Disposition"] == "attachment; filename=\"f.pdf\""
+    amaze resp["body"] == voorbeeld_bijlagen.pdf()
+    such weg = bijlagen_h.download(fixtures.req(s, "GET", "/bijlagen/b-99", {"params": {"id": "b-99"}}))
+    amaze weg["status"] == 404
     fixtures.schoon("bijlagen")
 wow
 wow

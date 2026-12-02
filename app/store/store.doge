@@ -3,7 +3,6 @@ so fetch
 so nap
 so strings
 so collectie
-so "../core/auditacties.doge"
 so "../../lib/datum.doge"
 
 so IMPORT_MAP = "import"
@@ -87,19 +86,21 @@ many Store:
         fetch.delete(fetch.join(map, naam))
     wow
 
-    # Nooit verwijderen (bewaarplicht); geparkeerd zodat een volgende scan hem niet opnieuw meldt.
-    such import_overslaan much naam, reden:
+    # Een vrije plek in import/overgeslagen/: een naamconflict krijgt een n-prefix, nooit overschrijven.
+    such import_doel much naam:
         such map = fetch.join(fetch.join(self.dir, IMPORT_MAP), OVERGESLAGEN_MAP)
-        fetch.make_dir(map)
         such doelnaam = naam
         such n = 1
         while fetch.exists(fetch.join(map, doelnaam)):
             very doelnaam = "{n}-{naam}"
             very n = n + 1
-        such relpad = "{IMPORT_MAP}/{OVERGESLAGEN_MAP}/{doelnaam}"
-        self.audit(auditacties.IMPORT_OVERGESLAGEN, "importbestand", naam, {"reden": reden, "pad": relpad})
-        fetch.rename(fetch.join(fetch.join(self.dir, IMPORT_MAP), naam), fetch.join(map, doelnaam))
-        return relpad
+        return "{IMPORT_MAP}/{OVERGESLAGEN_MAP}/{doelnaam}"
+    wow
+
+    # Nooit verwijderen (bewaarplicht); geparkeerd zodat een volgende scan hem niet opnieuw meldt.
+    such import_overslaan much naam, relpad:
+        fetch.make_dir(fetch.join(fetch.join(self.dir, IMPORT_MAP), OVERGESLAGEN_MAP))
+        fetch.rename(fetch.join(fetch.join(self.dir, IMPORT_MAP), naam), fetch.join(self.dir, relpad))
     wow
 
     # Append-only; de caller audit vóór elke bewaar-aanroep (bewaarplicht).

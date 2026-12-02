@@ -117,4 +117,18 @@ such test_bestaat:
     amaze s.bestaat("journaal")
     fixtures.schoon("data")
 wow
+
+such test_import_overslaan_verplaatst_zonder_audit:
+    such s = fixtures.kale_store("data")
+    fixtures.drop(s, "x.exe", bytes("een"))
+    such eerste = s.import_doel("x.exe")
+    amaze eerste == "import/overgeslagen/x.exe"
+    s.import_overslaan("x.exe", eerste)
+    amaze fetch.read(fetch.join(s.dir, eerste)) == "een"
+    amaze not fetch.exists(fetch.join(s.dir, "import/x.exe"))
+    amaze fixtures.audit_regels(s) == []
+    fixtures.drop(s, "x.exe", bytes("twee"))
+    amaze s.import_doel("x.exe") == "import/overgeslagen/1-x.exe"
+    fixtures.schoon("data")
+wow
 wow

@@ -1,7 +1,6 @@
-so journaal
-so fetch
 so hunt
 so strings
+so "../../lib/teksten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -11,14 +10,6 @@ so TOEGESTANE_EXT = ["pdf", "png", "jpg", "jpeg"]
 so MAX_BYTES = 10485760
 # mime wordt afgeleid van de gevalideerde extensie, nooit van de client-header.
 so MIME = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
-
-# fetch.ext geeft punt en originele case mee (".PDF").
-such ext_van much filename:
-    such e = strings.smoll(fetch.ext(filename))
-    if len(e) > 0 and e[0] == ".":
-        return e[1:]
-    return e
-wow
 
 # Paden uit een import-bundel komen van buiten: alleen de eigen layout uploads/{jaar}/{id}.{ext}.
 such geldig_pad much id, pad:
@@ -39,47 +30,18 @@ such alle much store:
     return store.lees(collectie.BIJLAGEN)
 wow
 
-such inhoud much store, bijlage:
-    return store.laad_bestand(bijlage["pad"])
-wow
-
-# bijlage-id -> post-id volgens de posten. Koppelen schrijft de post eerst, dus die kant is
-# leidend: een bijlage die een post al claimt is nooit meer koppelbaar, ook na een halve koppeling.
-such koppelingen much store:
-    such m = {}
-    for p in journaal.alle(store):
-        if p.has("bijlage_ids"):
-            for bid in p["bijlage_ids"]:
-                m[bid] = p["id"]
-    return m
-wow
-
-such inbox much store:
-    such geclaimd = koppelingen(store)
-    such uit = []
-    for b in alle(store):
-        if b["journaalpost_id"] == none and not geclaimd.has(b["id"]):
-            uit.append(b)
-    return uit
-wow
-
-such gekoppeld much store:
-    such geclaimd = koppelingen(store)
-    such uit = []
-    for b in alle(store)[::-1]:
-        such pid = b["journaalpost_id"]
-        if geclaimd.has(b["id"]):
-            very pid = geclaimd[b["id"]]
-        if pid != none:
-            uit.append([b, pid])
-    return uit
+such bestand much store, id:
+    such b = zoek(alle(store), id)
+    if b == none:
+        return none
+    return {"naam": b["bestandsnaam_origineel"], "mime": b["mime"], "data": store.laad_bestand(b["pad"])}
 wow
 
 such valideer much part:
     such naam = part["filename"]
     if naam == none or strings.trim(naam) == "":
         bonk meldingen.KIES_BESTAND
-    such ext = ext_van(naam)
+    such ext = teksten.extensie(naam)
     if not TOEGESTANE_EXT.contains(ext):
         bonk meldingen.bestandstype_niet_toegestaan(ext)
     such grootte = len(part["data"])
@@ -128,29 +90,19 @@ such bewaar_alle much store, parts, bron:
     return uit
 wow
 
-# Eerst de post (tijdvak-lock via journaal.koppel_bijlage), dan de bijlage: een vergrendeld
-# tijdvak muteert zo geen van beide kanten, en een halve koppeling wordt hier afgemaakt.
-such koppel much store, bijlage_id, post_id:
+# Alleen de bijlage-kant; koppeling.koppel schrijft eerst de post en bewaakt het tijdvak-slot.
+such koppel_post much store, bijlage_id, post_id:
     such lijst = alle(store)
     such b = zoek(lijst, bijlage_id)
-    if b == none:
-        bonk meldingen.onbekende_bijlage(bijlage_id)
-    such huidig = b["journaalpost_id"]
-    if huidig == none:
-        such geclaimd = koppelingen(store)
-        if geclaimd.has(bijlage_id):
-            very huidig = geclaimd[bijlage_id]
-            b["journaalpost_id"] = huidig
-            store.commit(collectie.BIJLAGEN, lijst, auditacties.GEKOPPELD, "bijlage", bijlage_id, {"journaalpost_id": huidig})
-    # Alleen vanuit de inbox: omhangen haalt bewijs weg bij een mogelijk vergrendelde post.
-    if huidig == post_id:
-        return b
-    if huidig != none:
-        bonk meldingen.bijlage_al_gekoppeld(bijlage_id, huidig)
-    journaal.koppel_bijlage(store, post_id, bijlage_id)
     b["journaalpost_id"] = post_id
     store.commit(collectie.BIJLAGEN, lijst, auditacties.GEKOPPELD, "bijlage", bijlage_id, {"journaalpost_id": post_id})
     return b
+wow
+
+such sla_over much store, naam, reden:
+    such relpad = store.import_doel(naam)
+    store.audit(auditacties.IMPORT_OVERGESLAGEN, "importbestand", naam, {"reden": reden, "pad": relpad})
+    store.import_overslaan(naam, relpad)
 wow
 
 # De bronfile gaat na import weg zodat een tweede scan niets dubbel doet. Een geweigerd bestand
@@ -169,7 +121,7 @@ such scan_import much store:
             very geimporteerd = geimporteerd + 1
         oh no err!
             if fouten.is_domein(err):
-                store.import_overslaan(naam, err.message)
+                sla_over(store, naam, err.message)
                 overgeslagen.append({"naam": naam, "reden": err.message})
             else:
                 overgeslagen.append({"naam": naam, "reden": meldingen.BESTAND_NIET_TE_VERWERKEN})

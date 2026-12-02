@@ -1,3 +1,2 @@
 index
 kopie_rijen
-aflopend_op

@@ -4,6 +4,7 @@ so dson
 so strings
 so "../app/services/overdracht.doge"
 so "../app/services/bijlagen.doge"
+so "../app/services/koppeling.doge"
 so "../app/services/journaal.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/terugkerend.doge"
@@ -20,7 +21,7 @@ such gevulde_bron:
     rekeningen.voeg_toe(s, {"nummer": "4600", "naam": "Reiskosten", "type": "kosten", "btw_code": "geen_btw"})
     such p = journaal.bewaar(s, voorbeeld_journaal.inbreng("2025-11-03", "1250.00"))
     such b = bijlagen.bewaar(s, {"filename": "bon.pdf", "data": bytes(PDF)}, "upload")
-    bijlagen.koppel(s, b["id"], p["id"])
+    koppeling.koppel(s, b["id"], p["id"])
     bijlagen.bewaar(s, {"filename": "inbox.png", "data": bytes([137, 80, 78, 71, 13, 10, 26, 10, 0, 255])}, "upload")
     terugkerend.voeg_toe(s, {"leverancier": "Test", "omschrijving": "Abonnement", "kosten_rek": "4000", "btw_code": "import_buiten_eu", "bedrag_ex": "20.00", "dag": 1, "vanaf": "2026-01"})
     aangifte.dien_in(s, 2025, 4)

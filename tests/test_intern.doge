@@ -1,4 +1,4 @@
-so "../app/services/bijlagen.doge"
+so "../app/services/koppeling.doge"
 so "../app/handlers/intern_h.doge"
 so fixtures
 so voorbeeld_bijlagen
@@ -24,7 +24,7 @@ such test_intern_juiste_token_draait_stappen:
     such s = store_met_factuur()
     such resp = draai(s, {"headers": token(fixtures.INTERN_TOKEN)})
     amaze resp["status"] == 200
-    amaze len(bijlagen.inbox(s)) == 1
+    amaze len(koppeling.inbox(s)) == 1
     fixtures.schoon(NAAM)
 wow
 
@@ -32,7 +32,7 @@ such test_intern_verkeerd_token:
     such s = store_met_factuur()
     such resp = draai(s, {"headers": token("fout")})
     amaze resp["status"] == 403
-    amaze len(bijlagen.inbox(s)) == 0
+    amaze len(koppeling.inbox(s)) == 0
     fixtures.schoon(NAAM)
 wow
 
@@ -47,7 +47,7 @@ such test_intern_leeg_token_geweigerd:
     such s = store_met_factuur()
     such resp = draai(s, cfg = fixtures.config(s.dir, {"intern_token": ""}))
     amaze resp["status"] == 403
-    amaze len(bijlagen.inbox(s)) == 0
+    amaze len(koppeling.inbox(s)) == 0
     fixtures.schoon(NAAM)
 wow
 
@@ -55,7 +55,7 @@ such test_intern_niet_loopback_peer:
     such s = store_met_factuur()
     such resp = draai(s, {"headers": token(fixtures.INTERN_TOKEN), "peer_host": "10.0.0.5"})
     amaze resp["status"] == 403
-    amaze len(bijlagen.inbox(s)) == 0
+    amaze len(koppeling.inbox(s)) == 0
     fixtures.schoon(NAAM)
 wow
 wow

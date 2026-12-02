@@ -309,7 +309,7 @@ such test_detail_toont_regels_bijlagen_en_storno:
     such post = journaal.memoriaal_post("2026-07-15", "<b>kantoor</b>", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}])
     such orig = journaal.bewaar(s, post)
     such b = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.pdf", bytes("%PDF-1.4")), "upload")
-    bijlagen.koppel(s, b["id"], orig["id"])
+    journaal.koppel_bijlage(s, orig["id"], b["id"])
     journaal.storneer(s, orig["id"], "2026-07-20")
     such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/{orig["id"]}", {"params": {"id": orig["id"]}}))["body"]
     amaze "&lt;b&gt;kantoor&lt;/b&gt;" in h

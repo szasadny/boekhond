@@ -2,19 +2,18 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/bijlagen.doge"
-so "../services/journaal.doge"
-so "../services/tijdvak.doge"
+so "../services/koppeling.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
-so strings
 so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
 # Download via een router-route, nooit /static/: bijlagen liggen buiten de static-root.
 
 such upload_velden:
     such veld = html.bestand("bestand", "Inkoopbewijs (pdf/png/jpg)", ".pdf,.png,.jpg,.jpeg")
-    such form = html.formulier("/upload", "post", [veld, html.knop("Uploaden")], "multipart/form-data")
+    such form = html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], "multipart/form-data")
     return "<h1>Bewijs uploaden</h1>{form}"
 wow
 
@@ -27,23 +26,10 @@ such upload much req:
         such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_MULTIPART_UPLOAD, meldingen.KIES_BESTAND)
         bijlagen.bewaar_alle(invoer_h.store(req), bestanden, "upload")
     oh no err!
-        such fh = weergave.domeinfout(err) + upload_velden()
-        return http.html_response(weergave.render("Uploaden", fh), 400)
-    return http.redirect("/inbox")
-wow
-
-# Posten in een ingediend tijdvak krijgen geen bijlage meer.
-such post_opties much store:
-    such posten = journaal.alle(store)
-    such aangiften = tijdvak.alle(store)
-    such o = []
-    for p in weergave.nieuwste_eerst(posten):
-        if not tijdvak.is_open(aangiften, p["datum"]):
-            continue
-        such pd = p["datum"]
-        such po = p["omschrijving"]
-        o.append([p["id"], "{pd} {po}"])
-    return o
+        if not fouten.is_domein(err):
+            bonk err
+        return http.html_response(weergave.render("Uploaden", weergave.fout(err.message) + upload_velden()), 400)
+    return http.redirect(paden.INBOX)
 wow
 
 such posten_datalist much opties:
@@ -60,7 +46,7 @@ such inbox_rij much b:
     such hidbid = html.escape(bid)
     such hid = "<input type=\"hidden\" name=\"bijlage_id\" value=\"{hidbid}\">"
     such knop = html.knop("Koppelen")
-    such form = "<form action=\"/koppel\" method=\"post\" class=\"inline\">{hid}{keuze}{knop}</form>"
+    such form = "<form action=\"{paden.KOPPEL}\" method=\"post\" class=\"inline\">{hid}{keuze}{knop}</form>"
     return "<tr><td>{link}</td><td>{form}</td></tr>"
 wow
 
@@ -75,19 +61,16 @@ such gekoppeld_rij much b, post:
 wow
 
 such gekoppeld_inhoud much store:
-    such posten = journaal.alle(store)
     such body = ""
-    for paar in bijlagen.gekoppeld(store):
-        such post = journaal.zoek_post(posten, paar[1])
-        if post != none:
-            very body = body + gekoppeld_rij(paar[0], post)
+    for paar in koppeling.gekoppeld(store):
+        very body = body + gekoppeld_rij(paar[0], paar[1])
     if body == "":
         return ""
     return "<h2>Gekoppelde bijlagen</h2><table><thead><tr><th>Bestand</th><th>Journaalpost</th></tr></thead><tbody>{body}</tbody></table>"
 wow
 
 such inbox_inhoud much store, melding:
-    such items = bijlagen.inbox(store)
+    such items = koppeling.inbox(store)
     such body = ""
     for b in items:
         very body = body + inbox_rij(b)
@@ -95,10 +78,10 @@ such inbox_inhoud much store, melding:
     if len(items) == 0:
         very leeg = "<p>De inbox is leeg.</p>"
     such tabel = "<table><thead><tr><th>Bestand</th><th>Koppelen aan post</th></tr></thead><tbody>{body}</tbody></table>"
-    such up = html.link("/upload", "Bewijs uploaden")
+    such up = html.link(paden.UPLOAD, "Bewijs uploaden")
     such scanknop = html.knop("Scan importmap")
-    such scan_form = "<form action=\"/inbox/scan\" method=\"post\" class=\"inline\">{scanknop}</form>"
-    such lijst = posten_datalist(post_opties(store)) if len(items) > 0 else ""
+    such scan_form = "<form action=\"{paden.INBOX_SCAN}\" method=\"post\" class=\"inline\">{scanknop}</form>"
+    such lijst = posten_datalist(koppeling.post_opties(store)) if len(items) > 0 else ""
     such gekoppeld = gekoppeld_inhoud(store)
     return "{melding}<h1>Import-inbox</h1><p>{up} {scan_form}</p>{leeg}{tabel}{lijst}{gekoppeld}"
 wow
@@ -125,7 +108,9 @@ such scan much req:
         such res = bijlagen.scan_import(store)
         very melding = scan_melding(res)
     oh no err!
-        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.domeinfout(err))), 400)
+        if not fouten.is_domein(err):
+            bonk err
+        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.fout(err.message))), 400)
     return http.html_response(weergave.render("Inbox", inbox_inhoud(store, melding)))
 wow
 
@@ -139,18 +124,18 @@ such koppel much req:
     such bijlage_id = forms.enkel(velden, "bijlage_id", "")
     such post_id = forms.enkel(velden, "post_id", "")
     pls
-        bijlagen.koppel(store, bijlage_id, post_id)
+        koppeling.koppel(store, bijlage_id, post_id)
     oh no err!
-        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/inbox")
+        if not fouten.is_domein(err):
+            bonk err
+        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.fout(err.message))), 400)
+    return http.redirect(paden.INBOX)
 wow
 
 such download much req:
-    such store = invoer_h.store(req)
-    such b = bijlagen.zoek(bijlagen.alle(store), invoer_h.param(req, "id"))
+    such b = bijlagen.bestand(invoer_h.store(req), invoer_h.param(req, "id"))
     if b == none:
         return http.tekst_response(404, meldingen.BIJLAGE_NIET_GEVONDEN)
-    such data = bijlagen.inhoud(store, b)
-    return http.download_response(b["bestandsnaam_origineel"], b["mime"], data)
+    return http.download_response(b["naam"], b["mime"], b["data"])
 wow
 wow
