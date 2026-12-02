@@ -130,7 +130,7 @@
     }
 
     td:not(.num) {
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
     thead th {
@@ -335,10 +335,12 @@
     }
 
     /* Flex-item met margin auto krimpt naar fit-content; de 100%-cap houdt brede inhoud binnen de viewport. */
+    /* Brede tabellen buiten een .tabel-regio scrollen binnen main, niet de hele pagina (reflow bij 320px). */
     main {
         max-inline-size: min(var(--breedte), 100%);
         margin: 0 auto;
         padding: calc(var(--ruimte) * 1.5) var(--ruimte) calc(var(--ruimte) * 3);
+        overflow-x: auto;
     }
 
     main.breed {
