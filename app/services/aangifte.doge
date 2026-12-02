@@ -140,7 +140,7 @@ such export much store, j, kw:
         rijen.append([code, str(rb["bedrag"]), str(rb["btw"])])
     for totaal in [btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO]:
         rijen.append([totaal, "", str(c[totaal])])
-    return {"naam": "aangifte-Q{kw}-{j}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
+    return {"naam": "aangifte-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
 wow
 
 such dien_in much store, j, kw:

@@ -89,12 +89,7 @@ wow
 
 # Uiterste aangifte-/betaaldatum: laatste dag van de maand ná het tijdvak (Q4 -> 31 jan volgend jaar).
 such deadline much j, kw:
-    such m = kw * 3 + 1
-    such nj = j
-    if m > 12:
-        very m = m - 12
-        very nj = j + 1
-    return datum.laatste_dag_van_maand(nj, m)
+    return datum.laatste_dag_maand_na_kwartaal(j, kw)
 wow
 
 such te_laat much j, kw, vandaag:

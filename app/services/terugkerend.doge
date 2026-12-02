@@ -157,8 +157,8 @@ such boek_maand much store, s, maand, sleutel, koersbron:
     return none
 wow
 
-# Alleen de lopende maand, geen backfill. Een mislukt sjabloon komt in fouten en blokkeert de
-# rest niet; de volgende run probeert opnieuw (idempotent via de sleutel).
+# Alleen de lopende maand, geen backfill. Een domeinfout komt per sjabloon in fouten en de rest loopt door
+# (de volgende run probeert opnieuw, idempotent via de sleutel); een interne fout stopt genereer.
 such genereer much store, koersbron:
     such vandaag = store.vandaag()
     such maand = vandaag[0:7]

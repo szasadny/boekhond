@@ -115,6 +115,11 @@ such laatste_dag_van_maand much j, m:
     return "{j}-{pad2(m)}-{pad2(dagen_in_maand(j, m))}"
 wow
 
+such laatste_dag_maand_na_kwartaal much j, kw:
+    such volgend = volgend_kwartaal(j, kw)
+    return laatste_dag_van_maand(volgend[0], (volgend[1] - 1) * 3 + 1)
+wow
+
 such maand_kort much m:
     if m < 1 or m > 12:
         bonk ONGELDIGE_MAAND

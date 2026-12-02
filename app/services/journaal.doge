@@ -303,17 +303,19 @@ wow
 
 # Een storno corrigeer je met een nieuwe post, niet met een storno van de storno.
 such storno_weigering much lijst, post:
+    return weigering_met_index(post, storno_index(lijst), refund_index(lijst))
+wow
+
+such weigering_met_index much post, gestorneerd, terugbetaald:
     such pid = post["id"]
     if post.has("storno_van") and post["storno_van"] != none:
         return {"soort": STATUS_STORNO_VAN, "ref": post["storno_van"]}
     if post.has("mollie_refund_id") and post["mollie_refund_id"] != none:
         return {"soort": STATUS_REFUND, "ref": post["mollie_refund_id"]}
-    such idx = storno_index(lijst)
-    if idx.has(pid):
-        return {"soort": STATUS_GESTORNEERD, "ref": idx[pid]}
-    such refunds = refund_index(lijst)
-    if refunds.has(pid):
-        return {"soort": STATUS_TERUGBETAALD, "ref": refunds[pid]}
+    if gestorneerd.has(pid):
+        return {"soort": STATUS_GESTORNEERD, "ref": gestorneerd[pid]}
+    if terugbetaald.has(pid):
+        return {"soort": STATUS_TERUGBETAALD, "ref": terugbetaald[pid]}
     return none
 wow
 

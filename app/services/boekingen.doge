@@ -3,6 +3,7 @@ so rekeningen
 so tijdvak
 so bijlagen
 so btw
+so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
 so "../core/meldingen.doge"
@@ -27,14 +28,10 @@ such canoniek much bedrag:
 wow
 
 such post_status much p, gestorneerd, terugbetaald:
-    such pid = p["id"]
-    if p.has("storno_van") and p["storno_van"] != none:
-        return {"soort": journaal.STATUS_STORNO_VAN, "ref": p["storno_van"]}
-    if gestorneerd.has(pid):
-        return {"soort": journaal.STATUS_GESTORNEERD, "ref": gestorneerd[pid]}
-    if terugbetaald.has(pid):
-        return {"soort": journaal.STATUS_TERUGBETAALD, "ref": terugbetaald[pid]}
-    return {"soort": journaal.STATUS_STORNEERBAAR, "ref": pid}
+    such weigering = journaal.weigering_met_index(p, gestorneerd, terugbetaald)
+    if weigering != none:
+        return weigering
+    return {"soort": journaal.STATUS_STORNEERBAAR, "ref": p["id"]}
 wow
 
 such tijdvak_keuzes much store, vandaag, vroegste:
@@ -204,6 +201,6 @@ such export much store, keuze:
         for r in p["regels"]:
             such code = r["btw_code"] if btw.heeft_code(r) else ""
             rijen.append([p["datum"], p["id"], p["omschrijving"], r["rekening"], csv_bedrag(r["debet"]), csv_bedrag(r["credit"]), code, p["bron"]])
-    return {"naam": "journaal-Q{kw}-{j}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
+    return {"naam": "journaal-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
 wow
 wow

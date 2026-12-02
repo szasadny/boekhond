@@ -4,10 +4,12 @@ so "../app/services/aangifte.doge"
 so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
 so "../app/services/rekeningen.doge"
+so "../app/services/mollie.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
 so voorbeeld_bijlagen
+so voorbeeld_mollie
 
 so NAAM = "boekingen"
 so KLOK = "2026-07-15T10:00:00Z"
@@ -57,6 +59,23 @@ such test_lijst_read_model:
         boekingen.lijst(s, [1990, 1])
     wow
     amaze fixtures.fout_van(ongeldig) == "ongeldig jaar 1990, kies 2025 t/m 2027"
+    fixtures.schoon(NAAM)
+wow
+
+# Een Mollie-refund draait de omzet zelf al terug: lijst, detail en stornoformulier weigeren dezelfde storno.
+such test_refund_post_niet_storneerbaar:
+    such s = store_met_klok()
+    such r = voorbeeld_mollie.refund("re_1")
+    r["paymentId"] = "tr_1"
+    mollie.boek_items(s, [voorbeeld_mollie.betaling("tr_1", "12.10")], mollie.PAYMENT)
+    mollie.boek_items(s, [r], mollie.REFUND)
+    such m = boekingen.lijst(s, [2026, 3])
+    amaze len(m["posten"]) == 2
+    such rp = m["posten"][1]
+    amaze m["posten"][0]["status"] == {"soort": journaal.STATUS_TERUGBETAALD, "ref": rp["id"]}
+    amaze rp["status"] == {"soort": journaal.STATUS_REFUND, "ref": "re_1"}
+    amaze boekingen.detail(s, rp["id"])["status"] == rp["status"]
+    amaze boekingen.storno_formulier(s, rp["id"], "2026-07-25")["weigering"] == rp["status"]
     fixtures.schoon(NAAM)
 wow
 

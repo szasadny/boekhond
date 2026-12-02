@@ -162,6 +162,31 @@ such test_koersfout_slaat_alleen_dat_sjabloon_over:
     fixtures.schoon(NAAM)
 wow
 
+many KoersbronMetBug:
+    such koers much van, naar:
+        return {}["koers"]
+    wow
+wow
+
+# Een domeinfout van de koersbron wordt per sjabloon gemeld; een interne fout stopt genereer vóór het EUR-sjabloon.
+such test_koersbron_domeinfout_gemeld_interne_fout_stopt:
+    such s = fixtures.verse_store(NAAM)
+    such usd = terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
+    such genereer_met_bug:
+        genereer_op(s, "2026-07-15", KoersbronMetBug())
+    wow
+    such err = fixtures.vang(genereer_met_bug)
+    amaze err != none and err.type == "KeyError"
+    amaze len(s.laad("journaal", [])) == 0
+    such res = genereer_op(s, "2026-07-15", fakes.KapotteKoersbron())
+    amaze res["geboekt"] == 1
+    amaze len(res["fouten"]) == 1
+    amaze res["fouten"][0]["sjabloon"] == usd["id"]
+    amaze strings.contains(res["fouten"][0]["reden"], "Wise API gaf status 503")
+    fixtures.schoon(NAAM)
+wow
+
 such test_validatie_onbekende_valuta:
     such s = fixtures.verse_store(NAAM)
     such sj = usd_sjabloon("20.00", "API")

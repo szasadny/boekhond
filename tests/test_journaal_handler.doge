@@ -3,12 +3,14 @@ so "../app/services/btw.doge"
 so "../app/services/aangifte.doge"
 so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
+so "../app/services/mollie.doge"
 so "../app/handlers/journaal_h.doge"
 so "../lib/datum.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
 so voorbeeld_bijlagen
+so voorbeeld_mollie
 
 so NAAM = "journaal_h"
 so KLOK = "2026-07-15T10:00:00Z"
@@ -32,6 +34,22 @@ such test_gekozen_tijdvak:
     amaze d[0] == te[0] and d[1] == te[1]
     such e = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=abcd-1"))
     amaze e[0] == te[0] and e[1] == te[1]
+    fixtures.schoon(NAAM)
+wow
+
+such test_refund_post_toont_geen_storneerlink:
+    such s = fixtures.verse_store(NAAM)
+    such r = voorbeeld_mollie.refund("re_1")
+    r["paymentId"] = "tr_1"
+    mollie.boek_items(s, [voorbeeld_mollie.betaling("tr_1", "12.10")], mollie.PAYMENT)
+    mollie.boek_items(s, [r], mollie.REFUND)
+    such l = journaal_h.lijst(fixtures.get(s, "/journaal", "tv=2026-3"))["body"]
+    amaze "<td>Terugbetaald via <a href=\"/journaal/j-2\">j-2</a></td>" in l
+    amaze "<td>Mollie-refund</td>" in l
+    amaze ">Storneer</a>" not in l
+    such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/j-2", {"params": {"id": "j-2"}}))["body"]
+    amaze "<dt>Storno</dt><dd>Mollie-refund</dd>" in h
+    amaze ">Storneer</a>" not in h
     fixtures.schoon(NAAM)
 wow
 

@@ -131,7 +131,7 @@ wow
 # Ingediend tijdvak is op slot: boek als correctie in het open tijdvak van vandaag.
 such verschuif much post, soort, vandaag:
     such orig = post["datum"]
-    such tv = "Q{datum.kwartaal(orig)}-{datum.jaar(orig)}"
+    such tv = datum.kwartaal_label(datum.jaar(orig), datum.kwartaal(orig))
     such uit = lijsten.met(post, "datum", vandaag)
     uit["omschrijving"] = "{post["omschrijving"]} ({SPECS[soort]["label"]} {orig}, tijdvak {tv} ingediend)"
     uit["correctie_van_datum"] = orig

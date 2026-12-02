@@ -63,6 +63,8 @@ such storno_status much s:
         return "Gestorneerd door {l}"
     if s["soort"] == journaal.STATUS_TERUGBETAALD:
         return "Terugbetaald via {l}"
+    if s["soort"] == journaal.STATUS_REFUND:
+        return "Mollie-refund"
     return html.link(paden.journaal_storno(ref), "Storneer")
 wow
 

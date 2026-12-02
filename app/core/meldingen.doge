@@ -1,3 +1,5 @@
+so "../../lib/datum.doge"
+
 so REKENINGNUMMER_VERPLICHT = "rekeningnummer is verplicht"
 so REKENINGNUMMER_ALLEEN_CIJFERS = "rekeningnummer mag alleen cijfers bevatten"
 so REKENINGNAAM_VERPLICHT = "rekeningnaam is verplicht"
@@ -104,7 +106,7 @@ such boekdatum_te_ver much d:
 wow
 
 such tijdvak_vergrendeld much kw, j:
-    return "tijdvak Q{kw}-{j} is ingediend en vergrendeld"
+    return "tijdvak {datum.kwartaal_label(j, kw)} is ingediend en vergrendeld"
 wow
 
 such onbekende_journaalpost much id:
@@ -160,11 +162,11 @@ such ongeldig_jaar much j, min_j, max_j:
 wow
 
 such tijdvak_al_ingediend much kw, j:
-    return "tijdvak Q{kw}-{j} is al ingediend"
+    return "tijdvak {datum.kwartaal_label(j, kw)} is al ingediend"
 wow
 
 such tijdvak_niet_afgelopen much kw, j:
-    return "tijdvak Q{kw}-{j} is nog niet afgelopen"
+    return "tijdvak {datum.kwartaal_label(j, kw)} is nog niet afgelopen"
 wow
 
 such bestandstype_niet_toegestaan much ext:
