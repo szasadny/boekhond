@@ -18,16 +18,28 @@ such script much src:
     return "<script src=\"{escape(src)}\" defer></script>"
 wow
 
+such head much titel:
+    such regels = [
+        "<meta charset=\"utf-8\">", "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "<meta name=\"color-scheme\" content=\"light dark\">", "<meta name=\"text-scale\" content=\"scale\">",
+        "<title>{escape(titel)} · Boekhond</title>", "<link rel=\"icon\" href=\"/static/favicon.svg\">",
+        "<link rel=\"stylesheet\" href=\"/static/style.css\">", "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">",
+    ]
+    return "<head>\n" + strings.join(regels, "\n") + "\n</head>"
+wow
+
+# De skip-link is het eerste focusbare element; elke shell levert een <main id="inhoud"> als doel.
 such pagina much titel, inhoud:
     such js = script("/static/js/boekhond.js")
-    return "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{escape(titel)}</title>\n<link rel=\"icon\" href=\"/static/favicon.svg\">\n<link rel=\"stylesheet\" href=\"/static/style.css\">\n</head>\n<body>\n{inhoud}\n{js}\n</body>\n</html>\n"
+    such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
+    return "<!DOCTYPE html>\n<html lang=\"nl\">\n{head(titel)}\n<body>\n{skip}\n{inhoud}\n{js}\n</body>\n</html>\n"
 wow
 
 such layout much titel, nav, inhoud, klasse = "":
     such kl = ""
     if klasse != "":
         very kl = " class=\"{escape(klasse)}\""
-    such body = "<header>{nav}</header>\n<main{kl}>\n{inhoud}\n</main>"
+    such body = "<header>{nav}</header>\n<main id=\"inhoud\"{kl}>\n{inhoud}\n</main>"
     return pagina(titel, body)
 wow
 

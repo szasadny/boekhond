@@ -97,4 +97,8 @@ such test_termijn_status:
         such uit = weergave.termijn_status(g[0], 2026, 1, g[1])
         amaze strings.contains(uit, "Termijn verstreken.") == g[2]
 wow
+such test_kaal_geeft_skip_link_een_doel:
+    such p = weergave.kaal("Print", "<p>x</p>")
+    amaze strings.contains(p, "href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">\n<p>x</p>")
+wow
 wow

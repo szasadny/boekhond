@@ -1,494 +1,641 @@
-/* Boekhond — sober zakelijk licht, met een licht doge-accent.
+/* Boekhond: sober zakelijk, licht en donker, met een ingetogen doge-accent.
    Server-rendered, geen framework, geen web-fonts (LAN/VPN-only, geen externe requests).
-   Selectors zijn vrijwel allemaal element/structureel: de HTML is class-loos op een
-   handvol hooks na (.fout, .banner, form.inline + de JS-gezette progressive-enhancement
-   classes). */
+   Selectors zijn vrijwel allemaal element/structureel; de HTML is class-loos op een
+   handvol hooks na (.fout, .banner, form.inline + de JS-gezette progressive-enhancement classes). */
 
-:root {
-    /* Doge-accent: een warme Shiba-tint, ingetogen toegepast. */
-    --accent: #e8a33d;
-    --accent-donker: #b9781f;
-    --accent-zacht: #fdf3e3;
+@layer reset, base, componenten;
 
-    --tekst: #1f2328;
-    --tekst-zacht: #57606a;
-    --rand: #d0d7de;
-    --bg: #ffffff;
-    --bg-zacht: #f6f8fa;
-    --fout: #b00020;
-
-    --radius: 6px;
-    --ruimte: 1rem;
-    --breedte: 60rem;
-}
-
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-}
-
-html {
-    -webkit-text-size-adjust: 100%;
-}
-
-body {
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    color: var(--tekst);
-    background: var(--bg-zacht);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    font-size: 16px;
-    line-height: 1.55;
-}
-
-/* Layout-shell: header > nav, main. */
-header {
-    background: var(--bg);
-    border-bottom: 3px solid var(--accent);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-header nav {
-    max-width: var(--breedte);
-    margin: 0 auto;
-    padding: 0 var(--ruimte);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem;
-}
-
-/* Doge-knipoog: een klein hondje als merkteken vóór de nav-links. */
-header nav::before {
-    content: "🐕";
-    margin-right: 0.5rem;
-    font-size: 1.25rem;
-    line-height: 1;
-}
-
-header nav a {
-    padding: 0.85rem 0.75rem;
-    color: var(--tekst-zacht);
-    text-decoration: none;
-    border-bottom: 2px solid transparent;
-}
-
-header nav a:hover {
-    color: var(--tekst);
-    border-bottom-color: var(--accent);
-}
-
-/* Actieve sectie (server-gezet via weergave.SECTIE, geen JS). */
-header nav a.actief {
-    color: var(--tekst);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
-}
-
-/* Flex-item met margin auto krimpt naar fit-content; de 100%-cap houdt brede inhoud binnen de viewport. */
-main {
-    max-width: min(var(--breedte), 100%);
-    margin: 0 auto;
-    padding: calc(var(--ruimte) * 1.5) var(--ruimte) calc(var(--ruimte) * 3);
-}
-
-/* Bredere content-kolom voor data-dichte pagina's (Overzicht, Aangifte). */
-main.breed {
-    max-width: min(78rem, 100%);
-}
-
-/* Twee kolommen op desktop (bv. rubriekentabel naast de samenvatting); stapelt op smal. */
-.kolommen {
-    display: grid;
-    gap: var(--ruimte);
-    align-items: start;
-}
-
-@media (min-width: 52rem) {
-    .kolommen {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+@layer reset {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
     }
-}
 
-/* Koppen (komen uit de handler-inhoud, niet uit de shell). */
-h1 {
-    font-size: 1.6rem;
-    margin: 0 0 var(--ruimte);
-}
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
 
-h2 {
-    font-size: 1.2rem;
-    margin: calc(var(--ruimte) * 1.5) 0 0.5rem;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid var(--rand);
-}
-
-a {
-    color: var(--accent-donker);
-}
-
-a:hover {
-    color: var(--tekst);
-}
-
-p {
-    margin: 0.5rem 0;
-}
-
-/* Tabellen — nette lijnen, subtiele zebra, cijferkolommen met tabular-nums. */
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: var(--ruimte) 0;
-    background: var(--bg);
-    border: 1px solid var(--rand);
-    border-radius: var(--radius);
-    overflow: hidden;
-    font-variant-numeric: tabular-nums;
-}
-
-thead th {
-    text-align: left;
-    background: var(--bg-zacht);
-    color: var(--tekst-zacht);
-    font-weight: 600;
-    font-size: 0.85rem;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-}
-
-th,
-td {
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid var(--rand);
-}
-
-tbody tr:nth-child(even) {
-    background: var(--bg-zacht);
-}
-
-/* Totaalrij (html.tabel voet). */
-tfoot td {
-    font-weight: 600;
-    border-bottom: none;
-}
-
-/* Brede tabel horizontaal scrollbaar binnen de pagina (html.tabel_regio). */
-.tabel-regio {
-    max-inline-size: 100%;
-    overflow-x: auto;
-}
-
-/* Bedrag-/getalkolommen rechts uitgelijnd (class="num" op th/td). */
-th.num,
-td.num {
-    text-align: right;
-}
-
-tbody tr:last-child td {
-    border-bottom: none;
-}
-
-/* Formulieren — leesbare veld-spacing, accent-focus, warme primaire knop. */
-form {
-    margin: var(--ruimte) 0;
-}
-
-form label {
-    display: block;
-    margin: 0.6rem 0;
-    color: var(--tekst-zacht);
-    font-size: 0.95rem;
-}
-
-input,
-select,
-textarea {
-    display: block;
-    width: 100%;
-    max-width: 22rem;
-    margin-top: 0.2rem;
-    padding: 0.45rem 0.55rem;
-    font: inherit;
-    color: var(--tekst);
-    background: var(--bg);
-    border: 1px solid var(--rand);
-    border-radius: var(--radius);
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-zacht);
-}
-
-button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-    color: #3a2a08;
-    background: var(--accent);
-    border: 1px solid var(--accent-donker);
-    border-radius: var(--radius);
-    cursor: pointer;
-}
-
-button:hover {
-    background: var(--accent-donker);
-    color: #fff;
-}
-
-button:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--accent-zacht);
-}
-
-/* Inline mini-forms in tabel-actiecellen: compact, geen block-marges. */
-form.inline {
-    display: inline;
-    margin: 0;
-}
-
-form.inline label {
-    display: inline;
-    margin: 0;
-}
-
-form.inline input,
-form.inline select {
-    display: inline-block;
-    width: auto;
-    margin: 0 0.25rem 0 0;
-}
-
-form.inline button {
-    padding: 0.3rem 0.7rem;
-    font-size: 0.9rem;
-}
-
-/* Semantische hooks. */
-.fout {
-    color: var(--fout);
-    font-weight: 500;
-}
-
-.banner {
-    margin: var(--ruimte) 0;
-    padding: 0.6rem 0.85rem;
-    background: var(--accent-zacht);
-    border: 1px solid var(--accent);
-    border-left-width: 4px;
-    border-radius: var(--radius);
-    color: #6b4a12;
-}
-
-.banner.te-laat {
-    background: #fdecee;
-    border-color: var(--fout);
-    color: var(--fout);
-}
-
-/* Overzicht-grafiekjes: responsive grid van CSS-staafgrafieken (geen JS). */
-.grafieken {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    gap: var(--ruimte);
-    margin: var(--ruimte) 0;
-}
-
-.grafiek {
-    margin: 0;
-    padding: 0.85rem 1rem;
-    background: var(--bg);
-    border: 1px solid var(--rand);
-    border-radius: var(--radius);
-}
-
-.grafiek figcaption {
-    font-weight: 600;
-    font-size: 0.9rem;
-    margin-bottom: 0.6rem;
-}
-
-.balk-rij {
-    display: grid;
-    grid-template-columns: 3.5rem 1fr auto;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.2rem 0;
-    font-size: 0.85rem;
-}
-
-.balk-label {
-    color: var(--tekst-zacht);
-}
-
-.balk-baan {
-    background: var(--bg-zacht);
-    border-radius: 3px;
-    overflow: hidden;
-}
-
-.balk-svg {
-    display: block;
-    width: 100%;
-    height: 0.85rem;
-}
-
-.balk {
-    fill: var(--accent);
-}
-
-.balk.negatief {
-    fill: var(--tekst-zacht);
-}
-
-.balk-waarde {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    color: var(--tekst-zacht);
-}
-
-/* Samenvattingskaart met de aangifte-KPI's (5a / 5b / saldo). */
-.samenvatting {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: var(--ruimte);
-    margin: var(--ruimte) 0;
-}
-
-.kpi {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    padding: 0.75rem 1rem;
-    background: var(--bg);
-    border: 1px solid var(--rand);
-    border-radius: var(--radius);
-}
-
-.kpi-label {
-    font-size: 0.8rem;
-    color: var(--tekst-zacht);
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-}
-
-.kpi-waarde {
-    font-size: 1.4rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.kpi-saldo {
-    border-color: var(--accent);
-    background: var(--accent-zacht);
-}
-
-/* Uitklapbare btw-code-legenda op de invoerformulieren. */
-details.legenda {
-    margin: var(--ruimte) 0;
-}
-
-details.legenda summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--accent-donker);
-    padding: 0.4rem 0;
-}
-
-details.legenda table {
-    margin-top: 0.5rem;
-}
-
-/* Progressive enhancement (static/js/boekhond.js). Zonder JS worden deze classes
-   nooit gezet en verandert er niets aan de server-rendered baseline. */
-.regel-toevoegen {
-    margin: 0.5rem 0;
-    background: var(--bg);
-    color: var(--accent-donker);
-    border-style: dashed;
-}
-
-.regel-toevoegen:hover {
-    background: var(--accent-zacht);
-    color: var(--accent-donker);
-}
-
-label.dropzone {
-    display: block;
-    max-width: 22rem;
-    padding: 1rem;
-    text-align: center;
-    color: var(--tekst-zacht);
-    border: 2px dashed var(--rand);
-    border-radius: var(--radius);
-    background: var(--bg);
-}
-
-label.dropzone.sleep {
-    border-color: var(--accent);
-    background: var(--accent-zacht);
-    color: var(--tekst);
-}
-
-.upload-status {
-    margin: 0.25rem 0;
-    color: var(--tekst-zacht);
-    font-size: 0.9rem;
-}
-
-.upload-status.fout {
-    color: var(--fout);
-}
-
-/* Doge-knipoog in de voet: licht, gemuteerd, doge-speak. Puur CSS, geen HTML nodig. */
-body::after {
-    content: "🐕 much boekhouden · so btw · wow";
-    display: block;
-    width: 100%;
-    max-width: var(--breedte);
-    margin: auto auto 0;
-    padding: var(--ruimte);
-    color: var(--tekst-zacht);
-    font-size: 0.85rem;
-    text-align: center;
-}
-
-/* Printversie: /aangifte/print draait op de nav-loze kaal-shell maar laadt dezelfde CSS.
-   Verberg de chrome en zet alles neutraal zwart-op-wit. */
-@media print {
     body {
-        background: #fff;
+        margin: 0;
+    }
+}
+
+@layer base {
+    /* In licht en donker: tekst-tokens >= 4,5:1, rand-/state-tokens van controls >= 3:1 tegen hun achtergrond. */
+    :root {
+        color-scheme: light dark;
+
+        --accent: #e8a33d;
+        --accent-tekst: light-dark(#9a6114, #f0b45a);
+        --accent-zacht: light-dark(#fdf3e3, #2b2111);
+        --balk: light-dark(#b9781f, #e8a33d);
+
+        --tekst: light-dark(#1f2328, #e6edf3);
+        --tekst-zacht: light-dark(#57606a, #9198a1);
+        --rand: light-dark(#d0d7de, #30363d);
+        --rand-sterk: light-dark(#6e7781, #8b949e);
+        --bg: light-dark(#ffffff, #161b22);
+        --bg-zacht: light-dark(#f6f8fa, #0d1117);
+        --fout: light-dark(#b00020, #ff7b72);
+        --fout-zacht: light-dark(#fdecee, #3a1418);
+        --banner-tekst: light-dark(#6b4a12, #f2cc8f);
+        --focus: light-dark(#0b62c4, #58a6ff);
+        --schaduw: light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.4));
+
+        --knop-tekst: #3a2a08;
+        --knop-hover-bg: var(--accent-tekst);
+        --knop-hover-tekst: light-dark(#ffffff, #1f1a10);
+
+        --radius: 6px;
+        --ruimte: 1rem;
+        --breedte: 60rem;
+        --doel: 24px;
+
+        accent-color: var(--accent-tekst);
+        scrollbar-color: var(--tekst-zacht) var(--bg-zacht);
     }
 
-    header nav,
-    body::after {
-        display: none;
+    body {
+        min-block-size: 100dvh;
+        display: flex;
+        flex-direction: column;
+        color: var(--tekst);
+        background: var(--bg-zacht);
+        font-family: system-ui, sans-serif;
+        line-height: 1.55;
     }
 
-    main {
-        max-width: none;
-        padding: 0;
+    ::selection {
+        color: var(--knop-tekst);
+        background: var(--accent);
+    }
+
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+        margin: 0 0 var(--ruimte);
+    }
+
+    h2 {
+        font-size: 1.2rem;
+        margin: calc(var(--ruimte) * 1.5) 0 0.5rem;
+        padding-block-end: 0.25rem;
+        border-block-end: 1px solid var(--rand);
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
+    p,
+    li,
+    dd {
+        text-wrap: pretty;
+        max-inline-size: 70ch;
+    }
+
+    a {
+        color: var(--accent-tekst);
+    }
+
+    a:hover {
+        color: var(--tekst);
+    }
+
+    p {
+        margin: 0.5rem 0;
     }
 
     table {
-        border-color: #000;
+        inline-size: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin: var(--ruimte) 0;
+        background: var(--bg);
+        border: 1px solid var(--rand);
+        border-radius: var(--radius);
+        font-variant-numeric: tabular-nums;
     }
 
     th,
     td {
-        border-bottom-color: #000;
+        padding: 0.5rem 0.75rem;
+    }
+
+    td:not(.num) {
+        overflow-wrap: anywhere;
+    }
+
+    thead th {
+        text-align: start;
+        text-wrap: balance;
+        background: var(--bg-zacht);
+        color: var(--tekst-zacht);
+        font-weight: 600;
+        font-size: 0.85rem;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        border-block-end: 1px solid var(--rand);
+    }
+
+    tbody tr:not(:last-child) > * {
+        border-block-end: 1px solid var(--rand);
+    }
+
+    tbody tr:nth-child(even) > * {
+        background: var(--bg-zacht);
+    }
+
+    tfoot td {
+        font-weight: 600;
+        border-block-start: 1px solid var(--rand);
+    }
+
+    /* De tabel-radius knipt geen celachtergronden (geen overflow: hidden), dus de hoekcellen ronden zelf af. */
+    table > :first-child > tr:first-child > :first-child {
+        border-start-start-radius: calc(var(--radius) - 1px);
+    }
+
+    table > :first-child > tr:first-child > :last-child {
+        border-start-end-radius: calc(var(--radius) - 1px);
+    }
+
+    table > :last-child > tr:last-child > :first-child {
+        border-end-start-radius: calc(var(--radius) - 1px);
+    }
+
+    table > :last-child > tr:last-child > :last-child {
+        border-end-end-radius: calc(var(--radius) - 1px);
+    }
+
+    th.num,
+    td.num {
+        text-align: end;
+    }
+
+    form {
+        margin: var(--ruimte) 0;
+    }
+
+    form label {
+        display: block;
+        margin: 0.6rem 0;
+        color: var(--tekst-zacht);
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+        font: inherit;
+        font-size: max(1rem, 1em);
+        min-block-size: var(--doel);
+    }
+
+    input,
+    select,
+    textarea {
+        display: block;
+        inline-size: 100%;
+        max-inline-size: 22rem;
+        margin-block-start: 0.2rem;
+        padding: 0.45rem 0.55rem;
+        color: var(--tekst);
+        background: var(--bg);
+        border: 1px solid var(--rand-sterk);
+        border-radius: var(--radius);
+    }
+
+    button {
+        min-inline-size: var(--doel);
+        font-weight: 600;
+        padding: 0.5rem 1rem;
+        color: var(--knop-tekst);
+        background: var(--accent);
+        border: 1px solid var(--accent-tekst);
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+
+    button:hover {
+        color: var(--knop-hover-tekst);
+        background: var(--knop-hover-bg);
+    }
+
+    ::file-selector-button {
+        font: inherit;
+        font-weight: 600;
+        margin-inline-end: 0.6rem;
+        padding: 0.3rem 0.8rem;
+        color: var(--tekst);
+        background: var(--bg-zacht);
+        border: 1px solid var(--rand-sterk);
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+
+    ::file-selector-button:hover {
+        background: var(--accent-zacht);
+    }
+
+    summary {
+        min-block-size: var(--doel);
+    }
+
+    @media (pointer: coarse) {
+        :root {
+            --doel: 44px;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+}
+
+@layer componenten {
+    .visually-hidden:where(:not(:focus-within, :active)) {
+        position: absolute !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: nowrap !important;
+    }
+
+    .skip-link {
+        position: fixed;
+        inset-block-start: 0.5rem;
+        inset-inline-start: 0.5rem;
+        z-index: 10;
+        padding: 0.5rem 1rem;
+        color: var(--tekst);
+        background: var(--bg);
+        border: 2px solid var(--accent-tekst);
+        border-radius: var(--radius);
+    }
+
+    header {
+        view-transition-name: kop;
+        background: var(--bg);
+        border-block-end: 3px solid var(--accent);
+        box-shadow: 0 1px 2px var(--schaduw);
+    }
+
+    header nav {
+        max-inline-size: var(--breedte);
+        margin: 0 auto;
+        padding: 0 var(--ruimte);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem;
+    }
+
+    header nav::before {
+        content: "🐕" / "";
+        margin-inline-end: 0.5rem;
+        font-size: 1.25rem;
+        line-height: 1;
+    }
+
+    header nav a {
+        padding: 0.85rem 0.75rem;
+        min-block-size: var(--doel);
+        color: var(--tekst-zacht);
+        text-decoration: none;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 0.45em;
+    }
+
+    header nav a:hover {
+        color: var(--tekst);
+        text-decoration: underline var(--accent-tekst);
+    }
+
+    /* Actieve sectie (server-gezet via weergave.SECTIE, geen JS). */
+    header nav a.actief {
+        color: var(--tekst);
+        font-weight: 600;
+        text-decoration: underline var(--accent-tekst);
+    }
+
+    /* Flex-item met margin auto krimpt naar fit-content; de 100%-cap houdt brede inhoud binnen de viewport. */
+    main {
+        max-inline-size: min(var(--breedte), 100%);
+        margin: 0 auto;
+        padding: calc(var(--ruimte) * 1.5) var(--ruimte) calc(var(--ruimte) * 3);
+    }
+
+    main.breed {
+        max-inline-size: min(78rem, 100%);
+    }
+
+    .kolommen {
+        display: grid;
+        gap: var(--ruimte);
+        align-items: start;
+    }
+
+    @media (min-width: 52rem) {
+        .kolommen {
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        }
+    }
+
+    .tabel-regio {
+        max-inline-size: 100%;
+        max-block-size: min(80dvh, 48rem);
+        overflow: auto;
+        margin: var(--ruimte) 0;
+    }
+
+    .tabel-regio > table {
+        margin: 0;
+    }
+
+    .tabel-regio thead {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+    }
+
+    form.inline {
+        display: inline;
+        margin: 0;
+    }
+
+    form.inline label {
+        display: inline;
+        margin: 0;
+    }
+
+    form.inline input,
+    form.inline select {
+        display: inline-block;
+        inline-size: auto;
+        margin: 0 0.25rem 0 0;
+    }
+
+    form.inline button {
+        padding: 0.3rem 0.7rem;
+    }
+
+    .fout {
+        color: var(--fout);
+        font-weight: 500;
     }
 
     .banner {
-        background: none;
-        border-color: #000;
-        color: #000;
+        margin: var(--ruimte) 0;
+        padding: 0.6rem 0.85rem;
+        background: var(--accent-zacht);
+        border: 1px solid var(--accent);
+        border-inline-start-width: 4px;
+        border-radius: var(--radius);
+        color: var(--banner-tekst);
+    }
+
+    .banner.te-laat {
+        background: var(--fout-zacht);
+        border-color: var(--fout);
+        color: var(--fout);
+    }
+
+    .grafieken {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+        gap: var(--ruimte);
+        margin: var(--ruimte) 0;
+    }
+
+    .grafiek {
+        margin: 0;
+        padding: 0.85rem 1rem;
+        background: var(--bg);
+        border: 1px solid var(--rand);
+        border-radius: var(--radius);
+    }
+
+    .grafiek figcaption {
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-block-end: 0.6rem;
+    }
+
+    .balk-rij {
+        display: grid;
+        grid-template-columns: minmax(3.5rem, max-content) 1fr auto;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0.2rem 0;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+    }
+
+    .balk-label {
+        color: var(--tekst-zacht);
+    }
+
+    .balk-baan {
+        background: var(--bg-zacht);
+        border-radius: 3px;
+        overflow: hidden;
+    }
+
+    .balk-svg {
+        display: block;
+        inline-size: 100%;
+        block-size: 0.85rem;
+    }
+
+    .balk {
+        fill: var(--balk);
+    }
+
+    .balk.negatief {
+        fill: var(--tekst-zacht);
+    }
+
+    .balk-waarde {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+        color: var(--tekst-zacht);
+    }
+
+    .samenvatting {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+        gap: var(--ruimte);
+        margin: var(--ruimte) 0;
+    }
+
+    .kpi {
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        padding: 0.75rem 1rem;
+        background: var(--bg);
+        border: 1px solid var(--rand);
+        border-radius: var(--radius);
+    }
+
+    .kpi-label {
+        font-size: 0.8rem;
+        color: var(--tekst-zacht);
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+    }
+
+    .kpi-waarde {
+        font-size: 1.4rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-saldo {
+        border-color: var(--accent);
+        background: var(--accent-zacht);
+    }
+
+    details.legenda {
+        margin: var(--ruimte) 0;
+    }
+
+    details.legenda summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--accent-tekst);
+        padding: 0.4rem 0;
+    }
+
+    details.legenda table {
+        margin-block-start: 0.5rem;
+    }
+
+    /* Progressive enhancement (static/js/boekhond.js): zonder JS worden deze classes nooit gezet. */
+    .regel-toevoegen {
+        margin: 0.5rem 0;
+        background: var(--bg);
+        color: var(--accent-tekst);
+        border-style: dashed;
+    }
+
+    .regel-toevoegen:hover {
+        background: var(--accent-zacht);
+        color: var(--accent-tekst);
+    }
+
+    label.dropzone {
+        display: block;
+        max-inline-size: 22rem;
+        padding: 1rem;
+        text-align: center;
+        color: var(--tekst-zacht);
+        border: 2px dashed var(--rand-sterk);
+        border-radius: var(--radius);
+        background: var(--bg);
+    }
+
+    label.dropzone.sleep {
+        border-color: var(--accent-tekst);
+        background: var(--accent-zacht);
+        color: var(--tekst);
+    }
+
+    .upload-status {
+        margin: 0.25rem 0;
+        color: var(--tekst-zacht);
+        font-size: 0.9rem;
+        overflow-wrap: anywhere;
+    }
+
+    .upload-status.fout {
+        color: var(--fout);
+    }
+
+    body::after {
+        content: "🐕 much boekhouden · so btw · wow" / "";
+        display: block;
+        inline-size: 100%;
+        max-inline-size: var(--breedte);
+        margin: auto auto 0;
+        padding: var(--ruimte);
+        color: var(--tekst-zacht);
+        font-size: 0.85rem;
+        text-align: center;
+    }
+
+    @media (forced-colors: active) {
+        .balk {
+            fill: CanvasText;
+        }
+
+        header nav a.actief,
+        .banner,
+        .kpi-saldo,
+        label.dropzone.sleep {
+            outline: 2px solid CanvasText;
+            outline-offset: -2px;
+        }
+    }
+
+    /* /aangifte/print draait op de nav-loze kaal-shell met dezelfde CSS: geen chrome, neutraal zwart-op-wit. */
+    @media print {
+        :root {
+            color-scheme: light;
+        }
+
+        body {
+            background: none;
+        }
+
+        header nav,
+        body::after {
+            display: none;
+        }
+
+        main {
+            max-inline-size: none;
+            padding: 0;
+        }
+
+        table {
+            border-color: #000;
+        }
+
+        thead th,
+        tbody tr:not(:last-child) > *,
+        tfoot td {
+            border-color: #000;
+        }
+
+        thead th,
+        tbody tr:nth-child(even) > *,
+        .kpi-saldo,
+        .banner,
+        .banner.te-laat {
+            background: none;
+        }
+
+        .banner,
+        .banner.te-laat {
+            border-color: #000;
+            color: #000;
+        }
     }
 }

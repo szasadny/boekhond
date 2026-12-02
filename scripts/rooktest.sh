@@ -51,6 +51,17 @@ SECURITY_KOPPEN=(
     X-Content-Type-Options
     X-Frame-Options
     Referrer-Policy
+    Permissions-Policy
+    Cross-Origin-Opener-Policy
+    Cross-Origin-Resource-Policy
+    Cache-Control
+)
+
+# Elke response draagt de security-headers: een pagina, een asset en een download.
+KOPPEN_ROUTES=(
+    /
+    /static/style.css
+    /journaal/export.csv
 )
 
 CONTAINER_POORT=8085
@@ -123,13 +134,23 @@ done
 
 verwacht "POST /internal/run-recurring zonder token" 403 "$(status -X POST "$base/internal/run-recurring")"
 
-koppen="$(curl -s -D - -o /dev/null --max-time 10 -H "$HOST_KOP" "$base/" || true)"
-for kop in "${SECURITY_KOPPEN[@]}"; do
-    checks=$((checks + 1))
-    if ! grep -qi "^$kop: ." <<<"$koppen"; then
-        fouten+=("GET /: header $kop ontbreekt")
-    fi
+for route in "${KOPPEN_ROUTES[@]}"; do
+    koppen="$(curl -s -D - -o /dev/null --max-time 10 -H "$HOST_KOP" "$base$route" || true)"
+    for kop in "${SECURITY_KOPPEN[@]}"; do
+        checks=$((checks + 1))
+        if ! grep -qi "^$kop: ." <<<"$koppen"; then
+            fouten+=("GET $route: header $kop ontbreekt")
+        fi
+    done
 done
+
+checks=$((checks + 1))
+if ! grep -qi "^Content-Security-Policy: .*trusted-types 'none'" <<<"$koppen"; then
+    fouten+=("CSP mist trusted-types 'none'")
+fi
+
+etag="$(curl -s -D - -o /dev/null --max-time 10 -H "$HOST_KOP" "$base/static/style.css" | tr -d '\r' | sed -n 's/^[Ee][Tt]ag: //p' || true)"
+verwacht "GET /static/style.css met If-None-Match" 304 "$(status -H "If-None-Match: $etag" "$base/static/style.css")"
 
 if [[ ${#fouten[@]} -gt 0 ]]; then
     echo "rooktest mislukt tegen $base (${#fouten[@]} van $checks checks):" >&2

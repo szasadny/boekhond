@@ -31,8 +31,30 @@ wow
 such test_pagina_bevat_titel_en_body:
     such p = html.pagina("Overzicht", "<p>hoi</p>")
     amaze strings.contains(p, "<!DOCTYPE html>")
-    amaze strings.contains(p, "<title>Overzicht</title>")
+    amaze strings.contains(p, "<title>Overzicht · Boekhond</title>")
     amaze strings.contains(p, "<p>hoi</p>")
+wow
+
+such test_pagina_head:
+    such p = html.pagina("Overzicht", "<p>hoi</p>")
+    amaze strings.contains(p, "<html lang=\"nl\">")
+    amaze strings.contains(p, "<meta charset=\"utf-8\">")
+    amaze strings.contains(p, "<meta name=\"color-scheme\" content=\"light dark\">")
+    amaze strings.contains(p, "<meta name=\"text-scale\" content=\"scale\">")
+    amaze strings.contains(p, "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">")
+    amaze strings.contains(html.pagina("<b>", ""), "<title>&lt;b&gt; · Boekhond</title>")
+wow
+
+such test_layout_skip_link_eerst_en_main_doel:
+    such p = html.layout("Journaal", "<nav><a href=\"/\">Overzicht</a></nav>", "<p>hoi</p>", "breed")
+    such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
+    amaze strings.contains(p, "<body>\n" + skip + "\n<header>")
+    amaze strings.contains(p, "<main id=\"inhoud\" class=\"breed\">")
+wow
+
+such test_pagina_zet_skip_link_voor_de_inhoud:
+    such p = html.pagina("Aangifte", "<main id=\"inhoud\">\n<p>print</p>\n</main>")
+    amaze strings.contains(p, "<body>\n<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">")
 wow
 
 such test_pagina_laadt_deferred_script:

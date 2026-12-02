@@ -31,7 +31,7 @@ such afhandel much req, r, winkel, cfg:
         such pad = req["path"]
         such resp = none
         if begint_met(pad, paden.STATIC_PREFIX):
-            very resp = static.bedien(config.STATIC_MAP, pad[len(paden.STATIC_PREFIX):])
+            very resp = static.bedien(config.STATIC_MAP, pad[len(paden.STATIC_PREFIX):], req["headers"])
         else:
             req["ctx"] = {"store": winkel, "config": cfg}
             very resp = r.verwerk(req)

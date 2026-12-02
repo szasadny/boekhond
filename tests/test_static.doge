@@ -1,3 +1,4 @@
+so crypto
 so "../web/static.doge"
 
 such test_content_type:
@@ -11,7 +12,25 @@ such test_bedien_bestaand:
     such r = static.bedien("static", "/style.css")
     amaze r["status"] == 200
     amaze r["headers"]["Content-Type"] == "text/css"
+    amaze r["headers"]["Cache-Control"] == "no-cache"
     amaze len(r["body"]) > 0
+wow
+
+such test_bedien_etag_is_sha256_van_inhoud:
+    such r = static.bedien("static", "/style.css")
+    amaze r["headers"]["ETag"] == "\"" + crypto.sha256(r["body"]).hex() + "\""
+wow
+
+such test_bedien_if_none_match:
+    such etag = static.bedien("static", "/style.css")["headers"]["ETag"]
+    for waarde in [etag, "W/" + etag, "\"oud\", " + etag, "*"]:
+        such r = static.bedien("static", "/style.css", {"if-none-match": [waarde]})
+        amaze r["status"] == 304
+        amaze r["body"] == ""
+        amaze r["headers"]["ETag"] == etag
+    such ander = static.bedien("static", "/style.css", {"if-none-match": ["\"oud\""]})
+    amaze ander["status"] == 200
+    amaze len(ander["body"]) > 0
 wow
 
 such test_bedien_ontbrekend:

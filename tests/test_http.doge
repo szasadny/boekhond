@@ -62,10 +62,33 @@ wow
 such test_veiligheidskoppen_op_elke_response:
     for resp in [http.html_response("x"), http.redirect("/"), http.csv_response("a.csv", "x"), {"status": 200, "headers": {"Content-Type": "image/png"}, "body": bytes("")}]:
         such txt = http.bouw_response(resp).decode()
-        amaze strings.contains(txt, "Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'{teksten.CRLF}")
+        such csp = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
+        amaze strings.contains(txt, "Content-Security-Policy: {csp}require-trusted-types-for 'script'; trusted-types 'none'{teksten.CRLF}")
         amaze strings.contains(txt, "X-Frame-Options: DENY{teksten.CRLF}")
         amaze strings.contains(txt, "X-Content-Type-Options: nosniff{teksten.CRLF}")
         amaze strings.contains(txt, "Referrer-Policy: same-origin{teksten.CRLF}")
+        amaze strings.contains(txt, "Permissions-Policy: camera=(), microphone=(), geolocation=(){teksten.CRLF}")
+        amaze strings.contains(txt, "Cross-Origin-Opener-Policy: same-origin{teksten.CRLF}")
+        amaze strings.contains(txt, "Cross-Origin-Resource-Policy: same-origin{teksten.CRLF}")
+wow
+
+such test_cache_control:
+    for resp in [http.html_response("x"), http.redirect("/"), http.tekst_response(404, "weg")]:
+        amaze strings.contains(http.bouw_response(resp).decode(), "Cache-Control: no-cache{teksten.CRLF}")
+    for resp in [http.csv_response("a.csv", "x"), http.download_response("a.json", http.JSON, "\{}")]:
+        such txt = http.bouw_response(resp).decode()
+        amaze strings.contains(txt, "Cache-Control: no-store{teksten.CRLF}")
+        amaze not strings.contains(txt, "no-cache")
+wow
+
+such test_niet_gewijzigd_zonder_body:
+    such resp = {"status": 304, "headers": {"ETag": "\"abc\""}, "body": ""}
+    such txt = http.bouw_response(resp).decode()
+    amaze strings.contains(txt, "HTTP/1.1 304 Not Modified{teksten.CRLF}")
+    amaze strings.contains(txt, "ETag: \"abc\"{teksten.CRLF}")
+    amaze not strings.contains(txt, "Content-Length")
+    amaze not strings.contains(txt, "{teksten.CRLF}Content-Type:")
+    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
 wow
 
 such test_csp_staat_geen_inline_toe:
@@ -258,7 +281,8 @@ wow
 such test_download_response:
     such resp = http.download_response("bon café.pdf", "application/pdf", bytes("x"))
     amaze resp["status"] == 200
-    amaze resp["headers"] == {"Content-Type": "application/pdf", "Content-Disposition": http.content_disposition("bon café.pdf")}
+    such verwacht = {"Content-Type": "application/pdf", "Content-Disposition": http.content_disposition("bon café.pdf"), "Cache-Control": "no-store"}
+    amaze resp["headers"] == verwacht
     amaze http.csv_response("journaal-Q1-2026.csv", "x")["headers"]["Content-Disposition"] == "attachment; filename=\"journaal-Q1-2026.csv\""
 wow
 wow

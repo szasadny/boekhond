@@ -7,7 +7,11 @@ so "../lib/teksten.doge"
 
 # Content-Length telt bytes, geen characters: de body wordt daarom byte-accuraat gelezen.
 
-so STATUS = {"200": "200 OK", "302": "302 Found", "303": "303 See Other", "400": "400 Bad Request", "401": "401 Unauthorized", "403": "403 Forbidden", "404": "404 Not Found", "405": "405 Method Not Allowed", "411": "411 Length Required", "413": "413 Payload Too Large", "431": "431 Request Header Fields Too Large", "500": "500 Internal Server Error"}
+so STATUS = {
+    "200": "200 OK", "302": "302 Found", "303": "303 See Other", "304": "304 Not Modified",
+    "400": "400 Bad Request", "401": "401 Unauthorized", "403": "403 Forbidden", "404": "404 Not Found", "405": "405 Method Not Allowed",
+    "411": "411 Length Required", "413": "413 Payload Too Large", "431": "431 Request Header Fields Too Large", "500": "500 Internal Server Error",
+}
 so MAX_BODY = 12582912
 so MAX_KOPPEN = 16384
 so LEES_TIMEOUT = 30
@@ -19,8 +23,18 @@ so OCTET = "application/octet-stream"
 so LOOPBACK_HOSTS = ["127.0.0.1", "::1", "localhost"]
 # RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
 so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-so CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'"
-so VEILIGHEIDSKOPPEN = [["Content-Security-Policy", CSP], ["X-Frame-Options", "DENY"], ["X-Content-Type-Options", "nosniff"], ["Referrer-Policy", "same-origin"]]
+so CSP = strings.join([
+        "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+        "require-trusted-types-for 'script'", "trusted-types 'none'",
+    ], "; ")
+so VEILIGHEIDSKOPPEN = [
+    ["Content-Security-Policy", CSP], ["X-Frame-Options", "DENY"], ["X-Content-Type-Options", "nosniff"], ["Referrer-Policy", "same-origin"],
+    ["Permissions-Policy", "camera=(), microphone=(), geolocation=()"], ["Cross-Origin-Opener-Policy", "same-origin"],
+    ["Cross-Origin-Resource-Policy", "same-origin"],
+]
+# no-cache revalideert elke keer (HTML, assets met ETag); no-store houdt exports en bijlagen uit elke cache.
+so REVALIDEER = "no-cache"
+so NIET_BEWAREN = "no-store"
 
 such is_tekst much headers:
     if not headers.has("content-type"):
@@ -158,26 +172,30 @@ such kop_veilig much v:
     return strings.replace(strings.replace(str(v), "\r", ""), "\n", "")
 wow
 
+# Een 304 draagt geen body en geen Content-Length/-Type: de client houdt zijn gecachete representatie.
 such bouw_response much resp, zonder_body = false:
     such status = str(resp["status"])
     such statustekst = STATUS["500"]
     if STATUS.has(status):
         very statustekst = STATUS[status]
-    such body_bytes = bytes(resp["body"])
+    such niet_gewijzigd = status == "304"
     such kop = "HTTP/1.1 {statustekst}{teksten.CRLF}"
     such headers = resp["headers"]
-    such heeft_ct = false
+    such gezet = {}
     for naam in headers:
         very kop = kop + "{naam}: {kop_veilig(headers[naam])}{teksten.CRLF}"
-        if strings.smoll(naam) == "content-type":
-            very heeft_ct = true
-    if not heeft_ct:
+        gezet[strings.smoll(naam)] = true
+    if not gezet.has("content-type") and not niet_gewijzigd:
         very kop = kop + "Content-Type: {HTML}{teksten.CRLF}"
+    if not gezet.has("cache-control"):
+        very kop = kop + "Cache-Control: {REVALIDEER}{teksten.CRLF}"
     for k in VEILIGHEIDSKOPPEN:
         very kop = kop + "{k[0]}: {k[1]}{teksten.CRLF}"
-    very kop = kop + "Content-Length: {len(body_bytes)}{teksten.CRLF}"
+    such body_bytes = bytes(resp["body"])
+    if not niet_gewijzigd:
+        very kop = kop + "Content-Length: {len(body_bytes)}{teksten.CRLF}"
     very kop = kop + "Connection: close{teksten.CRLF}"
-    if zonder_body:
+    if zonder_body or niet_gewijzigd:
         return bytes(kop + teksten.CRLF)
     return bytes(kop + teksten.CRLF) + body_bytes
 wow
@@ -222,7 +240,8 @@ such content_disposition much naam:
 wow
 
 such download_response much naam, content_type, body:
-    return {"status": 200, "headers": {"Content-Type": content_type, "Content-Disposition": content_disposition(naam)}, "body": body}
+    such headers = {"Content-Type": content_type, "Content-Disposition": content_disposition(naam), "Cache-Control": NIET_BEWAREN}
+    return {"status": 200, "headers": headers, "body": body}
 wow
 
 such csv_response much bestandsnaam, body:

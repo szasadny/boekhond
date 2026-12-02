@@ -86,7 +86,7 @@ such kwartaal_nav much req, pad, j, kw:
 wow
 
 such kaal much titel, inhoud:
-    such body = "<main>\n{inhoud}\n</main>"
+    such body = "<main id=\"inhoud\">\n{inhoud}\n</main>"
     return html.pagina(titel, body)
 wow
 
