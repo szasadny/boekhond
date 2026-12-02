@@ -50,32 +50,6 @@ such test_voeg_toe_onbekende_btw:
     fixtures.schoon("rekeningen")
 wow
 
-such test_deactiveer:
-    such s = fixtures.verse_store("rekeningen")
-    rekeningen.deactiveer(s, "8100")
-    amaze rekeningen.zoek(rekeningen.alle(s), "8100")["actief"] == false
-    such gevangen = false
-    pls
-        rekeningen.deactiveer(s, "0000")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
-    fixtures.schoon("rekeningen")
-wow
-
-such test_deactiveer_systeemrekening_geweigerd:
-    for nummer in ["0900", "1100", "1510", "1520", "1600", "8000", "8900"]:
-        such s = fixtures.verse_store("rekeningen")
-        such melding = ""
-        pls
-            rekeningen.deactiveer(s, nummer)
-        oh no err!
-            very melding = err.message
-        amaze melding == "rekening {nummer} kan niet gedeactiveerd worden: de app boekt hier zelf op", nummer
-        amaze rekeningen.zoek(rekeningen.alle(s), nummer)["actief"], nummer
-    fixtures.schoon("rekeningen")
-wow
-
 such test_voeg_toe_weigert_type_en_leeg_nummer:
     such gevallen = [
         [{"nummer": "4700", "naam": "Raar", "type": "hacker", "btw_code": none}, "onbekend rekeningtype: hacker"],
@@ -118,29 +92,6 @@ such test_toevoegen_handler_fout_geeft_400_en_houdt_invoer:
     amaze strings.contains(body, "value=\"49/00\"")
     amaze strings.contains(body, "value=\"Reiskosten\"")
     amaze len(rekeningen.alle(s)) == len(rekeningen.STANDAARD)
-    fixtures.schoon("rekeningen")
-wow
-
-such test_deactiveer_activeer_roundtrip_met_audit:
-    such s = fixtures.verse_store("rekeningen")
-    rekeningen.deactiveer(s, "4200")
-    amaze rekeningen.zoek(rekeningen.alle(s), "4200")["actief"] == false
-    rekeningen.activeer(s, "4200")
-    amaze rekeningen.zoek(rekeningen.alle(s), "4200")["actief"] == true
-    such audit = s.laad_audit()
-    amaze strings.contains(audit, "gedeactiveerd")
-    amaze strings.contains(audit, "geactiveerd")
-    fixtures.schoon("rekeningen")
-wow
-
-such test_activeer_onbekende_rekening_weigert:
-    such s = fixtures.verse_store("rekeningen")
-    such gevangen = false
-    pls
-        rekeningen.activeer(s, "9999")
-    oh no err!
-        very gevangen = true
-    amaze gevangen
     fixtures.schoon("rekeningen")
 wow
 
@@ -188,6 +139,38 @@ such test_per_nummer:
     amaze len(m) == len(rekeningen.STANDAARD)
     amaze m["1100"]["naam"] == "Bank"
     amaze m["4000"]["type"] == rekeningen.TYPE_KOSTEN
+    fixtures.schoon("rekeningen")
+wow
+
+such test_voeg_toe_op_niet_geseede_store_behoudt_standaardschema:
+    such s = fixtures.kale_store("rekeningen")
+    rekeningen.voeg_toe(s, {"nummer": "4600", "naam": "Reiskosten", "type": "kosten", "btw_code": none})
+    such opgeslagen = s.laad("rekeningen", [])
+    amaze len(opgeslagen) == len(rekeningen.STANDAARD) + 1
+    amaze rekeningen.zoek(opgeslagen, "1100")["naam"] == "Bank"
+    amaze rekeningen.zoek(opgeslagen, "4600")["naam"] == "Reiskosten"
+    fixtures.schoon("rekeningen")
+wow
+
+such test_alle_en_seed_muteren_standaard_niet:
+    such s = fixtures.kale_store("rekeningen")
+    such lijst = rekeningen.alle(s)
+    lijst[0]["naam"] = "Gewijzigd"
+    lijst.append({"nummer": "4600"})
+    amaze rekeningen.STANDAARD[0]["naam"] == "Inventaris"
+    amaze len(rekeningen.alle(s)) == 17
+    rekeningen.seed(s)[0]["actief"] = false
+    amaze rekeningen.STANDAARD[0]["actief"]
+    amaze len(rekeningen.STANDAARD) == 17
+    fixtures.schoon("rekeningen")
+wow
+
+such test_handler_onbekende_rekening_geeft_404:
+    such s = fixtures.verse_store("rekeningen")
+    such req = fixtures.req(s, "POST", "/rekeningen/9999/deactiveer", {"params": {"nummer": "9999"}, "body": "bevestig=ja"})
+    amaze rekeningen_h.deactiveer(req)["status"] == 404
+    amaze rekeningen_h.activeer(req)["status"] == 404
+    amaze rekeningen_h.deactiveer_bevestig(req)["status"] == 404
     fixtures.schoon("rekeningen")
 wow
 wow

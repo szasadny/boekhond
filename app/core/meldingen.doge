@@ -18,8 +18,6 @@ so LEEG_BESTAND = "leeg bestand"
 so BESTAND_NIET_TE_VERWERKEN = "bestand niet te verwerken"
 so BIJLAGE_NIET_GEVONDEN = "bijlage niet gevonden"
 so BEDRAG_NIET_POSITIEF = "bedrag moet groter dan nul zijn"
-so DAG_BUITEN_BEREIK = "dag van de maand moet tussen 1 en 28 liggen"
-so DAG_GEEN_GEHEEL_GETAL = "dag van de maand moet een geheel getal tussen 1 en 28 zijn"
 so ONBEKEND_KOSTENSJABLOON = "onbekend kostensjabloon"
 so GEEN_MOLLIE_KEY = "geen MOLLIE_API_KEY geconfigureerd"
 so MOLLIE_ONBEREIKBAAR = "Mollie is niet bereikbaar"
@@ -204,10 +202,6 @@ such onbekende_valuta much valuta:
     return "onbekende valuta: {valuta}"
 wow
 
-such onbekend_kostensjabloon much id:
-    return "onbekend kostensjabloon: {id}"
-wow
-
 such kostenrekening_eerst_activeren much nummer:
     return "kostenrekening {nummer} is inactief, activeer die eerst"
 wow
@@ -298,6 +292,14 @@ wow
 
 such import_geslaagd much journaal, bijlagen, sjablonen, aangiften:
     return "Import geslaagd: {journaal} journaalposten, {bijlagen} bijlagen, {sjablonen} kostensjablonen, {aangiften} aangiften."
+wow
+
+such dag_buiten_bereik much maximum:
+    return "dag van de maand moet een geheel getal tussen 1 en {maximum} zijn"
+wow
+
+such onbekende_activeringssoort much soort:
+    return "onbekende soort om te (de)activeren: {soort}"
 wow
 
 wow

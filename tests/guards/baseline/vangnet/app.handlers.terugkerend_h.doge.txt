@@ -1,4 +1,0 @@
-toevoegen
-deactiveer
-activeer
-genereer

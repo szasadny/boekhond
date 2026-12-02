@@ -2,11 +2,13 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/rekeningen.doge"
+so "../services/activering.doge"
 so "../services/btw.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
 so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
 
@@ -24,7 +26,7 @@ such toevoeg_formulier much invoer = {}:
     such vtype = "<label>Type {stype}</label>"
     such sbtw = html.select("btw_code", weergave.btw_opties_leeg(), forms.enkel(invoer, "btw_code", ""))
     such vbtw = "<label>Btw-code {sbtw}</label>"
-    return html.formulier("/rekeningen", "post", [vn, vnaam, vtype, vbtw, html.knop("Toevoegen")])
+    return html.formulier(paden.REKENINGEN, "post", [vn, vnaam, vtype, vbtw, html.knop("Toevoegen")])
 wow
 
 such rij much r:
@@ -70,8 +72,10 @@ such toevoegen much req:
     pls
         rekeningen.voeg_toe(store, rek)
     oh no err!
+        if not fouten.is_domein(err):
+            bonk err
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err), velden)), 400)
-    return http.redirect("/rekeningen")
+    return http.redirect(paden.REKENINGEN)
 wow
 
 such bevestig_inhoud much r:
@@ -80,35 +84,39 @@ such bevestig_inhoud much r:
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such nr = r["nummer"]
     such knop = html.knop("Rekening {nr} deactiveren")
-    such terug = html.link("/rekeningen", "Annuleren")
+    such terug = html.link(paden.REKENINGEN, "Annuleren")
     such form = "<form action=\"{paden.rekening_deactiveer(nummer)}\" method=\"post\">{vb}{knop}</form>"
     return "<h1>Rekening deactiveren</h1><p>Rekening {nummer} {naam} deactiveren? Daarna kun je er niet meer op boeken. Bestaande boekingen blijven staan, en je kunt de rekening later weer activeren.</p>{form}<p>{terug}</p>"
 wow
 
 such deactiveer_bevestig much req:
-    such r = rekeningen.zoek(rekeningen.alle(invoer_h.store(req)), invoer_h.param(req, "nummer"))
+    such r = activering.bevestiging(invoer_h.store(req), activering.REKENING, invoer_h.param(req, "nummer"))
     if r == none:
         return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
     return http.html_response(weergave.render("Rekeningen", bevestig_inhoud(r)))
 wow
 
 such deactiveer much req:
-    such store = invoer_h.store(req)
     if not invoer_h.bevestigd(req):
         return deactiveer_bevestig(req)
-    pls
-        rekeningen.deactiveer(store, invoer_h.param(req, "nummer"))
-    oh no err!
-        return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/rekeningen")
+    return zet_actief(req, activering.deactiveer)
 wow
 
 such activeer much req:
+    return zet_actief(req, activering.activeer)
+wow
+
+such zet_actief much req, actie:
     such store = invoer_h.store(req)
+    such r = none
     pls
-        rekeningen.activeer(store, invoer_h.param(req, "nummer"))
+        very r = actie(store, activering.REKENING, invoer_h.param(req, "nummer"))
     oh no err!
+        if not fouten.is_domein(err):
+            bonk err
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/rekeningen")
+    if r == none:
+        return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
+    return http.redirect(paden.REKENINGEN)
 wow
 wow

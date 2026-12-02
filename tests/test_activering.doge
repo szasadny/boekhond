@@ -1,0 +1,106 @@
+so strings
+so "../app/services/activering.doge"
+so "../app/services/rekeningen.doge"
+so "../app/services/terugkerend.doge"
+so fixtures
+so voorbeeld_terugkerend
+
+so NAAM = "activering"
+
+such rekening_actief much s, nummer:
+    return rekeningen.zoek(rekeningen.alle(s), nummer)["actief"]
+wow
+
+such sjabloon_actief much s, id:
+    return terugkerend.zoek(terugkerend.alle(s), id)["actief"]
+wow
+
+such deactiveer_melding much s, soort, id:
+    such deactiveer_item:
+        activering.deactiveer(s, soort, id)
+    wow
+    return fixtures.waarde_of_fout(deactiveer_item)
+wow
+
+such test_rekening_deactiveren_en_activeren_met_audit:
+    such s = fixtures.verse_store(NAAM)
+    amaze activering.deactiveer(s, activering.REKENING, "4200")["actief"] == false
+    amaze not rekening_actief(s, "4200")
+    amaze activering.activeer(s, activering.REKENING, "4200")["actief"] == true
+    amaze rekening_actief(s, "4200")
+    such audit = s.laad_audit()
+    amaze strings.contains(audit, "gedeactiveerd")
+    amaze strings.contains(audit, "geactiveerd")
+    fixtures.schoon(NAAM)
+wow
+
+such test_onbekend_id_geeft_none:
+    such s = fixtures.verse_store(NAAM)
+    for soort in [activering.REKENING, activering.KOSTENSJABLOON]:
+        amaze activering.bevestiging(s, soort, "9999") == none, soort
+        amaze activering.deactiveer(s, soort, "9999") == none, soort
+        amaze activering.activeer(s, soort, "9999") == none, soort
+    amaze len(rekeningen.alle(s)) == len(rekeningen.STANDAARD)
+    amaze terugkerend.alle(s) == []
+    fixtures.schoon(NAAM)
+wow
+
+such test_bevestiging_geeft_het_record:
+    such s = fixtures.verse_store(NAAM)
+    amaze activering.bevestiging(s, activering.REKENING, "1100")["naam"] == "Bank"
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    amaze activering.bevestiging(s, activering.KOSTENSJABLOON, sj["id"])["omschrijving"] == "Maandabonnement"
+    such onbekende_soort:
+        activering.bevestiging(s, "journaalpost", "1")
+    wow
+    amaze fixtures.waarde_of_fout(onbekende_soort) == "onbekende soort om te (de)activeren: journaalpost"
+    fixtures.schoon(NAAM)
+wow
+
+such test_systeemrekening_geweigerd:
+    for nummer in ["0900", "1100", "1510", "1520", "1600", "8000", "8900"]:
+        such s = fixtures.verse_store(NAAM)
+        amaze deactiveer_melding(s, activering.REKENING, nummer) == "rekening {nummer} kan niet gedeactiveerd worden: de app boekt hier zelf op", nummer
+        amaze rekening_actief(s, nummer), nummer
+    fixtures.schoon(NAAM)
+wow
+
+such test_rekening_in_actief_sjabloon_geweigerd:
+    such s = fixtures.verse_store(NAAM)
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    such melding = deactiveer_melding(s, activering.REKENING, "4000")
+    amaze melding == "rekening 4000 wordt nog gebruikt door kostensjabloon Maandabonnement, deactiveer dat sjabloon eerst"
+    amaze rekening_actief(s, "4000")
+    activering.deactiveer(s, activering.KOSTENSJABLOON, sj["id"])
+    activering.deactiveer(s, activering.REKENING, "4000")
+    amaze not rekening_actief(s, "4000")
+    fixtures.schoon(NAAM)
+wow
+
+# 8900 is een kostenrekening én een systeemrekening: de systeemweigering gaat voor.
+such test_systeemrekening_in_sjabloon_meldt_systeem:
+    such s = fixtures.verse_store(NAAM)
+    such sj = voorbeeld_terugkerend.sjabloon()
+    sj["kosten_rek"] = "8900"
+    sj["btw_code"] = "geen_btw"
+    terugkerend.voeg_toe(s, sj)
+    amaze deactiveer_melding(s, activering.REKENING, "8900") == "rekening 8900 kan niet gedeactiveerd worden: de app boekt hier zelf op"
+    fixtures.schoon(NAAM)
+wow
+
+such test_sjabloon_activeren_weigert_bij_inactieve_kostenrekening:
+    such s = fixtures.verse_store(NAAM)
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    activering.deactiveer(s, activering.KOSTENSJABLOON, sj["id"])
+    activering.deactiveer(s, activering.REKENING, "4000")
+    such activeer_sjabloon:
+        activering.activeer(s, activering.KOSTENSJABLOON, sj["id"])
+    wow
+    amaze fixtures.waarde_of_fout(activeer_sjabloon) == "kostenrekening 4000 is inactief, activeer die eerst"
+    amaze not sjabloon_actief(s, sj["id"])
+    activering.activeer(s, activering.REKENING, "4000")
+    amaze activering.activeer(s, activering.KOSTENSJABLOON, sj["id"])["actief"]
+    amaze sjabloon_actief(s, sj["id"])
+    fixtures.schoon(NAAM)
+wow
+wow

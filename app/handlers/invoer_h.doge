@@ -1,5 +1,6 @@
 so "../../web/forms.doge"
 so "../../web/multipart.doge"
+so "../../lib/geld.doge"
 
 such store much req:
     return req["ctx"]["store"]
@@ -56,5 +57,9 @@ wow
 
 such bevestigd much req:
     return forms.enkel(velden(req), "bevestig", "") == "ja"
+wow
+
+such bedrag much velden, naam:
+    return geld.parse(forms.enkel(velden, naam, ""))
 wow
 wow

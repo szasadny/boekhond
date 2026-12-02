@@ -1,0 +1,45 @@
+so rekeningen
+so terugkerend
+so "../core/meldingen.doge"
+
+so REKENING = "rekening"
+so KOSTENSJABLOON = "kostensjabloon"
+
+# Het record dat de bevestigpagina toont, of none bij een onbekend id.
+such bevestiging much store, soort, id:
+    if soort == REKENING:
+        return rekeningen.zoek(rekeningen.alle(store), id)
+    if soort == KOSTENSJABLOON:
+        return terugkerend.zoek(terugkerend.alle(store), id)
+    bonk meldingen.onbekende_activeringssoort(soort)
+wow
+
+# Nooit verwijderen (bewaarplicht): deactiveren bewaart de historie. none bij een onbekend id.
+such deactiveer much store, soort, id:
+    if bevestiging(store, soort, id) == none:
+        return none
+    if soort == KOSTENSJABLOON:
+        return terugkerend.deactiveer(store, id)
+    if rekeningen.SYSTEEM.contains(id):
+        bonk meldingen.systeemrekening(id)
+    such sjabloon = terugkerend.gebruikt_rekening(store, id)
+    if sjabloon != none:
+        such oms = sjabloon["omschrijving"]
+        bonk meldingen.rekening_in_sjabloon(id, oms)
+    return rekeningen.deactiveer(store, id)
+wow
+
+# Geen dubbele boeking na heractiveren: genereer slaat een al geboekte sjabloon+maand over.
+such activeer much store, soort, id:
+    such item = bevestiging(store, soort, id)
+    if item == none:
+        return none
+    if soort == REKENING:
+        return rekeningen.activeer(store, id)
+    such rek = rekeningen.zoek(rekeningen.alle(store), item["kosten_rek"])
+    if rek == none or not rek["actief"]:
+        such nr = item["kosten_rek"]
+        bonk meldingen.kostenrekening_eerst_activeren(nr)
+    return terugkerend.activeer(store, id)
+wow
+wow

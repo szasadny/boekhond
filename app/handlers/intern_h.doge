@@ -46,7 +46,7 @@ such run_recurring much req:
         such tg = tr["geboekt"]
         regels.append("terugkerend {tg} geboekt")
         for f in tr["fouten"]:
-            regels.append("terugkerend fout: {f}")
+            regels.append("terugkerend fout: {f["reden"]}")
     oh no err!
         regels.append("terugkerend fout: {err.message}")
     pls
