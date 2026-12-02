@@ -5,6 +5,12 @@ so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
 
+so TYPE_ACTIVA = "activa"
+so TYPE_PASSIVA = "passiva"
+so TYPE_EIGEN_VERMOGEN = "eigen_vermogen"
+so TYPE_OMZET = "omzet"
+so TYPE_KOSTEN = "kosten"
+
 so REK_PRIVE = "0900"
 so REK_BANK = "1100"
 so REK_AF_TE_DRAGEN = "1510"
@@ -39,7 +45,7 @@ so STANDAARD = [
 ]
 
 # Alleen deze types kent de balans/W&V; een ander type valt uit de rapporten.
-so TYPES = ["activa", "passiva", "eigen_vermogen", "omzet", "kosten"]
+so TYPES = [TYPE_ACTIVA, TYPE_PASSIVA, TYPE_EIGEN_VERMOGEN, TYPE_OMZET, TYPE_KOSTEN]
 
 such seed much store:
     such huidig = store.laad(collectie.REKENINGEN, [])
@@ -51,6 +57,13 @@ wow
 
 such alle much store:
     return store.laad(collectie.REKENINGEN, STANDAARD)
+wow
+
+such per_nummer much store:
+    such m = {}
+    for r in alle(store):
+        m[r["nummer"]] = r
+    return m
 wow
 
 such zoek much lijst, nummer:
@@ -66,7 +79,7 @@ such kostenrekening much lijst, nummer:
         bonk meldingen.onbekende_kostenrekening(nummer)
     if not rek["actief"]:
         bonk meldingen.kostenrekening_inactief(nummer)
-    if rek["type"] != "kosten":
+    if rek["type"] != TYPE_KOSTEN:
         bonk meldingen.geen_kostenrekening(nummer)
     return rek
 wow

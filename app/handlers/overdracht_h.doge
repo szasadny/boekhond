@@ -1,9 +1,8 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
-so "../../web/multipart.doge"
 so "../services/overdracht.doge"
-so "../../lib/datum.doge"
 so weergave
+so invoer_h
 so "../core/meldingen.doge"
 
 # Het uploadveld heet bewust niet "bestand": boekhond.js checkt dat veld op de
@@ -30,15 +29,13 @@ such inhoud_van much store, melding:
 wow
 
 such pagina much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render(TITEL, inhoud_van(store, "")))
+    return http.html_response(weergave.render(TITEL, inhoud_van(invoer_h.store(req), "")))
 wow
 
 such export_json much req:
-    such store = req["ctx"]["store"]
-    such naam = "boekhond-export-{datum.vandaag()}.json"
+    such naam = "boekhond-export-{invoer_h.vandaag(req)}.json"
     such disp = "attachment; filename=\"{naam}\""
-    return {"status": 200, "headers": {"Content-Type": JSON, "Content-Disposition": disp}, "body": overdracht.exporteer(store)}
+    return {"status": 200, "headers": {"Content-Type": JSON, "Content-Disposition": disp}, "body": overdracht.exporteer(invoer_h.store(req))}
 wow
 
 such import_melding much aantallen:
@@ -50,18 +47,15 @@ such import_melding much aantallen:
 wow
 
 such importeer much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such melding = ""
     pls
-        if not req["headers"].has("content-type") or len(req["body"]) == 0:
-            bonk meldingen.GEEN_EXPORTBESTAND
-        such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
-        such p = multipart.parse(req["body"], grens)
-        if len(p["bestanden"]) == 0:
+        such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_EXPORTBESTAND, meldingen.GEEN_EXPORTBESTAND)
+        if len(bestanden) == 0:
             bonk meldingen.GEEN_EXPORTBESTAND
         such tekst = ""
         pls
-            very tekst = p["bestanden"][0]["data"].decode()
+            very tekst = bestanden[0]["data"].decode()
         oh no err!
             bonk meldingen.EXPORT_GEEN_TEKSTBESTAND
         very melding = import_melding(overdracht.importeer(store, tekst))

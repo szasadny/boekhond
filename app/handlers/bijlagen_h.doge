@@ -1,11 +1,12 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
-so "../../web/multipart.doge"
 so "../services/bijlagen.doge"
 so "../services/journaal.doge"
+so "../services/aangifte.doge"
 so "../core/paden.doge"
 so weergave
+so invoer_h
 so strings
 so "../core/meldingen.doge"
 
@@ -22,15 +23,9 @@ such upload_formulier much req:
 wow
 
 such upload much req:
-    such store = req["ctx"]["store"]
     pls
-        if not req["headers"].has("content-type"):
-            bonk meldingen.GEEN_MULTIPART_UPLOAD
-        if len(req["body"]) == 0:
-            bonk meldingen.KIES_BESTAND
-        such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
-        such p = multipart.parse(req["body"], grens)
-        bijlagen.bewaar_alle(store, p["bestanden"], "upload")
+        such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_MULTIPART_UPLOAD, meldingen.KIES_BESTAND)
+        bijlagen.bewaar_alle(invoer_h.store(req), bestanden, "upload")
     oh no err!
         such fh = weergave.domeinfout(err) + upload_velden()
         return http.html_response(weergave.render("Uploaden", fh), 400)
@@ -39,8 +34,8 @@ wow
 
 # Posten in een ingediend tijdvak krijgen geen bijlage meer.
 such post_opties much store:
-    such posten = store.laad("journaal", [])
-    such aangiften = store.laad("aangiften", [])
+    such posten = journaal.alle(store)
+    such aangiften = aangifte.alle(store)
     such o = []
     for p in weergave.nieuwste_eerst(posten):
         if not journaal.tijdvak_open(aangiften, p["datum"]):
@@ -80,7 +75,7 @@ such gekoppeld_rij much b, post:
 wow
 
 such gekoppeld_inhoud much store:
-    such posten = store.laad("journaal", [])
+    such posten = journaal.alle(store)
     such body = ""
     for paar in bijlagen.gekoppeld(store):
         such post = journaal.zoek_post(posten, paar[1])
@@ -124,7 +119,7 @@ such scan_melding much res:
 wow
 
 such scan much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such melding = ""
     pls
         such res = bijlagen.scan_import(store)
@@ -135,13 +130,12 @@ such scan much req:
 wow
 
 such inbox_pagina much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Inbox", inbox_inhoud(store, "")))
+    return http.html_response(weergave.render("Inbox", inbox_inhoud(invoer_h.store(req), "")))
 wow
 
 such koppel much req:
-    such store = req["ctx"]["store"]
-    such velden = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such velden = invoer_h.velden(req)
     such bijlage_id = forms.enkel(velden, "bijlage_id", "")
     such post_id = forms.enkel(velden, "post_id", "")
     pls
@@ -152,12 +146,11 @@ such koppel much req:
 wow
 
 such download much req:
-    such store = req["ctx"]["store"]
-    such id = req["params"]["id"]
-    such b = bijlagen.zoek(bijlagen.alle(store), id)
+    such store = invoer_h.store(req)
+    such b = bijlagen.zoek(bijlagen.alle(store), invoer_h.param(req, "id"))
     if b == none:
         return http.tekst_response(404, meldingen.BIJLAGE_NIET_GEVONDEN)
-    such data = store.laad_bestand(b["pad"])
+    such data = bijlagen.inhoud(store, b)
     return http.download_response(b["bestandsnaam_origineel"], b["mime"], data)
 wow
 wow

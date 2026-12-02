@@ -5,6 +5,7 @@ so "../services/rekeningen.doge"
 so "../services/btw.doge"
 so "../core/paden.doge"
 so weergave
+so invoer_h
 so "../core/meldingen.doge"
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
@@ -19,7 +20,7 @@ wow
 such toevoeg_formulier much invoer = {}:
     such vn = html.veld("nummer", "Nummer", "text", forms.enkel(invoer, "nummer", ""))
     such vnaam = html.veld("naam", "Naam", "text", forms.enkel(invoer, "naam", ""))
-    such stype = html.select("type", type_opties(), forms.enkel(invoer, "type", "kosten"))
+    such stype = html.select("type", type_opties(), forms.enkel(invoer, "type", rekeningen.TYPE_KOSTEN))
     such vtype = "<label>Type {stype}</label>"
     such sbtw = html.select("btw_code", weergave.btw_opties_leeg(), forms.enkel(invoer, "btw_code", ""))
     such vbtw = "<label>Btw-code {sbtw}</label>"
@@ -55,18 +56,17 @@ such inhoud_van much store, melding, invoer = {}:
 wow
 
 such lijst much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Rekeningen", inhoud_van(store, "")))
+    return http.html_response(weergave.render("Rekeningen", inhoud_van(invoer_h.store(req), "")))
 wow
 
 such toevoegen much req:
-    such store = req["ctx"]["store"]
-    such velden = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such velden = invoer_h.velden(req)
     such code = forms.enkel(velden, "btw_code", "")
     such btw_code = none
     if code != "":
         very btw_code = code
-    such rek = {"nummer": forms.enkel(velden, "nummer", ""), "naam": forms.enkel(velden, "naam", ""), "type": forms.enkel(velden, "type", "kosten"), "btw_code": btw_code}
+    such rek = {"nummer": forms.enkel(velden, "nummer", ""), "naam": forms.enkel(velden, "naam", ""), "type": forms.enkel(velden, "type", rekeningen.TYPE_KOSTEN), "btw_code": btw_code}
     pls
         rekeningen.voeg_toe(store, rek)
     oh no err!
@@ -86,29 +86,27 @@ such bevestig_inhoud much r:
 wow
 
 such deactiveer_bevestig much req:
-    such store = req["ctx"]["store"]
-    such r = rekeningen.zoek(rekeningen.alle(store), req["params"]["nummer"])
+    such r = rekeningen.zoek(rekeningen.alle(invoer_h.store(req)), invoer_h.param(req, "nummer"))
     if r == none:
         return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
     return http.html_response(weergave.render("Rekeningen", bevestig_inhoud(r)))
 wow
 
 such deactiveer much req:
-    such store = req["ctx"]["store"]
-    such nummer = req["params"]["nummer"]
-    if forms.enkel(forms.decode(req["body"]), "bevestig", "") != "ja":
+    such store = invoer_h.store(req)
+    if not invoer_h.bevestigd(req):
         return deactiveer_bevestig(req)
     pls
-        rekeningen.deactiveer(store, nummer)
+        rekeningen.deactiveer(store, invoer_h.param(req, "nummer"))
     oh no err!
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
     return http.redirect("/rekeningen")
 wow
 
 such activeer much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     pls
-        rekeningen.activeer(store, req["params"]["nummer"])
+        rekeningen.activeer(store, invoer_h.param(req, "nummer"))
     oh no err!
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
     return http.redirect("/rekeningen")

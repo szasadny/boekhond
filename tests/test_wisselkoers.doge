@@ -101,4 +101,9 @@ such test_wise_onbereikbaar_bonkt:
     amaze err.type == "Bonk"
     amaze err.message == "Wise is niet bereikbaar"
 wow
+
+such test_bron_alleen_met_token:
+    amaze wisselkoers.bron(fixtures.config("")) == none
+    amaze wisselkoers.bron(fixtures.config("", {"wise_token": "t"})).token == "t"
+wow
 wow

@@ -62,12 +62,23 @@ such volgende_url much data:
     return veld(data, ["_links", "next", "href"])
 wow
 
-such haal_betalingen much key:
-    return haal_alle(haal_json, key, "{BASIS}/payments?limit={LIMIET}", "payments")
+many MollieApi:
+    such init much key:
+        self.key = key
+    wow
+
+    such betalingen:
+        return haal_alle(haal_json, self.key, "{BASIS}/payments?limit={LIMIET}", "payments")
+    wow
+
+    such refunds:
+        return haal_alle(haal_json, self.key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
+    wow
 wow
 
-such haal_refunds much key:
-    return haal_alle(haal_json, key, "{BASIS}/refunds?limit={LIMIET}", "refunds")
+# Zonder MOLLIE_API_KEY none: geen sync.
+such bron much cfg:
+    return none if cfg["mollie_key"] == none else MollieApi(cfg["mollie_key"])
 wow
 
 # Een Mollie-antwoord kan velden missen of een ander type hebben: none in plaats van een KeyError.
@@ -151,7 +162,7 @@ wow
 # Een geweigerde post (bv. inactieve rekening) mag de rest van de batch niet blokkeren.
 such probeer_post much store, post, rek_lijst, aangiften, soort, id, mislukt:
     pls
-        journaal.controleer_post(post, rek_lijst, aangiften)
+        journaal.controleer_post(post, rek_lijst, aangiften, store.vandaag())
         return true
     oh no err!
         if not fouten.is_domein(err):
@@ -177,11 +188,11 @@ such ongeldige_velden much store, item, soort, velden, datumveld, mislukt:
 wow
 
 # Ingediend tijdvak is op slot: boek als correctie in het open tijdvak van vandaag.
-such verschuif much post, soort:
+such verschuif much post, soort, vandaag:
     such orig = post["datum"]
     such tv = "Q{datum.kwartaal(orig)}-{datum.jaar(orig)}"
     such oms = post["omschrijving"]
-    post["datum"] = datum.vandaag()
+    post["datum"] = vandaag
     post["omschrijving"] = "{oms} ({soort} {orig}, tijdvak {tv} ingediend)"
     post["correctie_van_datum"] = orig
     return post
@@ -189,18 +200,12 @@ wow
 
 such boek_betalingen much store, betalingen:
     such gezien = journaal.geboekte_sleutels(store, "mollie_payment_id")
-    such ongekoppeld = ongekoppelde_refunds(store.laad(collectie.JOURNAAL, []))
+    such ongekoppeld = ongekoppelde_refunds(journaal.alle(store))
     such aangiften = store.laad(collectie.AANGIFTEN, [])
     such rek_lijst = rekeningen.alle(store)
     such afgehandeld = afgehandelde_ids(store)
-    such nieuw = []
-    such geboekt = 0
-    such overgeslagen = 0
-    such verschoven = []
-    such vergrendeld = []
-    such geweigerd = []
-    such geweigerd_items = []
-    such mislukt = []
+    such geboekt, overgeslagen = [0, 0]
+    such nieuw, verschoven, vergrendeld, geweigerd, geweigerd_items, mislukt = [[], [], [], [], [], []]
     for b in betalingen:
         if ongeldig_item(store, b, "mollie-payment", mislukt):
             continue
@@ -224,10 +229,10 @@ such boek_betalingen much store, betalingen:
         such post = betaling_naar_post(b)
         such verschuift = false
         if not journaal.tijdvak_open(aangiften, post["datum"]):
-            if not journaal.tijdvak_open(aangiften, datum.vandaag()):
+            if not journaal.tijdvak_open(aangiften, store.vandaag()):
                 vergrendeld.append(pid)
                 continue
-            verschuif(post, "betaald")
+            verschuif(post, "betaald", store.vandaag())
             very verschuift = true
         if ongekoppeld.has(pid):
             post["terugbetaald_via"] = ongekoppeld[pid]
@@ -275,18 +280,12 @@ wow
 
 such boek_refund_lijst much store, refunds:
     such gezien = journaal.geboekte_sleutels(store, "mollie_refund_id")
-    such betaal_posten = betaal_index(store.laad(collectie.JOURNAAL, []))
+    such betaal_posten = betaal_index(journaal.alle(store))
     such aangiften = store.laad(collectie.AANGIFTEN, [])
     such rek_lijst = rekeningen.alle(store)
     such afgehandeld = afgehandelde_ids(store)
-    such nieuw = []
-    such geboekt = 0
-    such overgeslagen = 0
-    such verschoven = []
-    such vergrendeld = []
-    such geweigerd = []
-    such geweigerd_items = []
-    such mislukt = []
+    such geboekt, overgeslagen = [0, 0]
+    such nieuw, verschoven, vergrendeld, geweigerd, geweigerd_items, mislukt = [[], [], [], [], [], []]
     for r in refunds:
         if ongeldig_item(store, r, "mollie-refund", mislukt):
             continue
@@ -310,10 +309,10 @@ such boek_refund_lijst much store, refunds:
         koppel_betaling(post, r, betaal_posten)
         such verschuift = false
         if not journaal.tijdvak_open(aangiften, post["datum"]):
-            if not journaal.tijdvak_open(aangiften, datum.vandaag()):
+            if not journaal.tijdvak_open(aangiften, store.vandaag()):
                 vergrendeld.append(rid)
                 continue
-            verschuif(post, "terugbetaald")
+            verschuif(post, "terugbetaald", store.vandaag())
             very verschuift = true
         if not probeer_post(store, post, rek_lijst, aangiften, "mollie-refund", rid, mislukt):
             continue
@@ -326,27 +325,27 @@ such boek_refund_lijst much store, refunds:
     return {"geboekt": geboekt, "overgeslagen": overgeslagen, "verschoven": verschoven, "vergrendeld": vergrendeld, "geweigerd": geweigerd, "geweigerd_items": geweigerd_items, "mislukt": mislukt}
 wow
 
+such instellingen much store:
+    return store.lees(collectie.INSTELLINGEN)
+wow
+
 such onthoud_sync much store:
-    such inst = store.laad(collectie.INSTELLINGEN, {})
-    inst["mollie_laatste_sync"] = datum.vandaag()
+    such inst = instellingen(store)
+    inst["mollie_laatste_sync"] = store.vandaag()
     store.commit(collectie.INSTELLINGEN, inst, auditacties.MOLLIE_SYNC, "instellingen", "instellingen", inst)
 wow
 
 such laatste_sync much store:
-    such inst = store.laad(collectie.INSTELLINGEN, {})
-    if inst.has("mollie_laatste_sync"):
-        return inst["mollie_laatste_sync"]
-    return none
+    such inst = instellingen(store)
+    return inst["mollie_laatste_sync"] if inst.has("mollie_laatste_sync") else none
 wow
 
 # Geweigerde items die de gebruiker met de hand heeft geboekt.
 so SOORTEN = ["mollie-payment", "mollie-refund"]
 
 such afgehandeld much store:
-    such inst = store.laad(collectie.INSTELLINGEN, {})
-    if inst.has("mollie_afgehandeld"):
-        return inst["mollie_afgehandeld"]
-    return []
+    such inst = instellingen(store)
+    return inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
 wow
 
 such afgehandelde_ids much store:
@@ -361,22 +360,21 @@ such markeer_afgehandeld much store, soort, id:
         bonk meldingen.ONBEKEND_SOORT_MOLLIE_ITEM
     if len(id) > 64 or not hunt.test("^[A-Za-z0-9_]+$", id):
         bonk meldingen.ONGELDIG_MOLLIE_ID
-    such inst = store.laad(collectie.INSTELLINGEN, {})
+    such inst = instellingen(store)
     such lijst = inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
     for a in lijst:
         if a["id"] == id:
             return false
-    such item = {"soort": soort, "id": id, "datum": datum.vandaag()}
+    such item = {"soort": soort, "id": id, "datum": store.vandaag()}
     lijst.append(item)
     inst["mollie_afgehandeld"] = lijst
     store.commit(collectie.INSTELLINGEN, inst, auditacties.MOLLIE_AFGEHANDELD, soort, id, item)
     return true
 wow
 
-such sync much store, key:
-    such betalingen = haal_betalingen(key)
-    such pres = boek_betalingen(store, betalingen)
-    such rres = boek_refund_lijst(store, haal_refunds(key))
+such sync much store, bron:
+    such pres = boek_betalingen(store, bron.betalingen())
+    such rres = boek_refund_lijst(store, bron.refunds())
     onthoud_sync(store)
     return {"betalingen": pres, "refunds": rres, "geboekt": pres["geboekt"] + rres["geboekt"], "verschoven": pres["verschoven"] + rres["verschoven"], "vergrendeld": pres["vergrendeld"] + rres["vergrendeld"], "geweigerd": pres["geweigerd"] + rres["geweigerd"], "geweigerd_items": pres["geweigerd_items"] + rres["geweigerd_items"], "mislukt": pres["mislukt"] + rres["mislukt"]}
 wow

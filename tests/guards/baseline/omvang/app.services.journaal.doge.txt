@@ -1,1 +1,0 @@
-constante na functie SOORT_PER_BRON

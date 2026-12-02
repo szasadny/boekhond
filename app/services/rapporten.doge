@@ -1,9 +1,9 @@
 so rekeningen
 so btw
 so aangifte
+so journaal
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
-so "../store/collectie.doge"
 
 such netto_per_rekening much posten, van, tot:
     such saldi = {}
@@ -21,21 +21,14 @@ such netto_per_rekening much posten, van, tot:
     return saldi
 wow
 
-such rek_map much store:
-    such m = {}
-    for r in rekeningen.alle(store):
-        m[r["nummer"]] = r
-    return m
-wow
-
 such omzet_per_maand much store, j:
-    such m = rek_map(store)
+    such m = rekeningen.per_nummer(store)
     such per = []
     such i = 0
     while i < 12:
         per.append(dec("0"))
         very i = i + 1
-    for p in store.laad(collectie.JOURNAAL, []):
+    for p in journaal.alle(store):
         if datum.jaar(p["datum"]) != j:
             continue
         such mnd = datum.maand(p["datum"])
@@ -43,7 +36,7 @@ such omzet_per_maand much store, j:
             such nr = r["rekening"]
             if not m.has(nr):
                 continue
-            if m[nr]["type"] != "omzet":
+            if m[nr]["type"] != rekeningen.TYPE_OMZET:
                 continue
             such bedrag = geld.bedrag(r["credit"]) - geld.bedrag(r["debet"])
             per[mnd - 1] = per[mnd - 1] + bedrag
@@ -51,10 +44,9 @@ such omzet_per_maand much store, j:
 wow
 
 such winst_verlies much store, j:
-    such g1 = datum.kwartaal_grenzen(j, 1)
-    such g4 = datum.kwartaal_grenzen(j, 4)
-    such saldi = netto_per_rekening(store.laad(collectie.JOURNAAL, []), datum.sleutel(g1[0]), datum.sleutel(g4[1]))
-    such m = rek_map(store)
+    such bereik = journaal.kwartaal_bereik(j, 1, 4)
+    such saldi = netto_per_rekening(journaal.alle(store), bereik[0], bereik[1])
+    such m = rekeningen.per_nummer(store)
     such omzet = []
     such kosten = []
     such totaal_omzet = dec("0")
@@ -65,11 +57,11 @@ such winst_verlies much store, j:
         such rk = m[nr]
         such netto = saldi[nr]
         such naam = rk["naam"]
-        if rk["type"] == "omzet":
+        if rk["type"] == rekeningen.TYPE_OMZET:
             such bedrag = 0 - netto
             omzet.append({"nummer": nr, "naam": naam, "bedrag": bedrag})
             very totaal_omzet = totaal_omzet + bedrag
-        elif rk["type"] == "kosten":
+        elif rk["type"] == rekeningen.TYPE_KOSTEN:
             kosten.append({"nummer": nr, "naam": naam, "bedrag": netto})
             very totaal_kosten = totaal_kosten + netto
     such resultaat = totaal_omzet - totaal_kosten
@@ -78,10 +70,8 @@ wow
 
 # Zonder jaarafsluiting vouwt het resultaat van alle jaren t/m j in het eigen vermogen.
 such balans much store, j:
-    such g = datum.kwartaal_grenzen(j, 4)
-    such eind = g[1]
-    such saldi = netto_per_rekening(store.laad(collectie.JOURNAAL, []), 0, datum.sleutel(eind))
-    such m = rek_map(store)
+    such saldi = netto_per_rekening(journaal.alle(store), 0, journaal.kwartaal_bereik(j, 4, 4)[1])
+    such m = rekeningen.per_nummer(store)
     such activa = []
     such passiva = []
     such ev = []
@@ -97,18 +87,18 @@ such balans much store, j:
         such rk = m[nr]
         such naam = rk["naam"]
         such type = rk["type"]
-        if type == "activa":
+        if type == rekeningen.TYPE_ACTIVA:
             activa.append({"nummer": nr, "naam": naam, "bedrag": netto})
             very totaal_activa = totaal_activa + netto
-        elif type == "passiva":
+        elif type == rekeningen.TYPE_PASSIVA:
             such b = 0 - netto
             passiva.append({"nummer": nr, "naam": naam, "bedrag": b})
             very totaal_passiva_ev = totaal_passiva_ev + b
-        elif type == "eigen_vermogen":
+        elif type == rekeningen.TYPE_EIGEN_VERMOGEN:
             such b2 = 0 - netto
             ev.append({"nummer": nr, "naam": naam, "bedrag": b2})
             very totaal_passiva_ev = totaal_passiva_ev + b2
-        elif type == "omzet" or type == "kosten":
+        elif type == rekeningen.TYPE_OMZET or type == rekeningen.TYPE_KOSTEN:
             very cumulatief = cumulatief - netto
     such resultaat = winst_verlies(store, j)["resultaat"]
     such resultaat_voorgaand = cumulatief - resultaat
@@ -119,7 +109,7 @@ wow
 
 # Via aangifte.cijfers, zodat ingediende kwartalen hun bevroren snapshot tonen.
 such jaaroverzicht much store, j:
-    such posten = store.laad(collectie.JOURNAAL, [])
+    such posten = journaal.alle(store)
     such kwartalen = []
     such jaar_saldo = 0
     such kw = 1

@@ -1,5 +1,3 @@
-zoek
 index
 kopie_rijen
-met
 aflopend_op

@@ -14,7 +14,7 @@ Split out of [ARCHITECTURE.md](./ARCHITECTURE.md) §4 so the model only loads wh
 
 ## 1. Entities
 
-All ids are `"{prefix}-{oplopend Int}"` (`j-1` journaalpost, `b-1` bijlage, …), issued by the store. All dates `"YYYY-MM-DD"` in Europe/Amsterdam (`datum.vandaag`, `datum.lokale_datum`), timestamps ISO-8601 UTC (`nap.stamp`). All amounts Decimal-as-string (ARCHITECTURE.md §4).
+All ids are `"{prefix}-{oplopend Int}"` (`j-1` journaalpost, `b-1` bijlage, …), issued by the store. All dates `"YYYY-MM-DD"` in Europe/Amsterdam (`store.vandaag`, `datum.lokale_datum`), timestamps ISO-8601 UTC (`store.stempel`). All amounts Decimal-as-string (ARCHITECTURE.md §4).
 
 ```text
 ─── instellingen.dson (singleton Dict) ───────────────────────
@@ -91,7 +91,7 @@ All ids are `"{prefix}-{oplopend Int}"` (`j-1` journaalpost, `b-1` bijlage, …)
     id, journaalpost_id      none = staat in de import-inbox, vandaaruit boeken
     bron                     "upload" | "import" (uit data/import/)
     bestandsnaam_origineel   metadata only — nooit een pad (Hard Rule 7)
-    pad                      "uploads/{jaar}/{id}.{ext}"
+    pad                      "uploads/{jaar}/{id}.{ext}", jaar = lokale uploaddatum
     mime, grootte_bytes, geupload_op
 
 ─── terugkerend.dson (List) ──────────────────────────────────

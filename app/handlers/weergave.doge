@@ -5,10 +5,12 @@ so "../services/btw.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
 so "../services/aangifte.doge"
+so "../services/journaal.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
 so "../core/fouten.doge"
+so invoer_h
 
 so LINKS = [["/", "Overzicht"], ["/journaal", "Journaal"], ["/terugkerend", "Kosten"], ["/mollie", "Inkomsten"], ["/aangifte", "Aangifte"], ["/rapporten/balans", "Rapporten"], ["/rekeningen", "Rekeningen"], ["/inbox", "Inbox"], ["/overdracht", "Export/import"]]
 
@@ -41,9 +43,9 @@ such domeinfout much err:
     return fout(err.message)
 wow
 
-such tijdvak_fout much store, j, kw:
+such tijdvak_fout much req, j, kw:
     pls
-        aangifte.controleer_tijdvak(j, kw, datum.vandaag(), store.laad("journaal", []))
+        aangifte.controleer_tijdvak(j, kw, invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
     oh no err!
         return http.tekst_response(400, err.message)
     return none
@@ -61,8 +63,8 @@ such tijdvak_href much pad, d:
     return paden.met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
 wow
 
-such kwartaal_nav much store, pad, j, kw:
-    such bereik = aangifte.jaar_bereik(datum.vandaag(), store.laad("journaal", []))
+such kwartaal_nav much req, pad, j, kw:
+    such bereik = aangifte.jaar_bereik(invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
     such delen = []
     such v = datum.vorig_kwartaal(j, kw)
     if v[0] >= bereik[0]:
@@ -92,7 +94,7 @@ wow
 such kostenrekening_opties much store, met_btw = false:
     such o = [["", "(kies kostenrekening)"]]
     for r in rekeningen.alle(store):
-        if r["actief"] and r["type"] == "kosten":
+        if r["actief"] and r["type"] == rekeningen.TYPE_KOSTEN:
             such nr = r["nummer"]
             such naam = r["naam"]
             such label = "{nr} {naam}"

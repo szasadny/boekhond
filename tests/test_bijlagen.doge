@@ -4,6 +4,7 @@ so "../app/services/bijlagen.doge"
 so "../app/services/journaal.doge"
 so "../app/handlers/bijlagen_h.doge"
 so fixtures
+so fakes
 so voorbeeld_journaal
 so voorbeeld_bijlagen
 
@@ -453,5 +454,15 @@ such test_inbox_rij_escaped_eenmaal:
     such h = bijlagen_h.inbox_rij({"id": "b-1", "bestandsnaam_origineel": "Factuur A&B 'q'.pdf"})
     amaze strings.contains(h, ">Factuur A&amp;B &#39;q&#39;.pdf</a>")
     amaze not strings.contains(h, "&amp;amp;")
+wow
+
+# 23:30 UTC op oudjaarsavond is in Amsterdam al nieuwjaar: de upload hoort in de map van het nieuwe jaar.
+such test_upload_jaar_volgt_lokale_datum:
+    such s = fixtures.verse_store("bijlagen", fakes.VasteKlok("2026-12-31T23:30:00Z"))
+    such m = pdf_bijlage(s)
+    amaze m["pad"] == "uploads/2027/{m["id"]}.pdf"
+    amaze m["geupload_op"] == s.stempel()
+    amaze fetch.exists(fetch.join(s.dir, m["pad"]))
+    fixtures.schoon("bijlagen")
 wow
 wow

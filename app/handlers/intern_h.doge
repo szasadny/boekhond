@@ -3,16 +3,16 @@ so "../services/mollie.doge"
 so "../services/terugkerend.doge"
 so "../services/bijlagen.doge"
 so "../services/wisselkoers.doge"
-so "../../lib/datum.doge"
 so "../core/config.doge"
+so invoer_h
 so crypto
 so strings
 
 # Guard: INTERN_TOKEN via crypto.same (constant-time) plus loopback-peer. Elke stap loopt in
 # een eigen pls/oh no zodat één fout de rest niet stopt.
 such run_recurring much req:
-    such cfg = req["ctx"]["config"]
-    such store = req["ctx"]["store"]
+    such cfg = invoer_h.config(req)
+    such store = invoer_h.store(req)
     such vanaf = req["peer_host"]
     if vanaf == none or not http.is_loopback(vanaf):
         return http.tekst_response(403, "verboden")
@@ -24,9 +24,10 @@ such run_recurring much req:
     if verwacht == none or verwacht == "" or not crypto.same(verwacht, gekregen):
         return http.tekst_response(403, "verboden")
     such regels = []
-    if cfg["mollie_key"] != none:
+    such mb = mollie.bron(cfg)
+    if mb != none:
         pls
-            such mr = mollie.sync(store, cfg["mollie_key"])
+            such mr = mollie.sync(store, mb)
             such mg = mr["geboekt"]
             such mt = "mollie {mg} geboekt"
             if len(mr["verschoven"]) > 0:
@@ -41,10 +42,7 @@ such run_recurring much req:
         oh no err!
             regels.append("mollie fout: {err.message}")
     pls
-        such kb = none
-        if cfg.has("wise_token") and cfg["wise_token"] != none:
-            very kb = wisselkoers.Wise(cfg["wise_token"])
-        such tr = terugkerend.genereer(store, datum.vandaag(), kb)
+        such tr = terugkerend.genereer(store, wisselkoers.bron(cfg))
         such tg = tr["geboekt"]
         regels.append("terugkerend {tg} geboekt")
         for f in tr["fouten"]:

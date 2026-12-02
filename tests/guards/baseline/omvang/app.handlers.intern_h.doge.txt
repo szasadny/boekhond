@@ -1,1 +1,1 @@
-functie run_recurring=48
+functie run_recurring=46

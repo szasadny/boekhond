@@ -1,0 +1,60 @@
+so "../app/services/journaal.doge"
+so "../app/core/meldingen.doge"
+so fixtures
+so fakes
+so voorbeeld_journaal
+
+so NAAM = "journaal_basis"
+so KLOK = "2026-07-15T10:00:00Z"
+
+such bewaar_fout much s, post:
+    such bewaar_post:
+        journaal.bewaar(s, post)
+    wow
+    return fixtures.fout_van(bewaar_post)
+wow
+
+such test_bewaar_nummert_een_kopie:
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok(KLOK))
+    such p = voorbeeld_journaal.inbreng("2026-07-10", "100.00")
+    such opgeslagen = journaal.bewaar(s, p)
+    amaze opgeslagen["id"] == "j-1"
+    amaze opgeslagen["created_at"] == s.stempel()
+    amaze not p.has("id") and not p.has("created_at")
+    such batch = journaal.bewaar_alle(s, [voorbeeld_journaal.inbreng("2026-07-11", "5.00")])
+    amaze batch[0]["id"] == "j-2"
+    amaze len(journaal.alle(s)) == 2
+    fixtures.schoon(NAAM)
+wow
+
+# Grens is vandaag + 1 jaar volgens de store-klok: 2027-07-15 mag, 2027-07-16 niet.
+such test_boekdatum_tegen_store_klok:
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok(KLOK))
+    amaze bewaar_fout(s, voorbeeld_journaal.inbreng("2027-07-15", "1.00")) == none
+    amaze bewaar_fout(s, voorbeeld_journaal.inbreng("2027-07-16", "1.00")) == meldingen.boekdatum_te_ver("2027-07-16")
+    fixtures.schoon(NAAM)
+wow
+
+such test_constructors:
+    amaze journaal.regel("4000") == {"rekening": "4000", "debet": "", "credit": "", "btw_code": none}
+    amaze journaal.regel("1600", credit = "5.00") == {"rekening": "1600", "debet": "", "credit": "5.00", "btw_code": none}
+    such p = journaal.nieuwe_post("2026-07-15", "x", "Lev", [], journaal.BRON_BANK)
+    amaze p == {"datum": "2026-07-15", "omschrijving": "x", "relatie": "Lev", "regels": [], "bron": "bank", "bijlage_ids": []}
+    amaze journaal.memoriaal_post("2026-07-15", "x", "", [])["bron"] == journaal.BRON_MEMORIAAL
+wow
+
+such test_vroegste_zoek_en_periode:
+    such s = fixtures.verse_store(NAAM)
+    amaze journaal.vroegste(s) == none
+    journaal.bewaar(s, voorbeeld_journaal.inbreng("2026-05-02", "1.00"))
+    journaal.bewaar(s, voorbeeld_journaal.inbreng("2025-11-30", "1.00"))
+    amaze journaal.vroegste(s) == "2025-11-30"
+    amaze journaal.zoek(s, "j-2")["datum"] == "2025-11-30"
+    amaze journaal.zoek(s, "j-9") == none
+    amaze journaal.in_tijdvak(journaal.zoek(s, "j-1"), 2026, 2)
+    amaze not journaal.in_tijdvak(journaal.zoek(s, "j-1"), 2026, 1)
+    amaze journaal.kwartaal_bereik(2026, 1, 4) == [20260101, 20261231]
+    amaze journaal.kwartaal_bereik(2024, 1, 1) == [20240101, 20240331]
+    fixtures.schoon(NAAM)
+wow
+wow

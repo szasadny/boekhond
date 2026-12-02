@@ -181,4 +181,13 @@ such test_type_opties_volgen_types:
     for i in range(len(opties)):
         amaze opties[i] == [rekeningen.TYPES[i], rekeningen.TYPES[i]]
 wow
+
+such test_per_nummer:
+    such s = fixtures.verse_store("rekeningen")
+    such m = rekeningen.per_nummer(s)
+    amaze len(m) == len(rekeningen.STANDAARD)
+    amaze m["1100"]["naam"] == "Bank"
+    amaze m["4000"]["type"] == rekeningen.TYPE_KOSTEN
+    fixtures.schoon("rekeningen")
+wow
 wow

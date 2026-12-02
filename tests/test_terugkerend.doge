@@ -14,6 +14,12 @@ such usd_sjabloon much bedrag, omschrijving:
     return {"leverancier": "US SaaS", "omschrijving": omschrijving, "kosten_rek": "4000", "btw_code": "import_buiten_eu", "bedrag_ex": bedrag, "valuta": "USD", "dag": 1, "vanaf": "2026-01"}
 wow
 
+# genereer leest de dag van de store-klok; 10:00 UTC valt op dezelfde dag in Amsterdam.
+such genereer_op much s, d, koersbron:
+    s.klok = fakes.VasteKlok("{d}T10:00:00Z")
+    return terugkerend.genereer(s, koersbron)
+wow
+
 such voeg_toe_fout much s, sj:
     such voeg_sjabloon_toe:
         terugkerend.voeg_toe(s, sj)
@@ -24,7 +30,7 @@ wow
 such test_genereer_boekt_4a_5b:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 1
     such posten = s.laad("journaal", [])
     amaze len(posten) == 1
@@ -41,9 +47,9 @@ wow
 such test_idempotent:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    such een = terugkerend.genereer(s, "2026-07-15", none)
+    such een = genereer_op(s, "2026-07-15", none)
     amaze een["geboekt"] == 1
-    such twee = terugkerend.genereer(s, "2026-07-20", none)
+    such twee = genereer_op(s, "2026-07-20", none)
     amaze twee["geboekt"] == 0
     amaze twee["overgeslagen"] == 1
     amaze len(s.laad("journaal", [])) == 1
@@ -53,7 +59,7 @@ wow
 such test_voor_de_dag_niet:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon(dag = 15))
-    such res = terugkerend.genereer(s, "2026-07-01", none)
+    such res = genereer_op(s, "2026-07-01", none)
     amaze res["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 0
     fixtures.schoon(NAAM)
@@ -63,7 +69,7 @@ such test_inactief_overgeslagen:
     such s = fixtures.verse_store(NAAM)
     such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
     terugkerend.deactiveer(s, sj["id"])
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 0
     fixtures.schoon(NAAM)
@@ -72,7 +78,7 @@ wow
 such test_vanaf_toekomst_niet:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon(vanaf = "2026-12"))
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
     fixtures.schoon(NAAM)
 wow
@@ -97,7 +103,7 @@ wow
 such test_usd_omgerekend_met_koers:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
-    such res = terugkerend.genereer(s, "2026-07-15", fakes.NepKoersbron())
+    such res = genereer_op(s, "2026-07-15", fakes.NepKoersbron())
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 0
     such posten = s.laad("journaal", [])
@@ -113,7 +119,7 @@ such test_usd_omgerekend_met_koers:
     such r = btw.rubrieken(posten, 2026, 3)
     amaze r["rubrieken"]["4a"]["bedrag"] == 17
     amaze r["rubrieken"]["4a"]["btw"] == 3
-    such twee = terugkerend.genereer(s, "2026-07-20", fakes.NepKoersbron())
+    such twee = genereer_op(s, "2026-07-20", fakes.NepKoersbron())
     amaze twee["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 1
     fixtures.schoon(NAAM)
@@ -122,7 +128,7 @@ wow
 such test_eur_post_zonder_koersvelden:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    terugkerend.genereer(s, "2026-07-15", fakes.NepKoersbron())
+    genereer_op(s, "2026-07-15", fakes.NepKoersbron())
     such p = s.laad("journaal", [])[0]
     amaze not p.has("valuta")
     amaze not p.has("koers")
@@ -133,11 +139,11 @@ wow
 such test_usd_zonder_koersbron_niet_geboekt:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
     amaze len(res["fouten"]) == 1
     amaze len(s.laad("journaal", [])) == 0
-    such opnieuw = terugkerend.genereer(s, "2026-07-16", fakes.NepKoersbron())
+    such opnieuw = genereer_op(s, "2026-07-16", fakes.NepKoersbron())
     amaze opnieuw["geboekt"] == 1
     amaze len(s.laad("journaal", [])) == 1
     fixtures.schoon(NAAM)
@@ -147,7 +153,7 @@ such test_koersfout_slaat_alleen_dat_sjabloon_over:
     such s = fixtures.verse_store(NAAM)
     terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
-    such res = terugkerend.genereer(s, "2026-07-15", fakes.KapotteKoersbron())
+    such res = genereer_op(s, "2026-07-15", fakes.KapotteKoersbron())
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 1
     such posten = s.laad("journaal", [])
@@ -177,7 +183,7 @@ such test_oud_sjabloon_zonder_valuta_boekt_als_eur:
     oud["id"] = "s-oud"
     oud["actief"] = true
     s.commit("terugkerend", [oud], "aangemaakt", "kostensjabloon", "s-oud", oud)
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 0
     such p = s.laad("journaal", [])[0]
@@ -208,13 +214,13 @@ wow
 such test_heractiveren_boekt_niet_dubbel:
     such s = fixtures.verse_store(NAAM)
     such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    amaze terugkerend.genereer(s, "2026-07-15", none)["geboekt"] == 1
+    amaze genereer_op(s, "2026-07-15", none)["geboekt"] == 1
     terugkerend.deactiveer(s, sj["id"])
     terugkerend.activeer(s, sj["id"])
     amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
-    amaze terugkerend.genereer(s, "2026-07-20", none)["geboekt"] == 0
+    amaze genereer_op(s, "2026-07-20", none)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 1
-    amaze terugkerend.genereer(s, "2026-08-01", none)["geboekt"] == 1
+    amaze genereer_op(s, "2026-08-01", none)["geboekt"] == 1
     such audit = s.laad_audit()
     amaze strings.contains(audit, "gedeactiveerd")
     amaze strings.contains(audit, "geactiveerd")
@@ -242,7 +248,7 @@ such test_geweigerd_sjabloon_blokkeert_de_rest_niet:
     terugkerend.voeg_toe(s, kapot)
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
     fixtures.forceer_rekening_actief(s, "4100", false)
-    such res = terugkerend.genereer(s, "2026-07-15", none)
+    such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 1
     amaze strings.contains(res["fouten"][0], "Kapot")
@@ -251,10 +257,10 @@ such test_geweigerd_sjabloon_blokkeert_de_rest_niet:
     amaze posten[0]["regels"][0]["debet"] == "10.00"
     amaze strings.contains(s.laad_audit(), "terugkerend-mislukt")
     rekeningen.activeer(s, "4100")
-    such twee = terugkerend.genereer(s, "2026-07-16", none)
+    such twee = genereer_op(s, "2026-07-16", none)
     amaze twee["geboekt"] == 1
     amaze len(twee["fouten"]) == 0
-    amaze terugkerend.genereer(s, "2026-07-17", none)["geboekt"] == 0
+    amaze genereer_op(s, "2026-07-17", none)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 2
     fixtures.schoon(NAAM)
 wow
@@ -363,7 +369,7 @@ such test_opgeloste_btw_code_blijft_op_sjabloon:
     rekeningen.zoek(lijst, "4200")["btw_code"] = "geen_btw"
     s.commit("rekeningen", lijst, "gewijzigd", "rekening", "4200", {})
     amaze terugkerend.alle(s)[0]["btw_code"] == "voorbelasting_hoog"
-    amaze terugkerend.genereer(s, "2026-07-15", none)["geboekt"] == 1
+    amaze genereer_op(s, "2026-07-15", none)["geboekt"] == 1
     such regels = s.laad("journaal", [])[0]["regels"]
     amaze regels[0]["btw_code"] == "voorbelasting_hoog"
     amaze regels[1]["debet"] == "21.00"
@@ -372,7 +378,7 @@ wow
 
 such test_formulier_standaard_btw_van_kostenrekening:
     such s = fixtures.verse_store(NAAM)
-    such h = terugkerend_h.toevoeg_formulier(s)
+    such h = terugkerend_h.toevoeg_formulier(fixtures.get(s, "/terugkerend"))
     amaze strings.contains(h, "<option value=\"\" selected>standaard van de kostenrekening</option>")
     amaze strings.contains(h, "4000 Software en abonnementen (standaard: ")
     amaze not strings.contains(h, "value=\"import_buiten_eu\" selected")

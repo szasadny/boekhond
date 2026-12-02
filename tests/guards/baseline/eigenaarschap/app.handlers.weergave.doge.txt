@@ -1,4 +1,2 @@
 html-tag=6
-naam-literal=2
 pad=25
-store-call=2

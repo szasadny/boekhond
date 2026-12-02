@@ -204,6 +204,21 @@ such test_nep_mollie_kapotte_paginas:
         amaze fixtures.fout_van(haal) == "ongeldig antwoord van Mollie", url
 wow
 
+# De nep-payments missen een status: sync boekt niets, meldt ze als mislukt en onthoudt de dag van de store-klok.
+such test_nep_mollie_als_bron_voor_sync:
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok("2026-07-15T10:00:00Z"))
+    such nep = fakes.NepMollie(fakes.MOLLIE_PAGINAS)
+    amaze len(nep.betalingen()) == 3
+    amaze nep.refunds() == [{"id": "re_1"}]
+    such res = mollie.sync(s, nep)
+    amaze res["geboekt"] == 0
+    amaze len(res["mislukt"]) == 4
+    amaze mollie.laatste_sync(s) == "2026-07-15"
+    amaze mollie.bron(fixtures.config(s.dir)) == none
+    amaze mollie.bron(fixtures.config(s.dir, {"mollie_key": "test_x"})).key == "test_x"
+    fixtures.schoon(NAAM)
+wow
+
 such test_voorbeelden_zijn_geldig:
     such s = fixtures.verse_store(NAAM)
     amaze journaal.balans_klopt(voorbeeld_journaal.verkoop21("2026-07-15")["regels"])

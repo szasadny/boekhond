@@ -12,11 +12,10 @@ so "../../lib/datum.doge"
 so "../../lib/csv.doge"
 so strings
 so weergave
+so invoer_h
 
 such huidig_jkw much req:
-    such store = req["ctx"]["store"]
-    such vandaag = datum.vandaag()
-    such tv = aangifte.te_doen_tijdvak(store, vandaag)
+    such tv = aangifte.te_doen_tijdvak(invoer_h.store(req), invoer_h.vandaag(req))
     such j = forms.geheel(req["query"], "j", tv[0])
     such kw = forms.geheel(req["query"], "kw", tv[1])
     return [j, kw]
@@ -155,7 +154,7 @@ such uitleg_inhoud much ov:
     return "<h2 id=\"uitleg\">Hoe komt dit saldo tot stand?</h2><p class=\"banner\">{c}</p>{ctrl}{tabel}{zonder}{verlegd}{afr}{beg}"
 wow
 
-such overzicht_inhoud much ov, melding, bladeren = "":
+such overzicht_inhoud much ov, vandaag, melding, bladeren = "":
     such kw = ov["kwartaal"]
     such j = ov["jaar"]
     such rijen = rubriek_rijen(ov)
@@ -170,7 +169,7 @@ such overzicht_inhoud much ov, melding, bladeren = "":
     such dl = aangifte.deadline(j, kw)
     such dlregel = ""
     if ov["status"] != "ingediend":
-        such st = weergave.termijn_status(ov["status"], j, kw, datum.vandaag())
+        such st = weergave.termijn_status(ov["status"], j, kw, vandaag)
         very dlregel = "<p>Uiterste indiendatum: {dl}.{st}</p>"
     such ban = banners(ov)
     such actie = ""
@@ -197,14 +196,13 @@ such overzicht_inhoud much ov, melding, bladeren = "":
 wow
 
 such pagina much req:
-    such store = req["ctx"]["store"]
     such jk = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
+    such fout = weergave.tijdvak_fout(req, jk[0], jk[1])
     if fout != none:
         return fout
-    such ov = aangifte.overzicht(store, jk[0], jk[1])
-    such bladeren = weergave.kwartaal_nav(store, "/aangifte", jk[0], jk[1])
-    return http.html_response(weergave.render("Aangifte", overzicht_inhoud(ov, "", bladeren), "breed"))
+    such ov = aangifte.overzicht(invoer_h.store(req), jk[0], jk[1])
+    such bladeren = weergave.kwartaal_nav(req, "/aangifte", jk[0], jk[1])
+    return http.html_response(weergave.render("Aangifte", overzicht_inhoud(ov, invoer_h.vandaag(req), "", bladeren), "breed"))
 wow
 
 such bevestig_inhoud much ov:
@@ -232,24 +230,23 @@ such dien_in_bevestig much store, j, kw:
 wow
 
 such dien_in_formulier much req:
-    such store = req["ctx"]["store"]
     such j = forms.geheel(req["query"], "j", 0)
     such kw = forms.geheel(req["query"], "kw", 0)
-    such fout = weergave.tijdvak_fout(store, j, kw)
+    such fout = weergave.tijdvak_fout(req, j, kw)
     if fout != none:
         return fout
-    return dien_in_bevestig(store, j, kw)
+    return dien_in_bevestig(invoer_h.store(req), j, kw)
 wow
 
 such dien_in much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such v = invoer_h.velden(req)
     such j = forms.geheel(v, "j", 0)
     such kw = forms.geheel(v, "kw", 0)
-    such fout = weergave.tijdvak_fout(store, j, kw)
+    such fout = weergave.tijdvak_fout(req, j, kw)
     if fout != none:
         return fout
-    if forms.enkel(v, "bevestig", "") != "ja":
+    if not invoer_h.bevestigd(req):
         return dien_in_bevestig(store, j, kw)
     pls
         aangifte.dien_in(store, j, kw)
@@ -257,19 +254,18 @@ such dien_in much req:
         return http.redirect(loc)
     oh no err!
         such ov = aangifte.overzicht(store, j, kw)
-        such bladeren = weergave.kwartaal_nav(store, "/aangifte", j, kw)
-        return http.html_response(weergave.render("Aangifte", overzicht_inhoud(ov, weergave.domeinfout(err), bladeren), "breed"), 400)
+        such bladeren = weergave.kwartaal_nav(req, "/aangifte", j, kw)
+        return http.html_response(weergave.render("Aangifte", overzicht_inhoud(ov, invoer_h.vandaag(req), weergave.domeinfout(err), bladeren), "breed"), 400)
 wow
 
 such export_csv much req:
-    such store = req["ctx"]["store"]
     such jk = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
+    such fout = weergave.tijdvak_fout(req, jk[0], jk[1])
     if fout != none:
         return fout
     such j = jk[0]
     such kw = jk[1]
-    such ov = aangifte.overzicht(store, j, kw)
+    such ov = aangifte.overzicht(invoer_h.store(req), j, kw)
     such rub = ov["rubrieken"]
     such rijen = []
     for code in btw.RUBRIEKEN:
@@ -284,12 +280,11 @@ such export_csv much req:
 wow
 
 such print much req:
-    such store = req["ctx"]["store"]
     such jk = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
+    such fout = weergave.tijdvak_fout(req, jk[0], jk[1])
     if fout != none:
         return fout
-    such ov = aangifte.overzicht(store, jk[0], jk[1])
+    such ov = aangifte.overzicht(invoer_h.store(req), jk[0], jk[1])
     such kw = ov["kwartaal"]
     such j = ov["jaar"]
     such tabel = html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], btw.portaal_rijen(ov), [2, 3])
@@ -299,10 +294,9 @@ such print much req:
 wow
 
 such lijst much req:
-    such store = req["ctx"]["store"]
     such body = ""
     such aantal = 0
-    for a in aangifte.alle(store):
+    for a in aangifte.alle(invoer_h.store(req)):
         such tv = a["tijdvak"]
         such j = a["jaar"]
         such kwn = int(tv[1:])
@@ -320,12 +314,12 @@ such lijst much req:
     return http.html_response(weergave.render("Aangiften", inhoud))
 wow
 
-such doen_inhoud much store, cfg, ov, melding:
+such doen_inhoud much req, ov, melding:
     such j = ov["jaar"]
     such kw = ov["kwartaal"]
     such items = ""
-    such laatste = mollie.laatste_sync(store)
-    if cfg["mollie_key"] == none:
+    such laatste = mollie.laatste_sync(invoer_h.store(req))
+    if invoer_h.config(req)["mollie_key"] == none:
         very items = items + "<li>Inkomsten: geen Mollie-key ingesteld, sync wordt overgeslagen.</li>"
     else:
         such syncknop = "<form action=\"/mollie/sync\" method=\"post\" class=\"inline\">" + html.knop("Sync nu") + "</form>"
@@ -334,13 +328,13 @@ such doen_inhoud much store, cfg, ov, melding:
             such le = html.escape(str(laatste))
             very wt = "Laatste Mollie-sync: {le}."
         very items = items + "<li>{wt} {syncknop}</li>"
-    such inboxn = len(bijlagen.inbox(store))
+    such inboxn = len(bijlagen.inbox(invoer_h.store(req)))
     if inboxn == 0:
         very items = items + "<li>Inbox leeg: alle bewijzen gekoppeld.</li>"
     else:
         such inboxlink = html.link("/inbox", "Naar inbox")
         very items = items + "<li>{inboxn} ongekoppelde bewijzen in de inbox. {inboxlink}</li>"
-    for t in aangifte.openstaande_tijdvakken(store, datum.vandaag()):
+    for t in aangifte.openstaande_tijdvakken(invoer_h.store(req), invoer_h.vandaag(req)):
         such tj = t["jaar"]
         such tkw = t["kwartaal"]
         if tj < j or (tj == j and tkw < kw):
@@ -364,7 +358,7 @@ such doen_inhoud much store, cfg, ov, melding:
     such ptabel = html.tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], btw.portaal_rijen(ov), [2, 3]))
     such saldo = ov[btw.SALDO]
     such dl = aangifte.deadline(j, kw)
-    such verstreken = weergave.termijn_status(ov["status"], j, kw, datum.vandaag())
+    such verstreken = weergave.termijn_status(ov["status"], j, kw, invoer_h.vandaag(req))
     such actie = ""
     if ov["status"] == "ingediend":
         such op = html.escape(ov["ingediend_op"])
@@ -379,29 +373,26 @@ such doen_inhoud much store, cfg, ov, melding:
     such ulink = html.link(uhref, "Hoe komt dit saldo tot stand?")
     such indien = "<p>Saldo: {saldo} (positief = te betalen, negatief = terug te vragen). {concl} {ulink}</p><p>Uiterste indien- en betaaldatum: {dl}.{verstreken} Het betalingskenmerk vind je in Mijn Belastingdienst Zakelijk.</p>{actie}"
     such kop = "<h2>2. Over te typen in Mijn Belastingdienst Zakelijk</h2><p>Neem elk veld exact over; lege velden vul je in met 0.</p>"
-    such bladeren = weergave.kwartaal_nav(store, "/aangifte/doen", j, kw)
+    such bladeren = weergave.kwartaal_nav(req, "/aangifte/doen", j, kw)
     return "{melding}<h1>Aangifte doen Q{kw}-{j}</h1>{bladeren}<h2>1. Controleer</h2>{checklist}{prive}{ban}{kop}{ptabel}<h2>3. Indienen</h2>{indien}"
 wow
 
 such doen_pagina much req:
-    such store = req["ctx"]["store"]
-    such cfg = req["ctx"]["config"]
     such jk = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(store, jk[0], jk[1])
+    such fout = weergave.tijdvak_fout(req, jk[0], jk[1])
     if fout != none:
         return fout
-    such ov = aangifte.overzicht(store, jk[0], jk[1])
-    such inhoud = doen_inhoud(store, cfg, ov, "")
+    such ov = aangifte.overzicht(invoer_h.store(req), jk[0], jk[1])
+    such inhoud = doen_inhoud(req, ov, "")
     return http.html_response(weergave.render("Aangifte doen", inhoud, "breed"))
 wow
 
 such privegebruik much req:
-    such store = req["ctx"]["store"]
-    such cfg = req["ctx"]["config"]
-    such v = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such v = invoer_h.velden(req)
     such j = forms.geheel(v, "j", 0)
     such kw = forms.geheel(v, "kw", 0)
-    such fout = weergave.tijdvak_fout(store, j, kw)
+    such fout = weergave.tijdvak_fout(req, j, kw)
     if fout != none:
         return fout
     such grondslag = forms.enkel(v, "grondslag", "")
@@ -412,7 +403,7 @@ such privegebruik much req:
         return http.redirect(weergave.tijdvak_href("/aangifte/doen", post["datum"]))
     oh no err!
         such ov = aangifte.overzicht(store, j, kw)
-        such inhoud = doen_inhoud(store, cfg, ov, weergave.domeinfout(err))
+        such inhoud = doen_inhoud(req, ov, weergave.domeinfout(err))
         return http.html_response(weergave.render("Aangifte doen", inhoud, "breed"), 400)
 wow
 wow

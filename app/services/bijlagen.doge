@@ -1,5 +1,4 @@
 so journaal
-so nap
 so fetch
 so hunt
 so strings
@@ -37,14 +36,18 @@ such zoek much lijst, id:
 wow
 
 such alle much store:
-    return store.laad(collectie.BIJLAGEN, [])
+    return store.lees(collectie.BIJLAGEN)
+wow
+
+such inhoud much store, bijlage:
+    return store.laad_bestand(bijlage["pad"])
 wow
 
 # bijlage-id -> post-id volgens de posten. Koppelen schrijft de post eerst, dus die kant is
 # leidend: een bijlage die een post al claimt is nooit meer koppelbaar, ook na een halve koppeling.
 such koppelingen much store:
     such m = {}
-    for p in store.laad(collectie.JOURNAAL, []):
+    for p in journaal.alle(store):
         if p.has("bijlage_ids"):
             for bid in p["bijlage_ids"]:
                 m[bid] = p["id"]
@@ -54,7 +57,7 @@ wow
 such inbox much store:
     such geclaimd = koppelingen(store)
     such uit = []
-    for b in store.laad(collectie.BIJLAGEN, []):
+    for b in alle(store):
         if b["journaalpost_id"] == none and not geclaimd.has(b["id"]):
             uit.append(b)
     return uit
@@ -63,7 +66,7 @@ wow
 such gekoppeld much store:
     such geclaimd = koppelingen(store)
     such uit = []
-    for b in store.laad(collectie.BIJLAGEN, [])[::-1]:
+    for b in alle(store)[::-1]:
         such pid = b["journaalpost_id"]
         if geclaimd.has(b["id"]):
             very pid = geclaimd[b["id"]]
@@ -101,12 +104,12 @@ wow
 
 such bewaar much store, part, bron:
     such ext = valideer(part)
-    such geupload_op = nap.stamp(nap.now())
-    such jaar = geupload_op[0:4]
+    such geupload_op = store.stempel()
+    such jaar = store.vandaag()[0:4]
     such id = store.nieuw_id("b")
     such pad = "uploads/{jaar}/{id}.{ext}"
     such meta = {"id": id, "journaalpost_id": none, "bron": bron, "bestandsnaam_origineel": part["filename"], "pad": pad, "mime": MIME[ext], "grootte_bytes": len(part["data"]), "geupload_op": geupload_op}
-    such lijst = store.laad(collectie.BIJLAGEN, [])
+    such lijst = alle(store)
     store.bewaar_bestand(pad, part["data"])
     lijst.append(meta)
     store.commit(collectie.BIJLAGEN, lijst, auditacties.GEUPLOAD, "bijlage", id, meta)
@@ -128,7 +131,7 @@ wow
 # Eerst de post (tijdvak-lock via journaal.koppel_bijlage), dan de bijlage: een vergrendeld
 # tijdvak muteert zo geen van beide kanten, en een halve koppeling wordt hier afgemaakt.
 such koppel much store, bijlage_id, post_id:
-    such lijst = store.laad(collectie.BIJLAGEN, [])
+    such lijst = alle(store)
     such b = zoek(lijst, bijlage_id)
     if b == none:
         bonk meldingen.onbekende_bijlage(bijlage_id)

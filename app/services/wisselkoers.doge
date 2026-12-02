@@ -55,6 +55,11 @@ such haal_koers much token, url:
     return uit
 wow
 
+# Zonder WISE_API_TOKEN none; terugkerend.genereer meldt dat per vreemde-valutasjabloon.
+such bron much cfg:
+    return Wise(cfg["wise_token"]) if cfg.has("wise_token") and cfg["wise_token"] != none else none
+wow
+
 # Koersbron voor terugkerend.genereer: koers(van, naar) -> {koers, tijd, bron}.
 many Wise:
     such init much token:

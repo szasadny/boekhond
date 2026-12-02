@@ -1,0 +1,60 @@
+so "../../web/forms.doge"
+so "../../web/multipart.doge"
+
+such store much req:
+    return req["ctx"]["store"]
+wow
+
+such config much req:
+    return req["ctx"]["config"]
+wow
+
+such vandaag much req:
+    return store(req).vandaag()
+wow
+
+such velden much req:
+    return forms.decode(req["body"])
+wow
+
+such param much req, naam:
+    return req["params"][naam]
+wow
+
+# ?tv=JJJJ-K, anders ?j=&kw=, anders standaard; een kwartaal buiten 1..4 geeft ook standaard.
+such tijdvak_keuze much req, standaard:
+    such query = req["query"]
+    such j = forms.geheel(query, "j", standaard[0])
+    such kw = forms.geheel(query, "kw", standaard[1])
+    such tv = forms.enkel(query, "tv", "")
+    if len(tv) == 6 and tv[4] == "-":
+        pls
+            very j = int(tv[0:4])
+            very kw = int(tv[5:6])
+        oh no err!
+            if err.type != "ValueError":
+                bonk err
+            very j = standaard[0]
+            very kw = standaard[1]
+    if kw < 1 or kw > 4:
+        return standaard
+    return [j, kw]
+wow
+
+such jaar much req, standaard:
+    return forms.geheel(req["query"], "j", standaard)
+wow
+
+such upload_bestanden much req, geen_upload, leeg:
+    if not req["headers"].has("content-type"):
+        bonk geen_upload
+    if len(req["body"]) == 0:
+        bonk leeg
+    such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
+    return multipart.parse(req["body"], grens)["bestanden"]
+wow
+
+such bevestigd much req:
+    return forms.enkel(velden(req), "bevestig", "") == "ja"
+wow
+wow

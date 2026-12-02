@@ -327,7 +327,7 @@ such test_doen_eerdere_tijdvakken:
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
     such ov = aangifte.overzicht(s, 2026, 2)
-    such uit = aangifte_h.doen_inhoud(s, {"mollie_key": none}, ov, "")
+    such uit = aangifte_h.doen_inhoud(fixtures.get(s, "/aangifte/doen"), ov, "")
     amaze "Eerder tijdvak Q2-2025 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
     amaze "Eerder tijdvak Q1-2026 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong>" in uit
     amaze "Eerder tijdvak Q2-2026" not in uit
@@ -337,11 +337,11 @@ wow
 such test_overzicht_termijn_status:
     such s = fixtures.verse_store("aangifte")
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
-    such open = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), "")
+    such open = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), s.vandaag(), "")
     amaze "Uiterste indiendatum: 2025-07-31." in open
     amaze "Termijn verstreken." in open
     aangifte.dien_in(s, 2025, 2)
-    such ingediend = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), "")
+    such ingediend = aangifte_h.overzicht_inhoud(aangifte.overzicht(s, 2025, 2), s.vandaag(), "")
     amaze "Termijn verstreken." not in ingediend
     amaze "Uiterste indiendatum" not in ingediend
     fixtures.schoon("aangifte")
@@ -682,11 +682,11 @@ wow
 
 such test_doen_laatste_sync:
     such s = fixtures.verse_store("aangifte")
-    such ov = aangifte.overzicht(s, 2026, 2)
-    amaze "<li>Nog niet gesynct. <form" in aangifte_h.doen_inhoud(s, {"mollie_key": "test_x"}, ov, "")
+    such req = fixtures.req(s, "GET", "/aangifte/doen", {}, fixtures.config(s.dir, {"mollie_key": "test_x"}))
+    amaze "<li>Nog niet gesynct. <form" in aangifte_h.doen_inhoud(req, aangifte.overzicht(s, 2026, 2), "")
     such inst = {"mollie_laatste_sync": "2026-07-01"}
     s.commit("instellingen", inst, "mollie-sync", "instellingen", "instellingen", inst)
-    amaze "<li>Laatste Mollie-sync: 2026-07-01. <form" in aangifte_h.doen_inhoud(s, {"mollie_key": "test_x"}, ov, "")
+    amaze "<li>Laatste Mollie-sync: 2026-07-01. <form" in aangifte_h.doen_inhoud(req, aangifte.overzicht(s, 2026, 2), "")
     fixtures.schoon("aangifte")
 wow
 wow

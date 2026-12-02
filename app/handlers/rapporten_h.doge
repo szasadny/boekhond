@@ -1,30 +1,30 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
-so "../../web/forms.doge"
 so "../services/rapporten.doge"
 so "../services/aangifte.doge"
 so "../services/btw.doge"
+so "../services/journaal.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
 so "../../lib/csv.doge"
 so weergave
+so invoer_h
 so strings
 
 such jaar_uit much req:
-    such vandaag = datum.vandaag()
-    return forms.geheel(req["query"], "j", datum.jaar(vandaag))
+    return invoer_h.jaar(req, datum.jaar(invoer_h.vandaag(req)))
 wow
 
 so RAPPORTEN = [["/rapporten/balans", "Balans"], ["/rapporten/winst-verlies", "Winst en verlies"], ["/rapporten/jaaroverzicht", "Jaaroverzicht"]]
 
-such rapport_kop much store, pad, j:
+such rapport_kop much req, pad, j:
     such soorten = []
     for r in RAPPORTEN:
         if r[0] == pad:
             soorten.append("<strong>{html.escape(r[1])}</strong>")
         else:
             soorten.append(html.link("{r[0]}?j={j}", r[1]))
-    such bereik = aangifte.jaar_bereik(datum.vandaag(), store.laad("journaal", []))
+    such bereik = aangifte.jaar_bereik(invoer_h.vandaag(req), journaal.alle(invoer_h.store(req)))
     such jaren = []
     for jr in range(bereik[0], bereik[1] + 1):
         if jr == j:
@@ -48,9 +48,9 @@ such regels_tabel much data:
 wow
 
 such balans_pagina much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such b = rapporten.balans(store, j)
@@ -63,13 +63,13 @@ such balans_pagina much req:
     such tp = html.escape(geld.formatteer(b["totaal_passiva_ev"]))
     such klopt = "ja" if b["klopt"] else "NEE"
     such inhoud = "<h1>Balans {j}</h1><h2>Activa</h2><table>{act}</table><p>Totaal activa: {ta}</p><h2>Passiva</h2><table>{pas}</table><h2>Eigen vermogen</h2><table>{ev}</table><p>Resultaat voorgaande jaren: {vrg}</p><p>Resultaat boekjaar: {res}</p><p>Totaal passiva + eigen vermogen: {tp}</p><p>Balans klopt: {klopt}</p>"
-    return http.html_response(weergave.render("Balans", rapport_kop(store, "/rapporten/balans", j) + inhoud))
+    return http.html_response(weergave.render("Balans", rapport_kop(req, "/rapporten/balans", j) + inhoud))
 wow
 
 such balans_csv much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such b = rapporten.balans(store, j)
@@ -88,9 +88,9 @@ such balans_csv much req:
 wow
 
 such winst_verlies_pagina much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such wv = rapporten.winst_verlies(store, j)
@@ -100,13 +100,13 @@ such winst_verlies_pagina much req:
     such tk = html.escape(geld.formatteer(wv["totaal_kosten"]))
     such res = html.escape(geld.formatteer(wv["resultaat"]))
     such inhoud = "<h1>Winst en verlies {j}</h1><h2>Omzet</h2><table>{omz}</table><p>Totaal omzet: {to}</p><h2>Kosten</h2><table>{kos}</table><p>Totaal kosten: {tk}</p><p><strong>Resultaat: {res}</strong></p>"
-    return http.html_response(weergave.render("Winst en verlies", rapport_kop(store, "/rapporten/winst-verlies", j) + inhoud))
+    return http.html_response(weergave.render("Winst en verlies", rapport_kop(req, "/rapporten/winst-verlies", j) + inhoud))
 wow
 
 such winst_verlies_csv much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such wv = rapporten.winst_verlies(store, j)
@@ -122,9 +122,9 @@ such winst_verlies_csv much req:
 wow
 
 such jaaroverzicht_pagina much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such jo = rapporten.jaaroverzicht(store, j)
@@ -140,13 +140,13 @@ such jaaroverzicht_pagina much req:
     such res = html.escape(geld.formatteer(jo["wv"]["resultaat"]))
     such vrij = html.escape(geld.formatteer(jo["vrijgestelde_omzet"]))
     such inhoud = "<h1>Jaaroverzicht {j}</h1>{tabel}<p>Jaarsaldo btw: {js}</p><p>Resultaat: {res}</p><p>Vrijgestelde omzet: {vrij}</p>"
-    return http.html_response(weergave.render("Jaaroverzicht", rapport_kop(store, "/rapporten/jaaroverzicht", j) + inhoud))
+    return http.html_response(weergave.render("Jaaroverzicht", rapport_kop(req, "/rapporten/jaaroverzicht", j) + inhoud))
 wow
 
 such jaaroverzicht_csv much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such j = jaar_uit(req)
-    such fout = weergave.tijdvak_fout(store, j, 1)
+    such fout = weergave.tijdvak_fout(req, j, 1)
     if fout != none:
         return fout
     such jo = rapporten.jaaroverzicht(store, j)

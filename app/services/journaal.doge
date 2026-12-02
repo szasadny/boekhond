@@ -1,11 +1,52 @@
 so btw
 so rekeningen
-so nap
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../../lib/lijsten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
+
+so BRON_HANDMATIG = "handmatig"
+so BRON_TERUGKEREND = "terugkerend"
+so BRON_MOLLIE = "mollie"
+so BRON_BANK = "bank"
+so BRON_MEMORIAAL = "memoriaal"
+# Sjabloonflows mogen alleen codes van hun eigen soort dragen; memoriaal en storno zijn vrij.
+so SOORT_PER_BRON = {BRON_HANDMATIG: "inkoop", BRON_TERUGKEREND: "inkoop", BRON_MOLLIE: "verkoop"}
+
+such alle much store:
+    return store.lees(collectie.JOURNAAL)
+wow
+
+such zoek much store, id:
+    return zoek_post(alle(store), id)
+wow
+
+such vroegste much store:
+    such uit = none
+    for p in alle(store):
+        if uit == none or datum.sleutel(p["datum"]) < datum.sleutel(uit):
+            very uit = p["datum"]
+    return uit
+wow
+
+such in_tijdvak much post, j, kw:
+    return datum.in_kwartaal(post["datum"], j, kw)
+wow
+
+# [eerste, laatste] datum-sleutel van kwartaal kw_van t/m kw_tot in jaar j.
+such kwartaal_bereik much j, kw_van, kw_tot:
+    return [datum.sleutel(datum.kwartaal_grenzen(j, kw_van)[0]), datum.sleutel(datum.kwartaal_grenzen(j, kw_tot)[1])]
+wow
+
+such nieuwe_post much datum_s, omschrijving, relatie, regels, bron:
+    return {"datum": datum_s, "omschrijving": omschrijving, "relatie": relatie, "regels": regels, "bron": bron, "bijlage_ids": []}
+wow
+
+such regel much rekening, debet = "", credit = "", btw_code = none:
+    return {"rekening": rekening, "debet": debet, "credit": credit, "btw_code": btw_code}
+wow
 
 # Een ingediende aangifte vergrendelt het tijdvak.
 such tijdvak_open much aangiften, d:
@@ -25,9 +66,6 @@ such balans_klopt much regels:
         very credit = credit + geld.bedrag(r["credit"])
     return geld.rond2(debet) == geld.rond2(credit)
 wow
-
-# Sjabloonflows mogen alleen codes van hun eigen soort dragen; memoriaal en storno zijn vrij.
-so SOORT_PER_BRON = {"handmatig": "inkoop", "terugkerend": "inkoop", "mollie": "verkoop"}
 
 such is_gevuld much bedrag:
     return bedrag != "" and bedrag != none
@@ -66,17 +104,15 @@ such controleer_boekdatum much d, vandaag:
         bonk meldingen.boekdatum_te_ver(d)
 wow
 
-such controleer_post much post, rek_lijst, aangiften:
+such controleer_post much post, rek_lijst, aangiften, vandaag:
     such d = post["datum"]
     datum.controleer(d)
-    controleer_boekdatum(d, datum.vandaag())
+    controleer_boekdatum(d, vandaag)
     if len(post["regels"]) < 2:
         bonk meldingen.TE_WEINIG_REGELS
     if not balans_klopt(post["regels"]):
         bonk meldingen.POST_BALANCEERT_NIET
-    such soort = none
-    if SOORT_PER_BRON.has(post["bron"]):
-        very soort = SOORT_PER_BRON[post["bron"]]
+    such soort = SOORT_PER_BRON[post["bron"]] if SOORT_PER_BRON.has(post["bron"]) else none
     such storno = post.has("storno_van") and post["storno_van"] != none
     such totaal = dec("0")
     for r in post["regels"]:
@@ -94,47 +130,45 @@ such controleer_post much post, rek_lijst, aangiften:
 wow
 
 such nummer_post much store, post:
-    post["id"] = store.nieuw_id("j")
-    post["created_at"] = nap.stamp(nap.now())
-    if not post.has("bijlage_ids"):
-        post["bijlage_ids"] = []
-    return post
+    such uit = lijsten.met(post, "id", store.nieuw_id("j"))
+    uit["created_at"] = store.stempel()
+    if not uit.has("bijlage_ids"):
+        uit["bijlage_ids"] = []
+    return uit
 wow
 
 such bewaar much store, post:
-    controleer_post(post, rekeningen.alle(store), store.laad(collectie.AANGIFTEN, []))
-    such lijst = store.laad(collectie.JOURNAAL, [])
-    nummer_post(store, post)
-    lijst.append(post)
-    store.commit(collectie.JOURNAAL, lijst, auditacties.AANGEMAAKT, "journaalpost", post["id"], post)
-    return post
+    controleer_post(post, rekeningen.alle(store), store.laad(collectie.AANGIFTEN, []), store.vandaag())
+    such lijst = alle(store)
+    such p = nummer_post(store, post)
+    lijst.append(p)
+    store.commit(collectie.JOURNAAL, lijst, auditacties.AANGEMAAKT, "journaalpost", p["id"], p)
+    return p
 wow
 
 # Hele batch of niets: alles gecontroleerd vóór de eerste id, dan één journaal-write.
 such bewaar_alle much store, posten:
     such rek_lijst = rekeningen.alle(store)
     such aangiften = store.laad(collectie.AANGIFTEN, [])
+    such vandaag = store.vandaag()
     for p in posten:
-        controleer_post(p, rek_lijst, aangiften)
+        controleer_post(p, rek_lijst, aangiften, vandaag)
     if len(posten) == 0:
         return posten
-    such lijst = store.laad(collectie.JOURNAAL, [])
     such events = []
+    such uit = []
     for p in posten:
-        nummer_post(store, p)
-        lijst.append(p)
-        events.append({"actie": auditacties.AANGEMAAKT, "entiteit": "journaalpost", "id": p["id"], "data": p})
-    store.commit_alle(collectie.JOURNAAL, lijst, events)
-    return posten
+        such genummerd = nummer_post(store, p)
+        uit.append(genummerd)
+        events.append({"actie": auditacties.AANGEMAAKT, "entiteit": "journaalpost", "id": genummerd["id"], "data": genummerd})
+    store.commit_alle(collectie.JOURNAAL, alle(store) + uit, events)
+    return uit
 wow
 
 # Een bijlage hangen aan een post in een ingediend tijdvak is muteren.
 such koppel_bijlage much store, post_id, bijlage_id:
-    such lijst = store.laad(collectie.JOURNAAL, [])
-    such post = none
-    for p in lijst:
-        if p["id"] == post_id:
-            very post = p
+    such lijst = alle(store)
+    such post = zoek_post(lijst, post_id)
     if post == none:
         bonk meldingen.onbekende_journaalpost(post_id)
     if not tijdvak_open(store.laad(collectie.AANGIFTEN, []), post["datum"]):
@@ -154,13 +188,13 @@ such inkoop_post much datum_s, leverancier, omschrijving, bedrag_ex, code, koste
     such ex = geld.rond2(bedrag_ex)
     such b = btw.inkoop_bedragen(ex, code)
     such regels = []
-    regels.append({"rekening": kosten_rek, "debet": str(ex), "credit": "", "btw_code": code})
+    regels.append(regel(kosten_rek, debet = str(ex), btw_code = code))
     if b["voorbelasting"] != none:
-        regels.append({"rekening": rekeningen.REK_VOORBELASTING, "debet": str(b["voorbelasting"]), "credit": "", "btw_code": none})
-    regels.append({"rekening": rekeningen.REK_CREDITEUREN, "debet": "", "credit": str(b["crediteur"]), "btw_code": none})
+        regels.append(regel(rekeningen.REK_VOORBELASTING, debet = str(b["voorbelasting"])))
+    regels.append(regel(rekeningen.REK_CREDITEUREN, credit = str(b["crediteur"])))
     if b["af_te_dragen"] != none:
-        regels.append({"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(b["af_te_dragen"]), "btw_code": none})
-    return {"datum": datum_s, "omschrijving": omschrijving, "relatie": leverancier, "regels": regels, "bron": "handmatig", "bijlage_ids": []}
+        regels.append(regel(rekeningen.REK_AF_TE_DRAGEN, credit = str(b["af_te_dragen"])))
+    return nieuwe_post(datum_s, omschrijving, leverancier, regels, BRON_HANDMATIG)
 wow
 
 such inkoop_btw_code much rek_lijst, kosten_rek, code:
@@ -181,12 +215,12 @@ such prive_post much datum_s, omschrijving, rekening, bedrag, kant:
     such b = str(geld.rond2(bedrag))
     such regels = []
     if kant == "storting":
-        regels.append({"rekening": rekening, "debet": b, "credit": "", "btw_code": none})
-        regels.append({"rekening": rekeningen.REK_PRIVE, "debet": "", "credit": b, "btw_code": none})
+        regels.append(regel(rekening, debet = b))
+        regels.append(regel(rekeningen.REK_PRIVE, credit = b))
     else:
-        regels.append({"rekening": rekeningen.REK_PRIVE, "debet": b, "credit": "", "btw_code": none})
-        regels.append({"rekening": rekening, "debet": "", "credit": b, "btw_code": none})
-    return {"datum": datum_s, "omschrijving": omschrijving, "relatie": "", "regels": regels, "bron": "bank", "bijlage_ids": []}
+        regels.append(regel(rekeningen.REK_PRIVE, debet = b))
+        regels.append(regel(rekening, credit = b))
+    return nieuwe_post(datum_s, omschrijving, "", regels, BRON_BANK)
 wow
 
 # Per saldo verhuist alleen de btw; de grondslag staat als self-nettend memo-paar op REK_PRIVE,
@@ -201,35 +235,32 @@ such privegebruik_post much datum_s, grondslag_ex:
     such bb = btw.btw_bedrag(ex, btw.PRIVE_GEBRUIK)
     such totaal = geld.rond2(ex + bb)
     such regels = []
-    regels.append({"rekening": rekeningen.REK_PRIVE, "debet": str(totaal), "credit": "", "btw_code": none})
-    regels.append({"rekening": rekeningen.REK_PRIVE, "debet": "", "credit": str(ex), "btw_code": btw.PRIVE_GEBRUIK})
-    regels.append({"rekening": rekeningen.REK_AF_TE_DRAGEN, "debet": "", "credit": str(bb), "btw_code": none})
+    regels.append(regel(rekeningen.REK_PRIVE, debet = str(totaal)))
+    regels.append(regel(rekeningen.REK_PRIVE, credit = str(ex), btw_code = btw.PRIVE_GEBRUIK))
+    regels.append(regel(rekeningen.REK_AF_TE_DRAGEN, credit = str(bb)))
     such j = datum.jaar(datum_s)
-    return {"datum": datum_s, "omschrijving": "Privégebruik {j}", "relatie": "", "regels": regels, "bron": "memoriaal", "bijlage_ids": []}
+    return nieuwe_post(datum_s, "Privégebruik {j}", "", regels, BRON_MEMORIAAL)
 wow
 
 such memoriaal_post much datum_s, omschrijving, relatie, regels:
-    return {"datum": datum_s, "omschrijving": omschrijving, "relatie": relatie, "regels": regels, "bron": "memoriaal", "bijlage_ids": []}
+    return nieuwe_post(datum_s, omschrijving, relatie, regels, BRON_MEMORIAAL)
 wow
 
 such geboekte_sleutels much store, veld:
     such uit = []
-    for p in store.laad(collectie.JOURNAAL, []):
+    for p in alle(store):
         if p.has(veld) and p[veld] != none:
             uit.append(p[veld])
     return uit
 wow
 
 such zoek_post much lijst, id:
-    for p in lijst:
-        if p["id"] == id:
-            return p
-    return none
+    return lijsten.zoek(lijst, "id", id)
 wow
 
 # Een herboeking na een storno nettoot in het suppletie-signaal tegen het oorspronkelijke tijdvak.
 such markeer_correctie much store, post, van_id:
-    such orig = zoek_post(store.laad(collectie.JOURNAAL, []), van_id)
+    such orig = zoek(store, van_id)
     if orig == none:
         bonk meldingen.onbekende_journaalpost(van_id)
     if tijdvak_open(store.laad(collectie.AANGIFTEN, []), orig["datum"]):
@@ -244,17 +275,12 @@ such storno_post much oorspronkelijke_post, datum_s:
     such oid = oorspronkelijke_post["id"]
     such regels = []
     for r in oorspronkelijke_post["regels"]:
-        such code = none
-        if r.has("btw_code"):
-            very code = r["btw_code"]
-        such gespiegeld = {"rekening": r["rekening"], "debet": r["credit"], "credit": r["debet"], "btw_code": code}
+        such gespiegeld = regel(r["rekening"], r["credit"], r["debet"], r["btw_code"] if r.has("btw_code") else none)
         if r.has("btw_bedrag"):
             gespiegeld["btw_bedrag"] = r["btw_bedrag"]
         regels.append(gespiegeld)
-    such rel = ""
-    if oorspronkelijke_post.has("relatie"):
-        very rel = oorspronkelijke_post["relatie"]
-    return {"datum": datum_s, "omschrijving": "Storno van {oid}", "relatie": rel, "regels": regels, "bron": "memoriaal", "bijlage_ids": [], "storno_van": oid}
+    such rel = oorspronkelijke_post["relatie"] if oorspronkelijke_post.has("relatie") else ""
+    return lijsten.met(nieuwe_post(datum_s, "Storno van {oid}", rel, regels, BRON_MEMORIAAL), "storno_van", oid)
 wow
 
 such storno_index much lijst:
@@ -296,7 +322,7 @@ such storno_weigering much lijst, post:
 wow
 
 such storneer much store, post_id, datum_s:
-    such lijst = store.laad(collectie.JOURNAAL, [])
+    such lijst = alle(store)
     such orig = zoek_post(lijst, post_id)
     if orig == none:
         bonk meldingen.onbekende_journaalpost(post_id)

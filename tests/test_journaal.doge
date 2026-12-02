@@ -176,15 +176,15 @@ wow
 such test_gekozen_tijdvak:
     such s = fixtures.verse_store("journaal")
     such te = aangifte.te_doen_tijdvak(s, datum.vandaag())
-    such a = journaal_h.gekozen_tijdvak(s, {"tv": ["2026-3"]})
+    such a = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-3"))
     amaze a[0] == 2026 and a[1] == 3
-    such b = journaal_h.gekozen_tijdvak(s, {"j": ["2025"], "kw": ["4"]})
+    such b = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "j=2025&kw=4"))
     amaze b[0] == 2025 and b[1] == 4
-    such c = journaal_h.gekozen_tijdvak(s, {})
+    such c = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal"))
     amaze c[0] == te[0] and c[1] == te[1]
-    such d = journaal_h.gekozen_tijdvak(s, {"tv": ["2026-9"]})
+    such d = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-9"))
     amaze d[0] == te[0] and d[1] == te[1]
-    such e = journaal_h.gekozen_tijdvak(s, {"tv": ["abcd-1"]})
+    such e = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=abcd-1"))
     amaze e[0] == te[0] and e[1] == te[1]
     fixtures.schoon("journaal")
 wow
@@ -362,7 +362,7 @@ such test_memoriaal_fout_behoudt_alle_regels:
 wow
 
 such test_memoriaal_leeg_formulier_ongewijzigd:
-    such h = journaal_h.memoriaal_inhoud(fixtures.verse_store("journaal"), "")
+    such h = journaal_h.memoriaal_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/memoriaal"), "")
     amaze fixtures.aantal(h, "name=\"regel_rekening\"") == journaal_h.MEMO_RIJEN
     amaze fixtures.aantal(h, " selected>") == fixtures.aantal(h, "<option value=\"\" selected>")
     fixtures.schoon("journaal")
@@ -443,8 +443,8 @@ such test_bank_prive_weigert_priverekening_als_tegenrekening:
             very melding = err.message
         amaze melding == "kies een tegenrekening, niet de privérekening 0900 zelf", kant
     such s = fixtures.verse_store("journaal")
-    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(s, "")
-    amaze "value=\"1100\"" in journaal_h.bank_inhoud(s, "")
+    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
+    amaze "value=\"1100\"" in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
     such resp = journaal_h.bank(fixtures.post(s, "/journaal/bank", "datum=2026-07-15&omschrijving=x&rekening=0900&bedrag=50&kant=storting"))
     amaze resp["status"] == 400
     amaze len(s.laad("journaal", [])) == 0
@@ -456,7 +456,7 @@ such test_inkoop_alleen_op_kostenrekening:
     for g in gevallen:
         such s = fixtures.verse_store("journaal")
         amaze weigering(s, journaal.inkoop_post("2026-07-15", "Lev", "x", dec("50"), "voorbelasting_hoog", g[0])) == g[1], g[0]
-    such h = journaal_h.inkoop_inhoud(fixtures.verse_store("journaal"), "")
+    such h = journaal_h.inkoop_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"), "")
     amaze "value=\"4200\"" in h
     for nr in ["1100", "0900", "1510", "8000"]:
         amaze "value=\"{nr}\"" not in h, nr
@@ -479,7 +479,7 @@ wow
 # 1.000,00 op 4000 zonder btw-keuze: import_buiten_eu, dus 210,00 verlegd (4a) en 210,00 voorbelasting (5b).
 such test_inkoop_handler_standaard_btw_en_nl_bedrag:
     such s = fixtures.verse_store("journaal")
-    such h = journaal_h.inkoop_inhoud(s, "")
+    such h = journaal_h.inkoop_inhoud(fixtures.get(s, "/journaal/inkoop"), "")
     amaze "<option value=\"\" selected>standaard van de kostenrekening</option>" in h
     amaze "4000 Software en abonnementen (standaard: " in h
     such resp = journaal_h.inkoop(fixtures.post(s, "/journaal/inkoop", "datum=2026-07-15&leverancier=Lev&omschrijving=x&bedrag_ex=1.000%2C00&btw_code=&kosten_rek=4000"))
