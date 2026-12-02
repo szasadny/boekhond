@@ -3,21 +3,32 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/aangifte.doge"
-so "../services/tijdvak.doge"
 so "../services/btw.doge"
-so "../services/journaal.doge"
 so "../services/boekingen.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
-so "../core/fouten.doge"
 so weergave
 so invoer_h
 
-such huidig_jkw much req:
-    such tv = tijdvak.te_doen(invoer_h.store(req), invoer_h.vandaag(req), journaal.vroegste(invoer_h.store(req)))
-    return [forms.geheel(req["query"], "j", tv[0]), forms.geheel(req["query"], "kw", tv[1])]
+# GET-pagina's vallen bij een ongeldige keuze terug op het te-doen tijdvak; een jaar buiten bereik is een kale 400.
+such per_tijdvak much req, toon:
+    such keuze = invoer_h.tijdvak_keuze(req, boekingen.standaard_tijdvak(invoer_h.store(req)))
+    such toon_keuze:
+        return toon(req, keuze[0], keuze[1])
+    wow
+    return weergave.kale_400(toon_keuze)
+wow
+
+# Een indiening of boeking pakt nooit stil een ander tijdvak: ongeldig is een kale 400.
+such strikt_tijdvak much req, velden, toon:
+    such j, kw = [forms.geheel(velden, "j", 0), forms.geheel(velden, "kw", 0)]
+    such toon_strikt:
+        aangifte.controleer(invoer_h.store(req), j, kw)
+        return toon(req, j, kw)
+    wow
+    return weergave.kale_400(toon_strikt)
 wow
 
 such overzicht much req, j, kw:
@@ -183,27 +194,30 @@ such overzicht_inhoud much ov, melding:
     if not ov["ingediend"]:
         very dlregel = "<p>Uiterste indiendatum: {ov["termijn"]["deadline"]}.{weergave.termijn_markering(ov["termijn"]["te_laat"])}</p>"
     such ldoen = html.link(paden.met_tijdvak(paden.AANGIFTE_DOEN, j, kw), "Aangifte doen (stap voor stap) →")
-    such kop = "{melding}<h1>Aangifte Q{kw}-{j}</h1>{weergave.kwartaal_nav(paden.AANGIFTE, ov["navigatie"])}<p class=\"banner\">{ldoen}</p>"
+    such kop = "{melding}<h1>Aangifte {datum.kwartaal_label(j, kw)}</h1>{weergave.kwartaal_nav(paden.AANGIFTE, ov["navigatie"])}<p class=\"banner\">{ldoen}</p>"
     return "{kop}{dlregel}{banners(ov)}<div class=\"kolommen\">{rubriek_tabel(ov)}{zijpaneel(ov)}</div>{uitleg_inhoud(ov)}"
 wow
 
+such pagina_tonen much req, j, kw:
+    return http.html_response(weergave.render("Aangifte", overzicht_inhoud(overzicht(req, j, kw), ""), "breed"))
+wow
+
 such pagina much req:
-    such j, kw = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    return fout if fout != none else http.html_response(weergave.render("Aangifte", overzicht_inhoud(overzicht(req, j, kw), ""), "breed"))
+    return per_tijdvak(req, pagina_tonen)
 wow
 
 such bevestig_inhoud much ov:
     such j, kw = [ov["jaar"], ov["kwartaal"]]
+    such label = datum.kwartaal_label(j, kw)
     such cijfers = "<p>5a verschuldigd: {euro(ov["verschuldigd"])}. 5b voorbelasting: {euro(ov["voorbelasting"])}. Saldo: {euro(ov["saldo"])}.</p>"
-    such kn = html.knop("Q{kw}-{j} definitief markeren als ingediend")
+    such kn = html.knop("{label} definitief markeren als ingediend")
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such form = "<form action=\"{paden.AANGIFTE_DIEN_IN}\" method=\"post\">{tijdvak_velden(j, kw)}{vb}{kn}</form>"
     such terug = html.link(paden.met_tijdvak(paden.AANGIFTE, j, kw), "Annuleren")
-    such slot = "posten in Q{kw}-{j} kun je niet meer wijzigen of toevoegen. Een correctie gaat dan alleen nog via een storno in een open tijdvak."
+    such slot = "posten in {label} kun je niet meer wijzigen of toevoegen. Een correctie gaat dan alleen nog via een storno in een open tijdvak."
     such wanneer = "Markeer pas als je de aangifte in Mijn Belastingdienst Zakelijk hebt ingediend."
     such waarschuwing = "<p class=\"banner\">Daarna is het tijdvak definitief vergrendeld: {slot} {wanneer}</p>"
-    return "<h1>Aangifte Q{kw}-{j} markeren als ingediend</h1>{waarschuwing}{cijfers}{form}<p>{terug}</p>"
+    return "<h1>Aangifte {label} markeren als ingediend</h1>{waarschuwing}{cijfers}{form}<p>{terug}</p>"
 wow
 
 such dien_in_bevestig much req, j, kw:
@@ -214,46 +228,41 @@ such dien_in_bevestig much req, j, kw:
 wow
 
 such dien_in_formulier much req:
-    such j, kw = [forms.geheel(req["query"], "j", 0), forms.geheel(req["query"], "kw", 0)]
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    return fout if fout != none else dien_in_bevestig(req, j, kw)
+    return strikt_tijdvak(req, req["query"], dien_in_bevestig)
 wow
 
-such dien_in much req:
-    such v = invoer_h.velden(req)
-    such j, kw = [forms.geheel(v, "j", 0), forms.geheel(v, "kw", 0)]
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    if fout != none:
-        return fout
+such dien_in_geldig much req, j, kw:
     if not invoer_h.bevestigd(req):
         return dien_in_bevestig(req, j, kw)
     pls
         aangifte.dien_in(invoer_h.store(req), j, kw)
         return http.redirect(paden.met_tijdvak(paden.AANGIFTE, j, kw))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        such inhoud = overzicht_inhoud(overzicht(req, j, kw), weergave.fout(err.message))
+        such inhoud = overzicht_inhoud(overzicht(req, j, kw), weergave.domeinfout(err))
         return http.html_response(weergave.render("Aangifte", inhoud, "breed"), 400)
 wow
 
-such export_csv much req:
-    such j, kw = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    if fout != none:
-        return fout
+such dien_in much req:
+    return strikt_tijdvak(req, invoer_h.velden(req), dien_in_geldig)
+wow
+
+such export_tonen much req, j, kw:
     such e = aangifte.export(invoer_h.store(req), j, kw)
     return http.csv_response(e["naam"], e["tekst"])
 wow
 
-such print much req:
-    such j, kw = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    if fout != none:
-        return fout
+such export_csv much req:
+    return per_tijdvak(req, export_tonen)
+wow
+
+such print_tonen much req, j, kw:
     such p = aangifte.print(invoer_h.store(req), j, kw)
-    such titel = "Aangifte Q{p["kwartaal"]}-{p["jaar"]}"
+    such titel = "Aangifte " + datum.kwartaal_label(p["jaar"], p["kwartaal"])
     return http.html_response(weergave.kaal(titel, "<h1>{titel}</h1>{portaal_tabel(p["portaal_rijen"])}"))
+wow
+
+such print much req:
+    return per_tijdvak(req, print_tonen)
 wow
 
 such lijst much req:
@@ -312,28 +321,28 @@ such doen_inhoud much d, melding:
     such kop = "<h2>2. Over te typen in Mijn Belastingdienst Zakelijk</h2><p>Neem elk veld exact over; lege velden vul je in met 0.</p>"
     such bladeren = weergave.kwartaal_nav(paden.AANGIFTE_DOEN, ov["navigatie"])
     such controle = "<h2>1. Controleer</h2>{checklist(d)}{prive_inhoud(d)}{banners(ov)}"
-    return "{melding}<h1>Aangifte doen Q{kw}-{j}</h1>{bladeren}{controle}{kop}{ptabel}<h2>3. Indienen</h2>{indien_inhoud(ov)}"
+    return "{melding}<h1>Aangifte doen {datum.kwartaal_label(j, kw)}</h1>{bladeren}{controle}{kop}{ptabel}<h2>3. Indienen</h2>{indien_inhoud(ov)}"
+wow
+
+such doen_tonen much req, j, kw:
+    return http.html_response(weergave.render("Aangifte doen", doen_inhoud(doen(req, j, kw), ""), "breed"))
 wow
 
 such doen_pagina much req:
-    such j, kw = huidig_jkw(req)
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    return fout if fout != none else http.html_response(weergave.render("Aangifte doen", doen_inhoud(doen(req, j, kw), ""), "breed"))
+    return per_tijdvak(req, doen_tonen)
 wow
 
-such privegebruik much req:
+such privegebruik_boeken much req, j, kw:
     such v = invoer_h.velden(req)
-    such j, kw = [forms.geheel(v, "j", 0), forms.geheel(v, "kw", 0)]
-    such fout = weergave.tijdvak_fout(req, j, kw)
-    if fout != none:
-        return fout
     pls
         such post = boekingen.boek_privegebruik(invoer_h.store(req), forms.enkel(v, "datum", ""), geld.parse(forms.enkel(v, "grondslag", "")))
         return http.redirect(weergave.tijdvak_href(paden.AANGIFTE_DOEN, post["datum"]))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        such inhoud = doen_inhoud(doen(req, j, kw), weergave.fout(err.message))
+        such inhoud = doen_inhoud(doen(req, j, kw), weergave.domeinfout(err))
         return http.html_response(weergave.render("Aangifte doen", inhoud, "breed"), 400)
+wow
+
+such privegebruik much req:
+    return strikt_tijdvak(req, invoer_h.velden(req), privegebruik_boeken)
 wow
 wow

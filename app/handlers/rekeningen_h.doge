@@ -8,7 +8,6 @@ so "../core/paden.doge"
 so weergave
 so invoer_h
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
 
@@ -77,8 +76,6 @@ such toevoegen much req:
     pls
         rekeningen.voeg_toe(store, rek)
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err), velden)), 400)
     return http.redirect(paden.REKENINGEN)
 wow
@@ -117,8 +114,6 @@ such zet_actief much req, actie:
     pls
         very r = actie(store, activering.REKENING, invoer_h.param(req, "nummer"))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
         return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
     if r == none:
         return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)

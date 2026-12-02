@@ -7,7 +7,6 @@ so weergave
 so invoer_h
 so "../core/meldingen.doge"
 so "../core/paden.doge"
-so "../core/fouten.doge"
 
 such overzicht_inhoud much store, cfg, melding:
     such o = mollie.overzicht(store)
@@ -63,9 +62,7 @@ such sync much req:
             bonk meldingen.GEEN_MOLLIE_KEY
         return inkomsten(store, cfg, sync_melding(mollie.sync(store, bron)))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return inkomsten(store, cfg, weergave.fout(err.message), 400)
+        return inkomsten(store, cfg, weergave.domeinfout(err), 400)
 wow
 such afhandel_formulieren much items:
     such uit = "<p>Boek een geweigerd item met de hand en markeer het daarna als afgehandeld.</p><ul>"
@@ -87,8 +84,6 @@ such afgehandeld much req:
         mollie.markeer_afgehandeld(store, forms.enkel(v, "soort", ""), id)
         return inkomsten(store, cfg, "<p>{html.escape(id)} is als afgehandeld gemarkeerd.</p>")
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return inkomsten(store, cfg, weergave.fout(err.message), 400)
+        return inkomsten(store, cfg, weergave.domeinfout(err), 400)
 wow
 wow

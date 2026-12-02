@@ -32,7 +32,7 @@ such openstaand_banner much lijst:
             labels.append(datum.kwartaal_label(t["jaar"], t["kwartaal"]))
         such lt = strings.join(labels, ", ")
         very overig = " Ook nog niet ingediend: {lt}."
-    return "<p class=\"{klasse}\">Aangifte Q{kw}-{j} nog indienen, uiterlijk {dl}.{status}{overig} {lb}</p>"
+    return "<p class=\"{klasse}\">Aangifte {datum.kwartaal_label(j, kw)} nog indienen, uiterlijk {dl}.{status}{overig} {lb}</p>"
 wow
 
 such laatste_posten much posten:
@@ -58,7 +58,7 @@ such pagina much req:
     such laatste = laatste_posten(m["recent"])
     such inboxn = m["inbox"]
     such inboxlink = html.link(paden.INBOX, "Inbox ({inboxn})")
-    such inhoud = "<h1>Overzicht Q{kw}-{j}</h1>{banner}<p>{inboxlink}</p>{deadlineregel}{grafieken}{laatste}"
+    such inhoud = "<h1>Overzicht {datum.kwartaal_label(j, kw)}</h1>{banner}<p>{inboxlink}</p>{deadlineregel}{grafieken}{laatste}"
     return http.html_response(weergave.render("Overzicht", inhoud, "breed"))
 wow
 wow

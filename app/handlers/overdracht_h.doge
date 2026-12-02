@@ -4,7 +4,6 @@ so "../services/overdracht.doge"
 so weergave
 so invoer_h
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 so "../core/paden.doge"
 
 # Het uploadveld heet bewust niet "bestand": boekhond.js checkt dat veld op de
@@ -63,9 +62,7 @@ such importeer much req:
             bonk meldingen.EXPORT_GEEN_TEKSTBESTAND
         very melding = import_melding(overdracht.importeer(store, tekst))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.fout(err.message))), 400)
+        return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.domeinfout(err))), 400)
     return http.html_response(weergave.render(TITEL, inhoud_van(store, melding)))
 wow
 wow

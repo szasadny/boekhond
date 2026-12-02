@@ -3,6 +3,7 @@ so "../app/services/mollie.doge"
 so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
 so "../app/services/aangifte.doge"
+so "../app/services/tijdvak.doge"
 so "../app/handlers/mollie_h.doge"
 so "../lib/datum.doge"
 so fixtures
@@ -157,7 +158,7 @@ such test_ingediend_tijdvak_boekt_in_open_tijdvak:
     amaze per["re_8"]["datum"] == datum.vandaag()
     amaze per["tr_12"]["datum"] == "2026-10-01"
     such vd = datum.vandaag()
-    amaze aangifte.suppletie_signaal(s, datum.jaar(vd), datum.kwartaal(vd))["aantal"] == 2
+    amaze aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), datum.jaar(vd), datum.kwartaal(vd))["aantal"] == 2
     such opnieuw = mollie.boek_items(s, lijst, mollie.PAYMENT)
     amaze opnieuw["geboekt"] == 0
     amaze opnieuw["verschoven"] == []

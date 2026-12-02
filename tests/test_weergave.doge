@@ -1,6 +1,7 @@
 so strings
 so "../app/handlers/weergave.doge"
 so "../app/services/tijdvak.doge"
+so "../app/services/aangifte.doge"
 so fakes
 so fixtures
 
@@ -24,34 +25,37 @@ such test_nav_actief:
     amaze strings.contains(n, "<a href=\"/mollie\">Inkomsten</a>")
 wow
 
-such test_tijdvak_fout:
+# Hand-check: jaarbereik bij vandaag 2026 zonder posten is 2025 t/m 2027.
+such test_kale_400:
     such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
-    such j = 2026
-    such req = fixtures.get(s, "/")
-    amaze weergave.tijdvak_fout(req, j, 1) == none
-    amaze weergave.tijdvak_fout(req, j, 7)["status"] == 400
-    amaze weergave.tijdvak_fout(req, j + 2, 1)["status"] == 400
-    amaze weergave.tijdvak_fout(req, j - 2, 1)["status"] == 400
-    amaze weergave.tijdvak_fout(req, j - 1) == none
-    amaze weergave.tijdvak_fout(req, j + 2)["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    such geldig:
+        aangifte.controleer(s, 2026, 1)
+        return "antwoord"
+    wow
+    such buiten_bereik:
+        aangifte.controleer(s, 2028, 1)
+    wow
+    amaze weergave.kale_400(geldig) == "antwoord"
+    such r = weergave.kale_400(buiten_bereik)
+    amaze r["status"] == 400
+    amaze r["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
     fixtures.schoon("weergave")
 wow
 
 # Corrupte journaaldata is geen gebruikersfout: de ValueError gaat naar de 500, niet als 400 met de interne tekst.
-such test_tijdvak_fout_geeft_niet_domeinfout_door:
+such test_kale_400_geeft_niet_domeinfout_door:
     such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
     s.bewaar("journaal", [{"id": "j-1", "datum": "kapot", "regels": []}])
-    such req = fixtures.get(s, "/")
-    such met_kwartaal:
-        weergave.tijdvak_fout(req, 2026, 3)
+    such controle:
+        aangifte.controleer(s, 2026, 3)
     wow
-    such alleen_jaar:
-        weergave.tijdvak_fout(req, 2026)
+    such via_helper:
+        weergave.kale_400(controle)
     wow
-    amaze fixtures.vang(met_kwartaal).type == "ValueError"
-    amaze fixtures.vang(alleen_jaar).type == "ValueError"
+    amaze fixtures.vang(via_helper).type == "ValueError"
     fixtures.schoon("weergave")
 wow
+
 such test_domeinfout_alleen_bonk:
     such html = ""
     pls

@@ -173,7 +173,7 @@ Extend these before writing a new helper; three equal lines are the trigger to e
 - **`lib/datum.doge`:** `controleer`, `jaar`/`maand`/`kwartaal`, `in_kwartaal`, `kwartaal_grenzen`, `vorig_kwartaal`/`volgend_kwartaal`, `kwartaal_label`, `laatste_dag_van_maand`, `laatste_dag_maand_na_kwartaal`, `maand_kort`, `sleutel`, `jaar_later_sleutel`, `lokale_datum`, `seconden_tot_uur`.
 - **`lib/geld.doge`:** `parse` (NL input), `bedrag` (store string or empty side), `waarde` (canonical string), `rond2`, `binnen_grens`, `formatteer`, `formatteer_euro`, `netto`, `EUR`.
 - **`app/core/`:** `paden.*` builders, `meldingen.*`, `auditacties.*`, `fouten.is_domein`.
-- **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`domeinfout`/`tijdvak_fout`; `http.html_response`/`redirect`/`download_response`/`csv_response`.
+- **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`domeinfout`/`kale_400`; `http.html_response`/`redirect`/`download_response`/`csv_response`.
 
 ## 4. Persistence
 

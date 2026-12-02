@@ -5,9 +5,9 @@ so "../../web/forms.doge"
 so "../services/journaal.doge"
 so "../services/boekingen.doge"
 so "../../lib/geld.doge"
+so "../../lib/datum.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 so weergave
 so invoer_h
 
@@ -32,12 +32,10 @@ wow
 # Een ongeldig tijdvak is een kale 400 met de melding.
 such per_tijdvak much req, lees, antwoord:
     such keuze = gekozen_tijdvak(req)
-    pls
+    such lees_keuze:
         return antwoord(lees(invoer_h.store(req), keuze))
-    oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return http.tekst_response(400, err.message)
+    wow
+    return weergave.kale_400(lees_keuze)
 wow
 
 such tijdvak_keuze much m:
@@ -45,7 +43,7 @@ such tijdvak_keuze much m:
     for t in m["keuzes"]:
         such tj = t["jaar"]
         such tkw = t["kwartaal"]
-        such label = "Q{tkw}-{tj}"
+        such label = datum.kwartaal_label(tj, tkw)
         if t["ingediend"]:
             very label = label + " (ingediend)"
         opties.append(["{tj}-{tkw}", label])
@@ -86,7 +84,7 @@ such lijst_inhoud much m:
     such l_csv = html.link(paden.met_tijdvak(paden.JOURNAAL_EXPORT, j, kw), "CSV")
     such keuze = tijdvak_keuze(m) + weergave.kwartaal_nav(paden.JOURNAAL, m["navigatie"])
     such status = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak" if m["ingediend"] else "open"
-    return "<h1>Journaal Q{kw}-{j}</h1>{keuze}<p>Status: {status}.</p><p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>{tabel}"
+    return "<h1>Journaal {datum.kwartaal_label(j, kw)}</h1>{keuze}<p>Status: {status}.</p><p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>{tabel}"
 wow
 
 such lijst_antwoord much m:
@@ -154,9 +152,7 @@ such boek much req, titel, lees, boeker, inhoud:
         such post = boeker(invoer_h.store(req), lees(v))
         return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, post["datum"]))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return http.html_response(weergave.render(titel, inhoud(req, weergave.fout(err.message), v)), 400)
+        return http.html_response(weergave.render(titel, inhoud(req, weergave.domeinfout(err), v)), 400)
 wow
 
 such datumveld much invoer, m:
@@ -312,9 +308,7 @@ such storno much req:
         such sp = journaal.storneer(store, id, forms.enkel(v, "datum", m["storno_datum"]))
         return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, sp["datum"]))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
-        return storno_pagina(m, id, weergave.fout(err.message), 400)
+        return storno_pagina(m, id, weergave.domeinfout(err), 400)
 wow
 
 such export_antwoord much e:

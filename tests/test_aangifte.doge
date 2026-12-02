@@ -97,7 +97,7 @@ such test_suppletie_op_de_grens:
     aangifte.dien_in(s, 2026, 1)
     such orig = journaal.zoek_post(s.laad("journaal", []), "j-1")
     journaal.bewaar(s, journaal.storno_post(orig, "2026-04-01"))
-    such sig = aangifte.suppletie_signaal(s, 2026, 2)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)
     amaze sig["bedrag"] == dec("1000.00")
     amaze sig["verplicht"] == false
     amaze sig["aantal"] == 1
@@ -110,7 +110,7 @@ such test_suppletie_boven_grens:
     aangifte.dien_in(s, 2026, 1)
     such orig = journaal.zoek_post(s.laad("journaal", []), "j-1")
     journaal.bewaar(s, journaal.storno_post(orig, "2026-04-01"))
-    such sig = aangifte.suppletie_signaal(s, 2026, 2)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)
     amaze sig["bedrag"] == dec("2100")
     amaze sig["verplicht"] == true
     fixtures.schoon("aangifte")
@@ -121,7 +121,7 @@ such test_suppletie_negeert_open_origineel:
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-01-15"))
     such orig = journaal.zoek_post(s.laad("journaal", []), "j-1")
     journaal.bewaar(s, journaal.storno_post(orig, "2026-04-01"))
-    such sig = aangifte.suppletie_signaal(s, 2026, 2)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)
     amaze sig["bedrag"] == dec("0")
     amaze sig["aantal"] == 0
     fixtures.schoon("aangifte")
@@ -135,7 +135,7 @@ such test_suppletie_nettoot_tegengestelde_correcties:
     aangifte.dien_in(s, 2026, 1)
     journaal.storneer(s, v["id"], "2026-04-01")
     journaal.storneer(s, i["id"], "2026-04-02")
-    such sig = aangifte.suppletie_signaal(s, 2026, 2)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)
     amaze sig["bedrag"] == dec("189")
     amaze sig["aantal"] == 2
     fixtures.schoon("aangifte")
@@ -150,7 +150,7 @@ such test_suppletie_storno_plus_herboeking:
     such herboeking = verkoop21_bedrag("2026-04-01", "6666.67", "1400.00", "8066.67")
     journaal.bewaar(s, journaal.markeer_correctie(s, herboeking, orig["id"]))
     amaze herboeking["correctie_van_datum"] == "2026-01-15"
-    such sig = aangifte.suppletie_signaal(s, 2026, 2)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)
     amaze sig["bedrag"] == dec("100.00")
     amaze sig["aantal"] == 2
     amaze sig["verplicht"] == false
@@ -166,7 +166,7 @@ such test_suppletie_nettoot_niet_over_tijdvakken:
     aangifte.dien_in(s, 2026, 2)
     journaal.storneer(s, v["id"], "2026-07-01")
     journaal.storneer(s, i["id"], "2026-07-02")
-    such sig = aangifte.suppletie_signaal(s, 2026, 3)
+    such sig = aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 3)
     amaze sig["bedrag"] == dec("231")
     amaze sig["aantal"] == 2
     fixtures.schoon("aangifte")

@@ -11,7 +11,7 @@ so TOEGESTAAN = [
     ["web/http.doge", "verbinding"],
     ["app/services/dagtaak.doge", "voer_uit"],
 ]
-so HINT = "vang smal: lees \{x}.type, roep fouten.is_domein(\{x}) of antwoord_h.melding(\{x}) aan, of begin het blok met bonk \{x}"
+so HINT = "vang smal: lees \{x}.type, roep fouten.is_domein(\{x}) of weergave.domeinfout(\{x}) aan, of begin het blok met bonk \{x}"
 
 such toegestaan much pad, functie:
     for t in TOEGESTAAN:
@@ -39,7 +39,7 @@ such smal much x, blok:
         such kaal = broncode.strings_van(code)["code"]
         if hunt.test("\\b" + x + "\\.type\\b", kaal):
             return true
-        if strings.contains(kaal, "fouten.is_domein(" + x + ")") or strings.contains(kaal, "antwoord_h.melding(" + x + ")"):
+        if strings.contains(kaal, "fouten.is_domein(" + x + ")") or strings.contains(kaal, "weergave.domeinfout(" + x + ")"):
             return true
     return false
 wow
@@ -80,6 +80,14 @@ such toelichting much fouten, plekken:
                 extra = " Op {woord} {strings.join(p["nrs"], ", ")}: {hint}."
         uit.append(f + extra)
     return uit
+wow
+
+such test_vangnet_smal:
+    amaze smal("err", ["        return weergave.render(\"T\", weergave.domeinfout(err))"])
+    amaze smal("err", ["        if not fouten.is_domein(err):", "            bonk err"])
+    amaze smal("e", ["        bonk e"])
+    amaze not smal("err", ["        return weergave.fout(err.message)"])
+    amaze not smal("err", ["        return weergave.domeinfout(ander)"])
 wow
 
 such test_vangnet:

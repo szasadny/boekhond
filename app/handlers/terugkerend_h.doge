@@ -10,7 +10,6 @@ so "../core/paden.doge"
 so weergave
 so invoer_h
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 such valuta_opties:
     such o = []
@@ -91,8 +90,6 @@ such toevoegen much req:
         terugkerend.voeg_toe(invoer_h.store(req), sjabloon)
         return http.redirect(paden.TERUGKEREND)
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
         return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err), v)), 400)
 wow
 
@@ -129,8 +126,6 @@ such zet_actief much req, actie:
     pls
         very s = actie(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
         return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
     if s == none:
         return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
@@ -149,8 +144,6 @@ such genereer much req:
         such status = 400 if res["geboekt"] == 0 and len(res["fouten"]) > 0 else 200
         return http.html_response(weergave.render("Kosten", inhoud_van(req, uitvoer)), status)
     oh no err!
-        if not fouten.is_domein(err):
-            bonk err
         return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
 wow
 wow

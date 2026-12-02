@@ -14,9 +14,7 @@ so BALANS_TYPES = [rekeningen.TYPE_ACTIVA, rekeningen.TYPE_PASSIVA, rekeningen.T
 so EXPORT_KOPPEN = ["rubriek", "bedrag", "btw"]
 
 # Per oorspronkelijk ingediend tijdvak genetteerd, zodat storno plus herboeking alleen het verschil telt.
-such suppletie_signaal much store, j, kw:
-    such posten = journaal.alle(store)
-    such aangiften = tijdvak.alle(store)
+such suppletie_signaal much posten, aangiften, j, kw:
     such netto = {}
     such aantal = 0
     for p in posten:
@@ -58,18 +56,38 @@ such snapshot much bron, status, ingediend_op, onbekend:
     }
 wow
 
-# Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
 such cijfers much store, j, kw:
-    such a = tijdvak.vind(tijdvak.alle(store), j, kw)
+    return cijfers_uit(journaal.alle(store), tijdvak.alle(store), j, kw)
+wow
+
+# Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
+such cijfers_uit much posten, aangiften, j, kw:
+    such a = tijdvak.vind(aangiften, j, kw)
     if a != none:
         return snapshot(a, tijdvak.INGEDIEND, a["ingediend_op"], [])
-    such r = btw.rubrieken(journaal.alle(store), j, kw)
+    such r = btw.rubrieken(posten, j, kw)
     return snapshot(r, tijdvak.OPEN, none, r["onbekend"])
 wow
 
+such controleer much store, j, kw:
+    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
+wow
+
+# Journaal en aangiften één keer gelezen per read model; bonkt bij een ongeldig tijdvak.
+such basis much store, j, kw, vandaag:
+    such vroegste = journaal.vroegste(store)
+    tijdvak.controleer(j, kw, vandaag, vroegste)
+    return {"posten": journaal.alle(store), "aangiften": tijdvak.alle(store), "vandaag": vandaag, "vroegste": vroegste}
+wow
+
 such overzicht much store, j, kw, vandaag:
-    such c = cijfers(store, j, kw)
-    such posten = journaal.alle(store)
+    return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
+wow
+
+such overzicht_uit much store, b, j, kw:
+    such posten = b["posten"]
+    such vandaag = b["vandaag"]
+    such c = cijfers_uit(posten, b["aangiften"], j, kw)
     such spec = btw.specificatie(posten, j, kw)
     such u = uitleg_uit(posten, spec)
     such ingediend = c["status"] == tijdvak.INGEDIEND
@@ -86,19 +104,19 @@ such overzicht much store, j, kw, vandaag:
         "portaal_rijen": btw.portaal_rijen(c),
         "onbekend": c["onbekend"],
         "icp": btw.icp_vereist(posten, j, kw),
-        "suppletie": suppletie_signaal(store, j, kw),
+        "suppletie": suppletie_signaal(posten, b["aangiften"], j, kw),
         "uitleg": u,
         "afronding": afronding_rijen(c, u),
         "heeft_verlegd": heeft_verlegd(u),
         "aansluiting": none if ingediend else aansluiting_uit(store, posten, j, kw, spec),
         "termijn": {"deadline": tijdvak.deadline(j, kw), "te_laat": not ingediend and tijdvak.te_laat(j, kw, vandaag)},
-        "navigatie": tijdvak.buren(j, kw, vandaag, journaal.vroegste(store)),
+        "navigatie": tijdvak.buren(j, kw, vandaag, b["vroegste"]),
     }
 wow
 
-such eerdere_open much store, j, kw, vandaag:
+such eerdere_open much store, j, kw, vandaag, vroegste:
     such uit = []
-    for t in tijdvak.openstaande(store, vandaag, journaal.vroegste(store)):
+    for t in tijdvak.openstaande(store, vandaag, vroegste):
         if datum.kwartaal_nummer(t["jaar"], t["kwartaal"]) < datum.kwartaal_nummer(j, kw):
             uit.append(t)
     return uit
@@ -106,7 +124,8 @@ wow
 
 # Privégebruik alleen in Q4 van een nog open tijdvak, standaard geboekt op de laatste dag van het jaar.
 such doen much store, config, j, kw, vandaag:
-    such ov = overzicht(store, j, kw, vandaag)
+    such b = basis(store, j, kw, vandaag)
+    such ov = overzicht_uit(store, b, j, kw)
     such prive = none
     if kw == btw.PRIVEGEBRUIK_KWARTAAL and not ov["ingediend"]:
         very prive = {"datum": datum.kwartaal_grenzen(j, kw)[1]}
@@ -115,7 +134,7 @@ such doen much store, config, j, kw, vandaag:
         "mollie_actief": mollie.bron(config) != none,
         "laatste_sync": mollie.laatste_sync(store),
         "inbox": len(koppeling.inbox(store)),
-        "eerdere": eerdere_open(store, j, kw, vandaag),
+        "eerdere": eerdere_open(store, j, kw, vandaag, b["vroegste"]),
         "privegebruik": prive,
     }
 wow
@@ -128,12 +147,14 @@ such lijst much store:
 wow
 
 such print much store, j, kw:
-    return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers(store, j, kw))}
+    such b = basis(store, j, kw, store.vandaag())
+    return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers_uit(b["posten"], b["aangiften"], j, kw))}
 wow
 
 # Machine-leesbaar: hele euro's zonder duizendtallen-punt.
 such export much store, j, kw:
-    such c = cijfers(store, j, kw)
+    such b = basis(store, j, kw, store.vandaag())
+    such c = cijfers_uit(b["posten"], b["aangiften"], j, kw)
     such rijen = []
     for code in btw.RUBRIEKEN:
         such rb = c["rubrieken"][code]
@@ -144,7 +165,7 @@ such export much store, j, kw:
 wow
 
 such dien_in much store, j, kw:
-    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
+    controleer(store, j, kw)
     if tijdvak.is_ingediend(tijdvak.alle(store), j, kw):
         bonk meldingen.tijdvak_al_ingediend(kw, j)
     such grenzen = datum.kwartaal_grenzen(j, kw)

@@ -1,6 +1,7 @@
 so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
 so "../app/services/aangifte.doge"
+so "../app/services/tijdvak.doge"
 so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
 so "../app/services/mollie.doge"
@@ -180,7 +181,7 @@ such test_memoriaal_herboeking_met_factuur_btw:
     amaze p["correctie_van_datum"] == "2026-01-15"
     such h = journaal_h.detail(fixtures.req(s, "GET", "/journaal/{p["id"]}", {"params": {"id": p["id"]}}))["body"]
     amaze "<dt>Correctie van</dt><dd><a href=\"/journaal/{orig["id"]}\">{orig["id"]}</a> (2026-01-15)</dd>" in h
-    amaze aangifte.suppletie_signaal(s, 2026, 2)["bedrag"] == dec("0")
+    amaze aangifte.suppletie_signaal(journaal.alle(s), tijdvak.alle(s), 2026, 2)["bedrag"] == dec("0")
     fixtures.schoon(NAAM)
 wow
 
