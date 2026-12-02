@@ -1,9 +1,11 @@
+so strings
 so "../app/services/rapporten.doge"
 so "../app/services/aangifte.doge"
 so "../app/services/journaal.doge"
 so "../app/handlers/rapporten_h.doge"
 so "../lib/datum.doge"
 so "../lib/geld.doge"
+so fakes
 so fixtures
 so voorbeeld_journaal
 
@@ -80,6 +82,40 @@ such test_omzet_per_maand:
     amaze per[1] == dec("1500")
     amaze per[4] == dec("800")
     amaze per[0] == dec("0")
+    fixtures.schoon("rapporten")
+wow
+
+# Bereik 2025..2027 rond vandaag; alleen het eigen rapport is actief en de CSV is die van het eigen rapport.
+such test_rapporten_kop:
+    such s = fixtures.verse_store("rapporten", fakes.VasteKlok("2026-08-15T10:00:00Z"))
+    such k = rapporten.kop(s, 2026, "/rapporten/winst-verlies")
+    amaze k["jaar"] == 2026
+    amaze k["jaren"] == [2025, 2026, 2027]
+    amaze k["csv"] == "/rapporten/winst-verlies.csv"
+    such actief = []
+    for r in k["rapporten"]:
+        if r["actief"]:
+            actief.append(r["label"])
+    amaze actief == ["Winst en verlies"]
+    amaze len(k["rapporten"]) == 3
+    fixtures.schoon("rapporten")
+wow
+
+such test_rapporten_export:
+    such s = fixtures.verse_store("rapporten", fakes.VasteKlok("2026-08-15T10:00:00Z"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-01", "q1"))
+    such wv = rapporten.winst_verlies_export(s, 2026)
+    amaze wv["naam"] == "winst-verlies-2026.csv"
+    amaze strings.contains(wv["tekst"], "omzet;8000;")
+    amaze strings.contains(wv["tekst"], "resultaat;;Resultaat;1.000,00")
+    amaze rapporten.balans_export(s, 2026)["naam"] == "balans-2026.csv"
+    such jo = rapporten.jaaroverzicht_export(s, 2026)
+    amaze jo["naam"] == "jaaroverzicht-2026.csv"
+    amaze strings.contains(jo["tekst"], "Q1;210;0;210")
+    such buiten:
+        rapporten.balans_export(s, 2029)
+    wow
+    amaze fixtures.vang(buiten).message == "ongeldig jaar 2029, kies 2025 t/m 2027"
     fixtures.schoon("rapporten")
 wow
 

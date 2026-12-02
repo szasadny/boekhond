@@ -1,2 +1,1 @@
 lange regels=3
-constante na functie RAPPORTEN

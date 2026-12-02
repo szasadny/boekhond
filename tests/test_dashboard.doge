@@ -1,0 +1,104 @@
+so strings
+so "../app/handlers/weergave.doge"
+so "../app/handlers/dashboard_h.doge"
+so "../app/services/dashboard.doge"
+so "../app/services/journaal.doge"
+so "../app/services/bijlagen.doge"
+so "../app/services/koppeling.doge"
+so fakes
+so fixtures
+so voorbeeld_journaal
+so voorbeeld_bijlagen
+
+such pdf_bijlage much s:
+    return bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
+wow
+
+such test_openstaand_banner_termijn:
+    such laat = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "te_laat": true}])
+    amaze strings.contains(laat, "<p class=\"banner te-laat\">")
+    amaze strings.contains(laat, weergave.termijn_markering(true))
+    such optijd = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}])
+    amaze strings.contains(optijd, "<p class=\"banner\">")
+    amaze not strings.contains(optijd, "Termijn verstreken.")
+wow
+
+# Op datum, nieuwste eerst; gelijke datum: laatst ingevoegd eerst.
+such test_recente_posten_nieuwste_eerst:
+    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}, {"id": "c", "datum": "2025-12-31"}, {"id": "e", "datum": "2026-05-02"}]
+    such ids = []
+    for p in dashboard.recente_posten(posten, "2026-12-31", 10):
+        ids.append(p["id"])
+    amaze ids == ["e", "b", "a", "c"]
+    amaze len(dashboard.recente_posten([], "2026-12-31", 10)) == 0
+wow
+
+such test_recente_posten_laat_invoer_heel:
+    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}]
+    dashboard.recente_posten(posten, "2026-12-31", 10)
+    amaze posten[0]["id"] == "a"
+wow
+
+# Na vandaag valt weg; daarna de eerste n op datum, nieuwste eerst.
+such test_recente_posten:
+    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}, {"id": "c", "datum": "2026-12-31"}, {"id": "d", "datum": "2026-01-15"}, {"id": "e", "datum": "2026-05-02"}, {"id": "f", "datum": "2026-04-30"}]
+    such ids = []
+    for p in dashboard.recente_posten(posten, "2026-05-02", 4):
+        ids.append(p["id"])
+    amaze ids == ["e", "b", "f", "a"]
+    amaze len(dashboard.recente_posten(posten, "2026-01-01", 5)) == 0
+    amaze len(dashboard.recente_posten([], "2026-01-01", 5)) == 0
+wow
+
+# Max |bedrag| = 200 is 100%; 66.67 * 100 // 200 = 33; negatief telt op absolute waarde.
+such test_staven:
+    such s = dashboard.staven([["a", dec("200")], ["b", dec("-50")], ["c", dec("0")], ["d", dec("66.67")]])
+    such pcts = []
+    such negatief = []
+    for st in s:
+        pcts.append(st["pct"])
+        negatief.append(st["negatief"])
+    amaze pcts == [100, 25, 0, 33]
+    amaze negatief == [false, true, false, false]
+    amaze s[1]["bedrag"] == dec("-50")
+    amaze dashboard.staven([["x", dec("0")]])[0]["pct"] == 0
+    amaze dashboard.staven([]) == []
+wow
+
+# Een bijlage die een post al claimt, staat niet in de inbox en telt dus niet mee.
+such test_overzicht_inbox_telt_als_inbox:
+    such s = fixtures.verse_store("dashboard", fakes.VasteKlok("2026-08-15T10:00:00Z"))
+    pdf_bijlage(s)
+    such half = pdf_bijlage(s)
+    such post = journaal.bewaar(s, voorbeeld_journaal.inbreng("2026-07-10", "100.00"))
+    journaal.koppel_bijlage(s, post["id"], half["id"])
+    such m = dashboard.overzicht(s, "2026-08-15")
+    amaze m["inbox"] == 1
+    amaze m["inbox"] == len(koppeling.inbox(s))
+    such html = dashboard_h.pagina(fixtures.get(s, "/"))["body"]
+    amaze strings.contains(html, ">Inbox (1)</a>")
+    fixtures.schoon("dashboard")
+wow
+
+# Q1-2026 is het oudste open tijdvak; omzet maart 1000, de post van 2026-09-01 ligt na vandaag.
+such test_overzicht:
+    such s = fixtures.verse_store("dashboard", fakes.VasteKlok("2026-08-15T10:00:00Z"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-03-01", "maart"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-09-01", "later"))
+    such m = dashboard.overzicht(s, "2026-08-15")
+    amaze m["jaar"] == 2026
+    amaze m["kwartaal"] == 1
+    amaze m["deadline"] == "2026-04-30"
+    amaze len(m["openstaand"]) == 2
+    amaze len(m["omzet"]) == 12
+    amaze m["omzet"][0]["label"] == "jan"
+    amaze m["omzet"][2]["bedrag"] == dec("1000")
+    amaze m["omzet"][2]["pct"] == 100
+    amaze m["btw_saldo"][0]["label"] == "Q1"
+    amaze m["btw_saldo"][0]["bedrag"] == dec("210")
+    amaze len(m["recent"]) == 1
+    amaze m["recent"][0]["omschrijving"] == "maart"
+    amaze m["inbox"] == 0
+    fixtures.schoon("dashboard")
+wow
+wow

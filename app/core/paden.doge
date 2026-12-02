@@ -79,4 +79,8 @@ wow
 such journaal_storno much id:
     return "{JOURNAAL_STORNO}?id={id}"
 wow
+
+such met_jaar much pad, j:
+    return "{pad}?j={j}"
+wow
 wow

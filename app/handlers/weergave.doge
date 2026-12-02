@@ -129,16 +129,4 @@ such boek_samenvatting much geboekt, geweigerd:
         very uit = uit + meldingen.en_geweigerd(geweigerd)
     return uit + "."
 wow
-
-such post_datum much p:
-    return p["datum"]
-wow
-
-# Stabiel oplopend en dan omgekeerd: bij gelijke datum gaat de laatst ingevoegde post voor.
-such nieuwste_eerst much posten:
-    such uit = posten[:]
-    uit.sort(post_datum)
-    uit.reverse()
-    return uit
-wow
 wow
