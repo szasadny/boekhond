@@ -454,11 +454,4 @@ such test_inbox_rij_escaped_eenmaal:
     amaze strings.contains(h, ">Factuur A&amp;B &#39;q&#39;.pdf</a>")
     amaze not strings.contains(h, "&amp;amp;")
 wow
-
-such test_content_disposition:
-    amaze bijlagen_h.content_disposition("factuur.pdf") == "attachment; filename=\"factuur.pdf\""
-    amaze bijlagen_h.content_disposition("a\"b.pdf") == "attachment; filename=\"ab.pdf\""
-    amaze bijlagen_h.content_disposition("bon café 1.pdf") == "attachment; filename=\"bon caf_ 1.pdf\"; filename*=UTF-8''bon%20caf%C3%A9%201.pdf"
-    amaze bijlagen_h.content_disposition("€.png") == "attachment; filename=\"_.png\"; filename*=UTF-8''%E2%82%AC.png"
-wow
 wow

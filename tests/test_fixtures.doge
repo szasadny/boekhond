@@ -65,7 +65,7 @@ such test_req_vorm:
     such r = fixtures.req(s, "GET", "/journaal")
     amaze r["method"] == "GET"
     amaze r["path"] == "/journaal"
-    amaze r["query"] == {} and r["headers"] == {} and r["params"] == {} and r["cookies"] == {}
+    amaze r["query"] == {} and r["headers"] == {} and r["params"] == {} and not r.has("cookies")
     amaze r["body"] == ""
     amaze r["peer_host"] == fixtures.LOOPBACK
     such ctx = r[fixtures.CTX]

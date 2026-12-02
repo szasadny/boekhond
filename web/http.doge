@@ -3,6 +3,7 @@ so strings
 so forms
 so pack
 so nap
+so "../lib/teksten.doge"
 
 # Content-Length telt bytes, geen characters: de body wordt daarom byte-accuraat gelezen.
 
@@ -13,7 +14,11 @@ so LEES_TIMEOUT = 30
 so HTML = "text/html; charset=utf-8"
 so PLAIN = "text/plain; charset=utf-8"
 so CSV = "text/csv; charset=utf-8"
-so CRLF = "\r\n"
+so JSON = "application/json"
+so OCTET = "application/octet-stream"
+so LOOPBACK_HOSTS = ["127.0.0.1", "::1", "localhost"]
+# RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
+so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 so CSP = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'"
 so VEILIGHEIDSKOPPEN = [["Content-Security-Policy", CSP], ["X-Frame-Options", "DENY"], ["X-Content-Type-Options", "nosniff"], ["Referrer-Policy", "same-origin"]]
 
@@ -32,21 +37,6 @@ such is_tekst much headers:
     return true
 wow
 
-such parse_cookies much headers:
-    such cookies = {}
-    if not headers.has("cookie"):
-        return cookies
-    for stuk in strings.split(headers["cookie"][0], ";"):
-        such s = strings.trim(stuk)
-        if s == "":
-            continue
-        such kv = strings.split(s, "=")
-        if len(kv) < 2:
-            continue
-        cookies[strings.trim(kv[0])] = strings.trim(strings.join(kv[1:], "="))
-    return cookies
-wow
-
 such afgewezen much status, tekst:
     return {"afgewezen": tekst_response(status, tekst)}
 wow
@@ -60,13 +50,12 @@ such is_timeout much err:
     return strings.contains(err.message, "timed out")
 wow
 
-# caps = {pad: max-bytes} voor routes die een grotere body mogen dan MAX_BODY.
-such parse_request much conn, caps = {}:
+such lees_request_line much conn:
     such regel = none
     pls
         very regel = howl.recv_line(conn, MAX_KOPPEN)
     oh no err!
-        if is_timeout(err):
+        if err.type != "IOError" or is_timeout(err):
             bonk err
         if regel_te_lang(err):
             return afgewezen(431, "request-line te groot")
@@ -76,14 +65,28 @@ such parse_request much conn, caps = {}:
     such delen = strings.split(regel, " ")
     if len(delen) < 2:
         return none
-    such method = delen[0]
     such target = delen[1]
-    such path = target
-    such query = {}
+    such start = {"method": delen[0], "path": target, "query": {}}
     such qdeel = strings.split(target, "?")
     if len(qdeel) > 1:
-        very path = qdeel[0]
-        very query = forms.decode(strings.join(qdeel[1:], "?"))
+        start["path"] = qdeel[0]
+        start["query"] = forms.decode(strings.join(qdeel[1:], "?"))
+    return start
+wow
+
+such voeg_header_toe much headers, h:
+    such dp = strings.split(h, ":")
+    if len(dp) < 2:
+        return none
+    such naam = strings.smoll(strings.trim(dp[0]))
+    such waarde = strings.trim(strings.join(dp[1:], ":"))
+    if headers.has(naam):
+        headers[naam].append(waarde)
+    else:
+        headers[naam] = [waarde]
+wow
+
+such lees_headers much conn:
     such headers = {}
     such kopbytes = 0
     while true:
@@ -91,7 +94,7 @@ such parse_request much conn, caps = {}:
         pls
             very h = howl.recv_line(conn, MAX_KOPPEN - kopbytes + 1)
         oh no err!
-            if is_timeout(err):
+            if err.type != "IOError" or is_timeout(err):
                 bonk err
             if regel_te_lang(err):
                 return afgewezen(431, "headers te groot")
@@ -101,44 +104,53 @@ such parse_request much conn, caps = {}:
         very kopbytes = kopbytes + len(bytes(h)) + 2
         if kopbytes > MAX_KOPPEN:
             return afgewezen(431, "headers te groot")
-        such dp = strings.split(h, ":")
-        if len(dp) < 2:
-            continue
-        such naam = strings.smoll(strings.trim(dp[0]))
-        such waarde = strings.trim(strings.join(dp[1:], ":"))
-        if headers.has(naam):
-            headers[naam].append(waarde)
-        else:
-            headers[naam] = [waarde]
+        voeg_header_toe(headers, h)
+    return {"headers": headers}
+wow
+
+such lees_body much conn, headers, cap:
+    if not headers.has("content-length"):
+        return {"body": ""}
+    such n = 0
+    pls
+        very n = int(headers["content-length"][0])
+    oh no err!
+        if err.type != "ValueError":
+            bonk err
+    if n > cap:
+        return afgewezen(413, "verzoek te groot")
+    such buf = bytes("")
+    while len(buf) < n:
+        such chunk = howl.recv_bytes(conn, n - len(buf))
+        if chunk == none:
+            bork
+        very buf = buf + chunk
+    if not is_tekst(headers):
+        return {"body": buf}
+    pls
+        return {"body": buf.decode()}
+    oh no err!
+        if err.type != "ValueError":
+            bonk err
+        return afgewezen(400, "ongeldige tekencodering")
+wow
+
+# caps = {pad: max-bytes} voor routes die een grotere body mogen dan MAX_BODY.
+such parse_request much conn, caps = {}:
+    such start = lees_request_line(conn)
+    if start == none or start.has("afgewezen"):
+        return start
+    such kop = lees_headers(conn)
+    if kop.has("afgewezen"):
+        return kop
+    such headers = kop["headers"]
     if headers.has("transfer-encoding"):
         return afgewezen(411, "Content-Length vereist")
-    such cookies = parse_cookies(headers)
-    such body = ""
-    if headers.has("content-length"):
-        such n = 0
-        pls
-            very n = int(headers["content-length"][0])
-        oh no err!
-            very n = 0
-        such cap = MAX_BODY
-        if caps.has(path):
-            very cap = caps[path]
-        if n > cap:
-            return afgewezen(413, "verzoek te groot")
-        such buf = bytes("")
-        while len(buf) < n:
-            such chunk = howl.recv_bytes(conn, n - len(buf))
-            if chunk == none:
-                bork
-            very buf = buf + chunk
-        if is_tekst(headers):
-            pls
-                very body = buf.decode()
-            oh no err!
-                return afgewezen(400, "ongeldige tekencodering")
-        else:
-            very body = buf
-    return {"method": method, "path": path, "query": query, "headers": headers, "body": body, "cookies": cookies, "params": {}}
+    such path = start["path"]
+    such inhoud = lees_body(conn, headers, caps[path] if caps.has(path) else MAX_BODY)
+    if inhoud.has("afgewezen"):
+        return inhoud
+    return {"method": start["method"], "path": path, "query": start["query"], "headers": headers, "body": inhoud["body"], "params": {}}
 wow
 
 # CR/LF strippen voorkomt header injection (response splitting).
@@ -152,25 +164,22 @@ such bouw_response much resp, zonder_body = false:
     if STATUS.has(status):
         very statustekst = STATUS[status]
     such body_bytes = bytes(resp["body"])
-    such kop = "HTTP/1.1 {statustekst}{CRLF}"
+    such kop = "HTTP/1.1 {statustekst}{teksten.CRLF}"
     such headers = resp["headers"]
     such heeft_ct = false
     for naam in headers:
-        very kop = kop + "{naam}: {kop_veilig(headers[naam])}{CRLF}"
+        very kop = kop + "{naam}: {kop_veilig(headers[naam])}{teksten.CRLF}"
         if strings.smoll(naam) == "content-type":
             very heeft_ct = true
     if not heeft_ct:
-        very kop = kop + "Content-Type: {HTML}{CRLF}"
+        very kop = kop + "Content-Type: {HTML}{teksten.CRLF}"
     for k in VEILIGHEIDSKOPPEN:
-        very kop = kop + "{k[0]}: {k[1]}{CRLF}"
-    if resp.has("set_cookie"):
-        for c in resp["set_cookie"]:
-            very kop = kop + "Set-Cookie: {kop_veilig(c)}{CRLF}"
-    very kop = kop + "Content-Length: {len(body_bytes)}{CRLF}"
-    very kop = kop + "Connection: close{CRLF}"
+        very kop = kop + "{k[0]}: {k[1]}{teksten.CRLF}"
+    very kop = kop + "Content-Length: {len(body_bytes)}{teksten.CRLF}"
+    very kop = kop + "Connection: close{teksten.CRLF}"
     if zonder_body:
-        return bytes(kop + CRLF)
-    return bytes(kop + CRLF) + body_bytes
+        return bytes(kop + teksten.CRLF)
+    return bytes(kop + teksten.CRLF) + body_bytes
 wow
 
 such html_response much body, status = 200:
@@ -185,14 +194,47 @@ such redirect much locatie:
     return {"status": 303, "headers": {"Location": locatie}, "body": ""}
 wow
 
-# bestandsnaam is een vaste naam, nooit user-input.
-such csv_response much bestandsnaam, body:
-    such disp = "attachment; filename=\"{bestandsnaam}\""
-    return {"status": 200, "headers": {"Content-Type": CSV, "Content-Disposition": disp}, "body": body}
+# Strip tekens die een header of quoted-string breken.
+such veilige_naam much naam:
+    such r = strings.replace(naam, "\"", "")
+    very r = strings.replace(r, "\\", "")
+    very r = strings.replace(r, "\r", "")
+    very r = strings.replace(r, "\n", "")
+    return r
 wow
 
+# RFC 6266: ASCII-fallback in filename=, de echte naam als RFC 5987 filename* (alleen bij non-ASCII).
+such content_disposition much naam:
+    such schoon = veilige_naam(naam)
+    such ascii = ""
+    such enc = ""
+    for c in schoon:
+        such b = bytes(c)
+        very ascii = ascii + (c if len(b) == 1 else "_")
+        if strings.contains(ATTR_CHARS, c):
+            very enc = enc + c
+        else:
+            for i in range(len(b)):
+                very enc = enc + "%" + strings.beeg(bytes([b[i]]).hex())
+    if ascii == schoon:
+        return "attachment; filename=\"{schoon}\""
+    return "attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}"
+wow
+
+such download_response much naam, content_type, body:
+    return {"status": 200, "headers": {"Content-Type": content_type, "Content-Disposition": content_disposition(naam)}, "body": body}
+wow
+
+such csv_response much bestandsnaam, body:
+    return download_response(bestandsnaam, CSV, body)
+wow
+
+# Een Host-header schrijft IPv6 tussen haken ("[::1]"), howl.peer zonder.
 such is_loopback much host:
-    return host in ["127.0.0.1", "::1", "localhost"]
+    such h = host
+    if len(h) >= 2 and h[0] == "[" and h[-1] == "]":
+        very h = h[1:len(h) - 1]
+    return h in LOOPBACK_HOSTS
 wow
 
 # none bij een onbekend adres (fail-safe).

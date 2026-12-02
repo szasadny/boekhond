@@ -60,7 +60,7 @@ such req much s, methode, pad, extra = {}, cfg = none:
         if s != none:
             very data_dir = s.dir
         very c = config(data_dir)
-    such uit = {"method": methode, "path": pad, "query": {}, "headers": {}, "body": "", "cookies": {}, "params": {}, "peer_host": LOOPBACK}
+    such uit = {"method": methode, "path": pad, "query": {}, "headers": {}, "body": "", "params": {}, "peer_host": LOOPBACK}
     uit[CTX] = {"store": s, "config": c}
     for k in extra:
         uit[k] = extra[k]

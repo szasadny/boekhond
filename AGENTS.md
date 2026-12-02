@@ -57,7 +57,7 @@ Dubbel boekhouden: elke transactie is een **Journaalpost** met debet-/creditrege
 ## Stack
 
 - **Language:** Doge, pinned in `.doge-versie`; `scripts/doge` fetches it, verifies the sha256 and caches it in `.gereedschap/`. Node for the JS build is pinned in `.nvmrc`.
-- **Web:** own micro-framework on `howl` raw TCP in `web/` (HTTP/1.1 parse, router, cookies, forms, multipart, html escaping, static). No JS framework.
+- **Web:** own micro-framework on `howl` raw TCP in `web/` (HTTP/1.1 parse, router, forms, multipart, html escaping, static). No JS framework.
 - **Frontend:** server-rendered HTML + **Dogescript** (compiles to JS; source `static/djs/`, build → `static/js/`). **Never file issues on dogescript**; gaps → plain JS.
 - **Persistence:** DSON files in `data/` via `app/store/` (atomic writes + append-only `audit.dsonl`). No database; volume is tiny.
 - **Geen app-auth:** single user, geen login/wachtwoord. De enige toegangsgrens is het netwerk (LAN/VPN-only, achter een reverse proxy); bewuste keuze, geen zwakke auth. `.env` houdt alleen niet-user-secrets (`INTERN_TOKEN`, `MOLLIE_API_KEY`, `WISE_API_TOKEN`).
@@ -75,7 +75,7 @@ package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs �
 main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups)
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
 app/core/               # config.doge (only env.get, non-secret defaults), paden.doge (every route path + builders)
-web/                    # generic HTTP micro-framework (HTTP/1.1 parse, router, cookies, forms, multipart, html escaping, herkomst, static; never imports app/)
+web/                    # generic HTTP micro-framework (HTTP/1.1 parse, router, forms, multipart, html escaping, herkomst, static; never imports app/)
 app/handlers/           # one <resource>_h.doge per resource + weergave.doge (shared view helpers); _h avoids the service-import name clash
 app/services/           # business logic: btw, journaal, rekeningen, bijlagen, mollie, wisselkoers, aangifte, rapporten, terugkerend, overdracht
 app/store/              # store.doge (atomic DSON + audit), one load/save per collection
