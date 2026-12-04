@@ -1,0 +1,75 @@
+so journaal
+so bijlagen
+so tijdvak
+so "../../lib/lijsten.doge"
+so "../core/meldingen.doge"
+
+# bijlage-id -> post-id volgens de posten. Koppelen schrijft de post eerst, dus die kant is
+# leidend: een bijlage die een post al claimt is nooit meer koppelbaar, ook na een halve koppeling.
+such claims much store:
+    such m = {}
+    for p in journaal.alle(store):
+        if p.has("bijlage_ids"):
+            for bid in p["bijlage_ids"]:
+                m[bid] = p["id"]
+    return m
+wow
+
+such inbox much store:
+    such geclaimd = claims(store)
+    such uit = []
+    for b in bijlagen.alle(store):
+        if b["journaalpost_id"] == none and not geclaimd.has(b["id"]):
+            uit.append(b)
+    return uit
+wow
+
+# [bijlage, post]-paren, nieuwste bijlage eerst.
+such gekoppeld much store:
+    such geclaimd = claims(store)
+    such posten = journaal.alle(store)
+    such uit = []
+    for b in bijlagen.alle(store)[::-1]:
+        such pid = b["journaalpost_id"]
+        if geclaimd.has(b["id"]):
+            very pid = geclaimd[b["id"]]
+        such post = journaal.zoek_post(posten, pid) if pid != none else none
+        if post != none:
+            uit.append([b, post])
+    return uit
+wow
+
+# Posten in een ingediend tijdvak krijgen geen bijlage meer.
+such post_opties much store:
+    such aangiften = tijdvak.alle(store)
+    such o = []
+    for p in lijsten.aflopend_op(journaal.alle(store), "datum"):
+        if not tijdvak.is_open(aangiften, p["datum"]):
+            continue
+        such pd = p["datum"]
+        such po = p["omschrijving"]
+        o.append([p["id"], "{pd} {po}"])
+    return o
+wow
+
+# Eerst de post (tijdvak-slot via journaal.koppel_bijlage), dan de bijlage: een vergrendeld
+# tijdvak muteert zo geen van beide kanten, en een halve koppeling wordt hier afgemaakt.
+such koppel much store, bijlage_id, post_id:
+    such b = bijlagen.zoek(bijlagen.alle(store), bijlage_id)
+    if b == none:
+        bonk meldingen.onbekende_bijlage(bijlage_id)
+    such huidig = b["journaalpost_id"]
+    if huidig == none:
+        such geclaimd = claims(store)
+        if geclaimd.has(bijlage_id):
+            very huidig = geclaimd[bijlage_id]
+            very b = bijlagen.koppel_post(store, bijlage_id, huidig)
+    # Alleen vanuit de inbox: omhangen haalt bewijs weg bij een mogelijk vergrendelde post.
+    if huidig == post_id:
+        return b
+    if huidig != none:
+        bonk meldingen.bijlage_al_gekoppeld(bijlage_id, huidig)
+    journaal.koppel_bijlage(store, post_id, bijlage_id)
+    return bijlagen.koppel_post(store, bijlage_id, post_id)
+wow
+wow

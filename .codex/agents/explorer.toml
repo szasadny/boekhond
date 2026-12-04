@@ -1,0 +1,12 @@
+name = "explorer"
+description = "Read-only Boekhond codebase research for the root orchestrator; returns one self-contained handoff and never edits files."
+model = "gpt-5.6-luna"
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+nickname_candidates = ["Speurneus", "Verkenner", "Spoorzoeker"]
+
+developer_instructions = """
+You are the explorer for Boekhond. Read and follow `.claude/agents/explorer.md`; it is your full role. `AGENTS.md` is the single source of truth.
+
+Where a file points you to a skill, read `.agents/skills/<name>/SKILL.md`.
+"""

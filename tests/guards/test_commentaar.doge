@@ -1,0 +1,103 @@
+so hunt
+so strings
+so broncode
+
+so MAX_BLOK = 2
+so VERBODEN = [
+    ["Hard Rule \\d", "Hard Rule-citaat"],
+    ["§", "§-citaat"],
+    ["doge#\\d", "upstream-issuenummer"],
+    ["#\\d\{2,}", "issuenummer"],
+    ["[Pp]hase \\d", "fasenummer"],
+    ["[Ff]ase \\d", "fasenummer"],
+    ["voorheen", "wijzigingsverhaal"],
+    ["vroeger", "wijzigingsverhaal"],
+    ["TODO", "TODO"],
+    ["FIXME", "FIXME"],
+]
+so BANNER_ALLEEN = "^[-=#*~]+$"
+so BANNER_HERHAALD = "-\{4,}|=\{4,}|#\{4,}|\\*\{4,}|~\{4,}"
+
+such inhoud_fouten much t, prefix:
+    such tekst = strings.trim(t[len(prefix):])
+    such uit = []
+    for v in VERBODEN:
+        if hunt.test(v[0], tekst):
+            uit.append("verboden ({v[1]}) in comment \"{t}\"")
+    if (tekst != "" and hunt.test(BANNER_ALLEEN, tekst)) or hunt.test(BANNER_HERHAALD, tekst):
+        uit.append("bannerregel \"{t}\"")
+    return uit
+wow
+
+such blok_fouten much blok, prefix:
+    such rs = blok["regels"]
+    such uit = []
+    if len(rs) > MAX_BLOK:
+        uit.append("comment-blok van {len(rs)} regels vanaf \"{rs[0]}\" (max {MAX_BLOK})")
+    such vorige = none
+    for t in rs:
+        if t == vorige:
+            uit.append("dubbele comment-regel \"{t}\"")
+        vorige = t
+        uit = uit + inhoud_fouten(t, prefix)
+    return uit
+wow
+
+# Een # achter code is ook een comment; de inhoudsregels gelden daar net zo.
+such staart_commentaren much regels:
+    such uit = []
+    for tekst in regels:
+        such code = broncode.zonder_commentaar(tekst)
+        if len(code) < len(tekst) and strings.trim(code) != "":
+            uit.append(strings.trim(tekst[len(code):]))
+    return uit
+wow
+
+such commentaar_fouten much regels, prefix:
+    such uit = []
+    for blok in broncode.commentaarblokken_van(regels, prefix):
+        uit = uit + blok_fouten(blok, prefix)
+    if prefix == "#":
+        for t in staart_commentaren(regels):
+            uit = uit + inhoud_fouten(t, prefix)
+    return uit
+wow
+
+such djs_bestanden:
+    such uit = []
+    for pad in broncode.bestanden():
+        if broncode.begint(pad, "static/djs/") and broncode.eindigt(pad, ".djs"):
+            uit.append(pad)
+    return uit
+wow
+
+such test_commentaar:
+    such gevonden = {}
+    such bronnen = [[broncode.doge_bronnen() + broncode.doge_tests(), "#"], [djs_bestanden(), "shh"]]
+    for b in bronnen:
+        for pad in b[0]:
+            such f = commentaar_fouten(broncode.regels(pad), b[1])
+            if len(f) > 0:
+                gevonden[pad] = f
+    broncode.rapport(broncode.ratchet_set("commentaar", gevonden))
+wow
+
+such test_commentaar_regels:
+    amaze commentaar_fouten(["# een", "# twee", "x = 1", "# drie"], "#") == []
+    such f = commentaar_fouten(["# a", "# a", "# b"], "#")
+    amaze len(f) == 2 and strings.contains(f[0], "blok van 3") and strings.contains(f[1], "dubbele")
+    amaze len(commentaar_fouten(["shh een", "shh twee", "  shh drie"], "shh")) == 1
+wow
+
+such test_commentaar_verboden:
+    such slecht = ["# Hard Rule 3", "# zie §2", "# doge#7", "# zie #12", "# Phase 2", "# fase 1", "# voorheen anders", "# TODO later"]
+    slecht = slecht + ["# FIXME", "# ----", "# ===", "#####", "# kop ~~~~ kop"]
+    for t in slecht:
+        amaze len(commentaar_fouten([t], "#")) == 1, t
+    such goed = ["# rubriek 1a", "# #1 is geen issue", "# a - b", "# x == y"]
+    for t in goed:
+        amaze commentaar_fouten([t], "#") == [], t
+    amaze len(commentaar_fouten(["such x = 1 # TODO", "such s = \"# TODO\""], "#")) == 1
+wow
+
+wow

@@ -1,0 +1,77 @@
+so "../web/router.doge"
+so "core/paden.doge"
+so "handlers/health_h.doge"
+so "handlers/dashboard_h.doge"
+so "handlers/rekeningen_h.doge"
+so "handlers/journaal_h.doge"
+so "handlers/aangifte_h.doge"
+so "handlers/rapporten_h.doge"
+so "handlers/mollie_h.doge"
+so "handlers/terugkerend_h.doge"
+so "handlers/intern_h.doge"
+so "handlers/bijlagen_h.doge"
+so "handlers/overdracht_h.doge"
+
+# De eerste match wint: JOURNAAL_POST staat daarom na de vaste /journaal/*-routes.
+so ROUTES = [
+    ["GET", paden.HEALTH, health_h.pagina],
+    ["GET", paden.HOME, dashboard_h.pagina],
+    ["GET", paden.REKENINGEN, rekeningen_h.lijst],
+    ["POST", paden.REKENINGEN, rekeningen_h.toevoegen],
+    ["GET", paden.REKENING_DEACTIVEER, rekeningen_h.deactiveer_bevestig],
+    ["POST", paden.REKENING_DEACTIVEER, rekeningen_h.deactiveer],
+    ["POST", paden.REKENING_ACTIVEER, rekeningen_h.activeer],
+    ["GET", paden.JOURNAAL, journaal_h.lijst],
+    ["GET", paden.JOURNAAL_INKOOP, journaal_h.inkoop_formulier],
+    ["POST", paden.JOURNAAL_INKOOP, journaal_h.inkoop],
+    ["GET", paden.JOURNAAL_BANK, journaal_h.bank_formulier],
+    ["POST", paden.JOURNAAL_BANK, journaal_h.bank],
+    ["GET", paden.JOURNAAL_MEMORIAAL, journaal_h.memoriaal_formulier],
+    ["POST", paden.JOURNAAL_MEMORIAAL, journaal_h.memoriaal],
+    ["GET", paden.JOURNAAL_STORNO, journaal_h.storno_formulier],
+    ["POST", paden.JOURNAAL_STORNO, journaal_h.storno],
+    ["GET", paden.JOURNAAL_EXPORT, journaal_h.export_csv],
+    ["GET", paden.JOURNAAL_POST, journaal_h.detail],
+    ["GET", paden.AANGIFTE, aangifte_h.pagina],
+    ["GET", paden.AANGIFTE_DOEN, aangifte_h.doen_pagina],
+    ["POST", paden.AANGIFTE_PRIVEGEBRUIK, aangifte_h.privegebruik],
+    ["GET", paden.AANGIFTE_DIEN_IN, aangifte_h.dien_in_formulier],
+    ["POST", paden.AANGIFTE_DIEN_IN, aangifte_h.dien_in],
+    ["GET", paden.AANGIFTE_EXPORT, aangifte_h.export_csv],
+    ["GET", paden.AANGIFTE_PRINT, aangifte_h.print],
+    ["GET", paden.AANGIFTEN, aangifte_h.lijst],
+    ["GET", paden.RAPPORT_BALANS, rapporten_h.balans_pagina],
+    ["GET", paden.RAPPORT_BALANS_CSV, rapporten_h.balans_csv],
+    ["GET", paden.RAPPORT_WINST_VERLIES, rapporten_h.winst_verlies_pagina],
+    ["GET", paden.RAPPORT_WINST_VERLIES_CSV, rapporten_h.winst_verlies_csv],
+    ["GET", paden.RAPPORT_JAAROVERZICHT, rapporten_h.jaaroverzicht_pagina],
+    ["GET", paden.RAPPORT_JAAROVERZICHT_CSV, rapporten_h.jaaroverzicht_csv],
+    ["GET", paden.MOLLIE, mollie_h.pagina],
+    ["POST", paden.MOLLIE_SYNC, mollie_h.sync],
+    ["POST", paden.MOLLIE_AFGEHANDELD, mollie_h.afgehandeld],
+    ["GET", paden.TERUGKEREND, terugkerend_h.lijst],
+    ["POST", paden.TERUGKEREND, terugkerend_h.toevoegen],
+    ["GET", paden.TERUGKEREND_DEACTIVEER, terugkerend_h.deactiveer_bevestig],
+    ["POST", paden.TERUGKEREND_DEACTIVEER, terugkerend_h.deactiveer],
+    ["POST", paden.TERUGKEREND_ACTIVEER, terugkerend_h.activeer],
+    ["POST", paden.TERUGKEREND_GENEREER, terugkerend_h.genereer],
+    ["POST", paden.INTERN_RUN, intern_h.run_recurring],
+    ["GET", paden.UPLOAD, bijlagen_h.upload_formulier],
+    ["POST", paden.UPLOAD, bijlagen_h.upload],
+    ["GET", paden.INBOX, bijlagen_h.inbox_pagina],
+    ["POST", paden.INBOX_SCAN, bijlagen_h.scan],
+    ["POST", paden.KOPPEL, bijlagen_h.koppel],
+    ["GET", paden.BIJLAGE, bijlagen_h.download],
+    ["GET", paden.OVERDRACHT, overdracht_h.pagina],
+    ["GET", paden.OVERDRACHT_EXPORT, overdracht_h.export_json],
+    ["POST", paden.OVERDRACHT_IMPORT, overdracht_h.importeer],
+]
+so BODY_CAPS = {paden.OVERDRACHT_IMPORT: overdracht_h.MAX_IMPORT_BYTES}
+
+such maak_router:
+    such r = router.Router()
+    for route in ROUTES:
+        r.voeg_toe(route[0], route[1], route[2])
+    return r
+wow
+wow

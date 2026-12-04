@@ -9,6 +9,9 @@
 /node_modules/
 /static/js/
 
+# gepinde tools (scripts/doge)
+/.gereedschap/
+
 # testrestanten
-tmp_test_data/
+tmp_test_*/
 *.dson.tmp

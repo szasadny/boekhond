@@ -1,11 +1,9 @@
 so strings
-so fetch
 so "../app/handlers/weergave.doge"
-so "../app/handlers/dashboard_h.doge"
-so "../app/store/store.doge"
-so "../lib/datum.doge"
-
-so TMPMAP = "tmp_test_weergave"
+so "../app/services/tijdvak.doge"
+so "../app/services/aangifte.doge"
+so fakes
+so fixtures
 
 such test_btw_legenda_inkoop:
     such h = weergave.btw_legenda("inkoop")
@@ -27,16 +25,37 @@ such test_nav_actief:
     amaze strings.contains(n, "<a href=\"/mollie\">Inkomsten</a>")
 wow
 
-such test_tijdvak_fout:
-    such s = store.Store(TMPMAP)
-    such j = datum.jaar(datum.vandaag())
-    amaze weergave.tijdvak_fout(s, j, 1) == none
-    amaze weergave.tijdvak_fout(s, j, 7)["status"] == 400
-    amaze weergave.tijdvak_fout(s, j + 2, 1)["status"] == 400
-    amaze weergave.tijdvak_fout(s, j - 2, 1)["status"] == 400
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
+# Hand-check: jaarbereik bij vandaag 2026 zonder posten is 2025 t/m 2027.
+such test_kale_400:
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such geldig:
+        aangifte.controleer(s, 2026, 1)
+        return "antwoord"
+    wow
+    such buiten_bereik:
+        aangifte.controleer(s, 2028, 1)
+    wow
+    amaze weergave.kale_400(geldig) == "antwoord"
+    such r = weergave.kale_400(buiten_bereik)
+    amaze r["status"] == 400
+    amaze r["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    fixtures.schoon("weergave")
 wow
+
+# Corrupte journaaldata is geen gebruikersfout: de ValueError gaat naar de 500, niet als 400 met de interne tekst.
+such test_kale_400_geeft_niet_domeinfout_door:
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    s.bewaar("journaal", [{"id": "j-1", "datum": "kapot", "regels": []}])
+    such controle:
+        aangifte.controleer(s, 2026, 3)
+    wow
+    such via_helper:
+        weergave.kale_400(controle)
+    wow
+    amaze fixtures.vang(via_helper).type == "ValueError"
+    fixtures.schoon("weergave")
+wow
+
 such test_domeinfout_alleen_bonk:
     such html = ""
     pls
@@ -61,64 +80,23 @@ such test_tijdvak_href:
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-    such s = store.Store(TMPMAP)
-    such j = datum.jaar(datum.vandaag())
-    such midden = weergave.kwartaal_nav(s, "/journaal", j, 1)
+    such s = fixtures.kale_store("weergave", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such j = 2026
+    such v = s.vandaag()
+    such midden = weergave.kwartaal_nav("/journaal", tijdvak.buren(j, 1, v, none))
     amaze strings.contains(midden, "<a href=\"/journaal?j={j - 1}&amp;kw=4\">← Q4-{j - 1}</a>")
     amaze strings.contains(midden, "<a href=\"/journaal?j={j}&amp;kw=2\">Q2-{j} →</a>")
-    such onder = weergave.kwartaal_nav(s, "/aangifte", j - 1, 1)
+    such onder = weergave.kwartaal_nav("/aangifte", tijdvak.buren(j - 1, 1, v, none))
     amaze not strings.contains(onder, "←")
     amaze strings.contains(onder, "/aangifte?j={j - 1}&amp;kw=2")
-    such boven = weergave.kwartaal_nav(s, "/aangifte", j + 1, 4)
+    such boven = weergave.kwartaal_nav("/aangifte", tijdvak.buren(j + 1, 4, v, none))
     amaze not strings.contains(boven, "→")
     amaze strings.contains(boven, "/aangifte?j={j + 1}&amp;kw=3")
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
+    fixtures.schoon("weergave")
 wow
 
-# Deadline Q1-2026 is 2026-04-30: die dag zelf nog op tijd, een ingediend tijdvak nooit verstreken.
-such test_termijn_status:
-    such gevallen = [["open", "2026-04-30", false], ["open", "2026-05-01", true], ["ingediend", "2026-05-01", false]]
-    for g in gevallen:
-        such uit = weergave.termijn_status(g[0], 2026, 1, g[1])
-        amaze strings.contains(uit, "Termijn verstreken.") == g[2]
-wow
-
-such test_openstaand_banner_termijn:
-    such laat = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "te_laat": true}])
-    amaze strings.contains(laat, "<p class=\"banner te-laat\">")
-    amaze strings.contains(laat, weergave.termijn_markering(true))
-    such optijd = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}])
-    amaze strings.contains(optijd, "<p class=\"banner\">")
-    amaze not strings.contains(optijd, "Termijn verstreken.")
-wow
-
-# Op datum, nieuwste eerst; gelijke datum: laatst ingevoegd eerst.
-such test_nieuwste_eerst:
-    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}, {"id": "c", "datum": "2025-12-31"}, {"id": "e", "datum": "2026-05-02"}]
-    such ids = []
-    for p in weergave.nieuwste_eerst(posten):
-        ids.append(p["id"])
-    amaze ids == ["e", "b", "a", "c"]
-    amaze len(weergave.nieuwste_eerst([])) == 0
-wow
-
-such test_nieuwste_eerst_laat_invoer_heel:
-    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}]
-    weergave.nieuwste_eerst(posten)
-    amaze posten[0]["id"] == "a"
-wow
-
-# Na vandaag valt weg; daarna de eerste n van nieuwste_eerst.
-such test_recente_posten:
-    such posten = [{"id": "a", "datum": "2026-03-01"}, {"id": "b", "datum": "2026-05-02"}, {"id": "c", "datum": "2026-12-31"}, {"id": "d", "datum": "2026-01-15"}, {"id": "e", "datum": "2026-05-02"}, {"id": "f", "datum": "2026-04-30"}]
-    such ids = []
-    for p in dashboard_h.recente_posten(posten, "2026-05-02", 4):
-        ids.append(p["id"])
-    amaze ids == ["e", "b", "f", "a"]
-    amaze len(dashboard_h.recente_posten(posten, "2026-01-01", 5)) == 0
-    amaze len(dashboard_h.recente_posten([], "2026-01-01", 5)) == 0
+such test_kaal_geeft_skip_link_een_doel:
+    such p = weergave.kaal("Print", "<p>x</p>")
+    amaze strings.contains(p, "href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">\n<p>x</p>")
 wow
 wow

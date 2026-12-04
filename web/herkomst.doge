@@ -1,9 +1,9 @@
 so strings
+so http
 
 # Guard tegen CSRF en DNS rebinding.
 
 so VEILIGE_METHODES = ["GET", "HEAD", "OPTIONS"]
-so LOOPBACK = ["127.0.0.1", "localhost", "[::1]"]
 
 such kop much req, naam:
     such headers = req["headers"]
@@ -24,7 +24,7 @@ such host_toegestaan much host, toegestaan:
         return false
     such h = strings.smoll(host)
     such naam = zonder_poort(h)
-    if naam in LOOPBACK:
+    if http.is_loopback(naam):
         return true
     for t in toegestaan:
         such e = strings.smoll(strings.trim(t))

@@ -1,0 +1,100 @@
+so "../app/handlers/invoer_h.doge"
+so fixtures
+so fakes
+so voorbeeld_bijlagen
+
+so NAAM = "invoer_h"
+so TE_DOEN = [2025, 4]
+
+such keuze much s, query:
+    return invoer_h.tijdvak_keuze(fixtures.get(s, "/journaal", query), TE_DOEN)
+wow
+
+such upload_fout much req:
+    such lees:
+        invoer_h.upload_bestanden(req, "geen upload", "leeg")
+    wow
+    return fixtures.fout_van(lees)
+wow
+
+# 2026-12-31T23:30Z is in Amsterdam al 2027-01-01.
+such test_store_config_en_vandaag:
+    such s = fixtures.kale_store(NAAM, fakes.VasteKlok("2026-12-31T23:30:00Z"))
+    such req = fixtures.req(s, "GET", "/", {}, fixtures.config(s.dir, {"mollie_key": "test_x"}))
+    amaze invoer_h.store(req).dir == s.dir
+    amaze invoer_h.config(req)["mollie_key"] == "test_x"
+    amaze invoer_h.vandaag(req) == "2027-01-01"
+    fixtures.schoon(NAAM)
+wow
+
+such test_velden_param_en_bevestigd:
+    such s = fixtures.kale_store(NAAM)
+    such req = fixtures.post(s, "/rekeningen/4000/deactiveer", "bevestig=ja&naam=a+b")
+    req["params"] = {"nummer": "4000"}
+    amaze invoer_h.velden(req)["naam"] == ["a b"]
+    amaze invoer_h.param(req, "nummer") == "4000"
+    amaze invoer_h.bevestigd(req)
+    amaze not invoer_h.bevestigd(fixtures.post(s, "/x", "bevestig=nee"))
+    amaze not invoer_h.bevestigd(fixtures.post(s, "/x"))
+    fixtures.schoon(NAAM)
+wow
+
+# tv=JJJJ-K wint van j/kw; een ongeldige tv of een kwartaal buiten 1..4 geeft de standaard.
+such test_tijdvak_keuze:
+    such s = fixtures.kale_store(NAAM)
+    such gevallen = [["tv=2026-3", [2026, 3]], ["tv=2026-3&j=2024&kw=1", [2026, 3]], ["j=2024&kw=2", [2024, 2]], ["", TE_DOEN], ["tv=2026-9", TE_DOEN], ["tv=abcd-1", TE_DOEN], ["tv=2026-x", TE_DOEN], ["tv=202-31", TE_DOEN], ["j=2024&kw=0", TE_DOEN], ["kw=3", [2025, 3]]]
+    for g in gevallen:
+        amaze keuze(s, g[0]) == g[1], g[0]
+    fixtures.schoon(NAAM)
+wow
+
+such test_jaar:
+    such s = fixtures.kale_store(NAAM)
+    amaze invoer_h.jaar(fixtures.get(s, "/rapporten/balans", "j=2024"), 2026) == 2024
+    amaze invoer_h.jaar(fixtures.get(s, "/rapporten/balans"), 2026) == 2026
+    fixtures.schoon(NAAM)
+wow
+
+such test_upload_bestanden:
+    such s = fixtures.kale_store(NAAM)
+    amaze upload_fout(fixtures.post(s, "/upload", "x")) == "geen upload"
+    such leeg = fixtures.multipart_req(s, "/upload", [])
+    leeg["body"] = bytes("")
+    amaze upload_fout(leeg) == "leeg"
+    such req = fixtures.multipart_req(s, "/upload", [voorbeeld_bijlagen.bestand("bon.pdf", voorbeeld_bijlagen.pdf())])
+    such bestanden = invoer_h.upload_bestanden(req, "geen upload", "leeg")
+    amaze len(bestanden) == 1
+    amaze bestanden[0]["filename"] == "bon.pdf"
+    fixtures.schoon(NAAM)
+wow
+
+such bedrag_fout much velden, naam:
+    such lees_bedrag:
+        invoer_h.bedrag(velden, naam)
+    wow
+    return fixtures.fout_van(lees_bedrag)
+wow
+
+such test_bedrag_en_bedrag_of_none:
+    such v = {"a": ["1.234,56"], "b": [""], "c": ["abc"], "d": [" "]}
+    amaze invoer_h.bedrag(v, "a") == dec("1234.56")
+    amaze bedrag_fout(v, "b") == "bedrag ontbreekt"
+    amaze bedrag_fout(v, "x") == "bedrag ontbreekt"
+    amaze bedrag_fout(v, "c") == "ongeldig bedrag: abc"
+    amaze invoer_h.bedrag_of_none(v, "a") == dec("1234.56")
+    amaze invoer_h.bedrag_of_none(v, "b") == none
+    amaze invoer_h.bedrag_of_none(v, "x") == none
+    such lees_spatie:
+        invoer_h.bedrag_of_none(v, "d")
+    wow
+    amaze fixtures.fout_van(lees_spatie) == "bedrag ontbreekt"
+wow
+
+# Het eerste veld bepaalt het aantal rijen; een kortere kolom laat het veld weg.
+such test_rijen:
+    such v = {"r": ["4200", "1100", ""], "d": ["5", ""], "c": ["", "5", "", "9"]}
+    amaze invoer_h.rijen(v, ["r", "d", "c"]) == [{"r": ["4200"], "d": ["5"], "c": [""]}, {"r": ["1100"], "d": [""], "c": ["5"]}, {"r": [""], "c": [""]}]
+    amaze invoer_h.rijen(v, ["x", "r"]) == []
+    amaze invoer_h.rijen({}, ["r"]) == []
+wow
+wow

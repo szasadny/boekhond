@@ -1,0 +1,83 @@
+so json
+so "../app/services/extern_api.doge"
+so fixtures
+
+such antwoord much status, body:
+    return {"status": status, "body": body}
+wow
+
+such test_lees_antwoord_parset_json:
+    such data = extern_api.lees_antwoord(extern_api.MOLLIE, antwoord(200, "\{\"_embedded\": \{\"payments\": []\}\}"), {})
+    amaze data["_embedded"]["payments"] == []
+wow
+
+# Decimal-modus: een breuk wordt een exacte Decimal, een heel getal blijft Int.
+such test_lees_antwoord_decimaal:
+    such data = extern_api.lees_antwoord(extern_api.WISE, antwoord(200, "[\{\"rate\":0.86215,\"n\":2\}]"), extern_api.DECIMAAL)
+    amaze data[0]["rate"] == dec("0.86215")
+    amaze str(data[0]["rate"]) == "0.86215"
+    amaze data[0]["n"] == 2
+wow
+
+such test_lees_antwoord_status_bonkt:
+    such lees_401:
+        extern_api.lees_antwoord(extern_api.MOLLIE, antwoord(401, "\{\}"), {})
+    wow
+    such err = fixtures.vang(lees_401)
+    amaze err.type == "Bonk"
+    amaze err.message == "Mollie API gaf status 401"
+    such lees_503:
+        extern_api.lees_antwoord(extern_api.WISE, antwoord(503, ""), extern_api.DECIMAAL)
+    wow
+    amaze fixtures.vang(lees_503).message == "Wise API gaf status 503"
+wow
+
+such test_lees_antwoord_ongeldige_json_bonkt:
+    for body in ["<html>storing</html>", ""]:
+        such lees:
+            extern_api.lees_antwoord(extern_api.MOLLIE, antwoord(200, body), {})
+        wow
+        such err = fixtures.vang(lees)
+        amaze err.type == "Bonk"
+        amaze err.message == "ongeldig antwoord van Mollie"
+        such lees_wise:
+            extern_api.lees_antwoord(extern_api.WISE, antwoord(200, body), extern_api.DECIMAAL)
+        wow
+        amaze fixtures.vang(lees_wise).message == "geen koers gevonden in het Wise-antwoord"
+wow
+
+such test_onbereikbaar_bonkt_zonder_url:
+    such haal:
+        extern_api.haal_json(extern_api.MOLLIE, "k", "http://127.0.0.1:1/v2/payments", {})
+    wow
+    such err = fixtures.vang(haal)
+    amaze err.type == "Bonk"
+    amaze err.message == "Mollie is niet bereikbaar"
+wow
+
+such ongeldige_json:
+    json.parse("geen json")
+wow
+
+such ontbrekende_sleutel:
+    such d = {}
+    return d["rate"]
+wow
+
+such deel_door_nul:
+    such n = 0
+    return 1 // n
+wow
+
+such domein_bonk:
+    bonk "x"
+wow
+
+# Alleen fouten uit een afwijkend antwoord worden een melding; een bug houdt zijn eigen type (500).
+such test_antwoordfouten:
+    amaze extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(ongeldige_json).type)
+    amaze extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(ontbrekende_sleutel).type)
+    amaze not extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(deel_door_nul).type)
+    amaze not extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(domein_bonk).type)
+wow
+wow

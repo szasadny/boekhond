@@ -1,0 +1,20 @@
+so "../lib/teksten.doge"
+
+such test_crlf:
+    amaze teksten.CRLF == "\r\n"
+    amaze len(teksten.CRLF) == 2
+wow
+
+such test_ontquote:
+    such gevallen = [["\"abc\"", "abc"], ["'abc'", "abc"], ["abc", "abc"], ["\"abc'", "\"abc'"], ["'abc\"", "'abc\""], ["\"\"", ""], ["''", ""], ["\"", "\""], ["", ""], ["\"a b=c\"", "a b=c"], [" \"x\" ", " \"x\" "], ["\"'x'\"", "'x'"]]
+    for g in gevallen:
+        amaze teksten.ontquote(g[0]) == g[1], g[0]
+wow
+
+such test_extensie:
+    such gevallen = [["factuur.pdf", "pdf"], ["FACTUUR.PDF", "pdf"], ["foto.JpEg", "jpeg"], ["archief.tar.gz", "gz"], ["geenext", ""], [".verborgen", ""], ["", ""], ["map.d/bestand", ""], ["static/css/app.css", "css"], ["uploads/2026/abc.png", "png"]]
+    for g in gevallen:
+        amaze teksten.extensie(g[0]) == g[1], g[0]
+wow
+
+wow

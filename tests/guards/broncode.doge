@@ -1,0 +1,485 @@
+so chase
+so fetch
+so hunt
+so strings
+
+so BASELINE_MAP = "tests/guards/baseline"
+so ENV_PATROON = "(^|/)\\.env(\\.|$)"
+so IMPORT_PATROON = "^so[ \\t]+(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))[ \\t]*$"
+so FUNCTIE_PATROON = "^( *)(such|many)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)([ \\t]*|[ \\t]+much[ \\t].*):$"
+so TELLER_PATROON = "^(.*)=([0-9]+)$"
+so KOP_PATROON = "^(#+) "
+so LINK_PATROON = "\\]\\(([^()\\s]+)\\)"
+
+such begint much s, prefix:
+    return s[0:len(prefix)] == prefix
+wow
+
+such eindigt much s, suffix:
+    return len(s) >= len(suffix) and s[len(s) - len(suffix):] == suffix
+wow
+
+such rstrip much s:
+    if s == "" or strings.trim(s[-1]) != "":
+        return s
+    return hunt.replace("[ \\t\\r]+$", s, "")
+wow
+
+such inspringing much s:
+    return len(s) - len(strings.trim(s))
+wow
+
+such gesorteerd much xs:
+    such uit = []
+    for x in xs:
+        uit.append(x)
+    uit.sort()
+    return uit
+wow
+
+such uniek much xs:
+    such uit = []
+    for x in xs:
+        if not uit.contains(x):
+            uit.append(x)
+    return uit
+wow
+
+# Gewist-maar-getrackte paden vallen eruit; .env-varianten worden nooit geopend.
+such getrackt:
+    such r = chase.run("git", ["ls-files", "-co", "--exclude-standard"], none)
+    if r["code"] != 0:
+        bonk "git ls-files faalt: " + r["stderr"]
+    such uit = []
+    for pad in strings.split(r["stdout"], "\n"):
+        if pad == "" or hunt.test(ENV_PATROON, pad):
+            continue
+        if fetch.exists(pad):
+            uit.append(pad)
+    return uit
+wow
+
+such bestanden:
+    such uit = []
+    for pad in getrackt():
+        if not begint(pad, ".agents/"):
+            uit.append(pad)
+    return uit
+wow
+
+such doge_bronnen:
+    such uit = []
+    for pad in bestanden():
+        such in_laag = begint(pad, "app/") or begint(pad, "web/") or begint(pad, "lib/")
+        if pad == "main.doge" or (in_laag and eindigt(pad, ".doge")):
+            uit.append(pad)
+    return uit
+wow
+
+such doge_tests:
+    such uit = []
+    for pad in bestanden():
+        if begint(pad, "tests/") and eindigt(pad, ".doge"):
+            uit.append(pad)
+    return uit
+wow
+
+such regels much pad:
+    such rs = strings.split(fetch.read(pad), "\n")
+    if len(rs) > 0 and rs[-1] == "":
+        rs.pop()
+    return rs
+wow
+
+# Een # in een string of in een {…}-gat daarbinnen is geen comment.
+such zonder_commentaar much tekst:
+    if "#" not in tekst:
+        return tekst
+    such stapel = []
+    such escape = false
+    such i = 0
+    for c in tekst:
+        if escape:
+            escape = false
+        elif len(stapel) > 0 and stapel[-1] == "str":
+            if c == "\\":
+                escape = true
+            elif c == "\"":
+                stapel.pop()
+            elif c == "\{":
+                stapel.append("gat")
+        elif c == "#" and len(stapel) == 0:
+            return tekst[0:i]
+        elif c == "\"":
+            stapel.append("str")
+        elif c == "\{" and len(stapel) > 0:
+            stapel.append("gat")
+        elif c == "}" and len(stapel) > 0:
+            stapel.pop()
+        i += 1
+    return tekst
+wow
+
+# Laat de quotes en de {…}-gaten staan, zodat code in een interpolatie code blijft.
+such zonder_strings much tekst:
+    if "\"" not in tekst:
+        return tekst
+    such uit = []
+    such stapel = []
+    such escape = false
+    for c in tekst:
+        such in_str = len(stapel) > 0 and stapel[-1] == "str"
+        if escape:
+            escape = false
+            continue
+        if in_str and c == "\\":
+            escape = true
+            continue
+        if in_str and c != "\"" and c != "\{":
+            continue
+        if c == "\"" and in_str:
+            stapel.pop()
+        elif c == "\"" or (c == "\{" and len(stapel) > 0):
+            stapel.append("str" if c == "\"" else "gat")
+        elif c == "}" and len(stapel) > 0:
+            stapel.pop()
+        uit.append(c)
+    return strings.join(uit, "")
+wow
+
+such code_regels much regels:
+    such uit = []
+    such nr = 0
+    for tekst in regels:
+        nr += 1
+        such code = rstrip(zonder_commentaar(tekst))
+        if strings.trim(code) != "":
+            uit.append([nr, code])
+    return uit
+wow
+
+# literals: eigen tekst per string, een {…}-gat wordt "{}" en geneste strings zijn eigen literals;
+# code: de regel met lege strings maar met de gaten erin.
+such strings_van much code:
+    such literals = []
+    such kaal = ""
+    such stapel = []
+    such escape = false
+    for c in code:
+        such in_str = len(stapel) > 0 and stapel[-1] >= 0
+        if in_str and escape:
+            escape = false
+            literals[stapel[-1]] += c
+        elif in_str and c == "\"":
+            stapel.pop()
+            kaal += c
+        elif in_str and c == "\{":
+            literals[stapel[-1]] += "\{}"
+            stapel.append(-1)
+            kaal += c
+        elif in_str:
+            escape = c == "\\"
+            literals[stapel[-1]] += c
+        else:
+            kaal += c
+            if c == "\"":
+                literals.append("")
+                stapel.append(len(literals) - 1)
+            elif c == "\{" and len(stapel) > 0:
+                stapel.append(-1)
+            elif c == "}" and len(stapel) > 0:
+                stapel.pop()
+    return {"code": kaal, "literals": literals}
+wow
+
+such map_van much pad:
+    such delen = strings.split(pad, "/")
+    delen.pop()
+    return strings.join(delen, "/")
+wow
+
+such normaliseer much pad:
+    such uit = []
+    for deel in strings.split(pad, "/"):
+        if deel == "" or deel == ".":
+            continue
+        if deel == ".." and len(uit) > 0 and uit[-1] != "..":
+            uit.pop()
+        else:
+            uit.append(deel)
+    return strings.join(uit, "/")
+wow
+
+such naast much pad, rel:
+    such m = map_van(pad)
+    if m == "":
+        return normaliseer(rel)
+    return normaliseer(m + "/" + rel)
+wow
+
+such imports_van much regels, pad:
+    such uit = []
+    for r in code_regels(regels):
+        such g = hunt.groups(IMPORT_PATROON, r[1]) if begint(r[1], "so ") else none
+        if g == none:
+            continue
+        such doel = none
+        if g[1] != none:
+            doel = naast(pad, g[1])
+        else:
+            such buur = naast(pad, g[2] + ".doge")
+            doel = buur if fetch.exists(buur) else "stdlib:" + g[2]
+        if not uit.contains(doel):
+            uit.append(doel)
+    return uit
+wow
+
+such imports much pad:
+    return imports_van(regels(pad), pad)
+wow
+
+# Elke such/many met eind = de wow op dezelfde indent; een geneste functie is ook een eigen entry.
+such functies_van much regels:
+    such uit = []
+    such open = []
+    such nr = 0
+    for tekst in regels:
+        nr += 1
+        such code = rstrip(zonder_commentaar(tekst))
+        such g = hunt.groups(FUNCTIE_PATROON, code) if is_kop(code) else none
+        if g != none:
+            such klasse = none
+            if g[2] == "such" and len(open) > 0 and open[-1]["soort"] == "many":
+                klasse = open[-1]["naam"]
+            such f = {"naam": g[3], "soort": g[2], "start": nr, "eind": none, "lengte": none, "indent": len(g[1]), "top": len(g[1]) == 0, "klasse": klasse}
+            uit.append(f)
+            open.append(f)
+        elif strings.trim(code) == "wow" and len(open) > 0 and inspringing(code) == open[-1]["indent"]:
+            sluit(open.pop(), nr)
+    for f in open:
+        sluit(f, len(regels))
+    return uit
+wow
+
+such is_kop much code:
+    such t = strings.trim(code)
+    return (begint(t, "such ") or begint(t, "many ")) and eindigt(t, ":")
+wow
+
+such sluit much f, nr:
+    f["eind"] = nr
+    f["lengte"] = nr - f["start"] + 1
+wow
+
+such functies much pad:
+    return functies_van(regels(pad))
+wow
+
+such is_commentaar much t, prefix:
+    if not begint(t, prefix):
+        return false
+    return prefix == "#" or len(t) == len(prefix) or t[len(prefix)] == " "
+wow
+
+such commentaarblokken_van much regels, prefix:
+    such blokken = []
+    such huidig = none
+    such nr = 0
+    for tekst in regels:
+        nr += 1
+        such t = strings.trim(tekst)
+        if not is_commentaar(t, prefix):
+            huidig = none
+            continue
+        if huidig == none:
+            huidig = {"start": nr, "regels": []}
+            blokken.append(huidig)
+        huidig["regels"].append(t)
+    return blokken
+wow
+
+such baseline_pad much guard, pad:
+    return BASELINE_MAP + "/" + guard + "/" + strings.replace(pad, "/", ".") + ".txt"
+wow
+
+# Bronpad terug uit de bestandsnaam via de bestaande paden; zonder match blijft de naam staan (bron verdwenen).
+such baseline much guard:
+    such map = BASELINE_MAP + "/" + guard
+    such uit = {}
+    if not fetch.exists(map):
+        return uit
+    such codering = {}
+    for pad in bestanden():
+        codering[strings.replace(pad, "/", ".")] = pad
+    for naam in fetch.list(map):
+        if not eindigt(naam, ".txt"):
+            continue
+        such stam = naam[0:len(naam) - 4]
+        such bron = codering[stam] if codering.has(stam) else stam
+        uit[bron] = entries(map + "/" + naam)
+    return uit
+wow
+
+such entries much bestand:
+    such uit = []
+    for r in strings.split(fetch.read(bestand), "\n"):
+        such t = strings.trim(r)
+        if t != "":
+            uit.append(t)
+    return uit
+wow
+
+such verdwenen much guard, pad, fouten:
+    if fetch.exists(pad):
+        return false
+    such bp = baseline_pad(guard, pad)
+    fouten.append("Haal het uit de baseline: verwijder {bp}; bronbestand {pad} bestaat niet meer.")
+    return true
+wow
+
+such ratchet_set much guard, gevonden, basis = none:
+    such b = basis if basis != none else baseline(guard)
+    such fouten = []
+    for pad in gesorteerd(gevonden.keys()):
+        such oud = b[pad] if b.has(pad) else []
+        for e in uniek(gevonden[pad]):
+            if not oud.contains(e):
+                fouten.append("Nieuw: {pad}: {e} — fix dit.")
+    for pad in gesorteerd(b.keys()):
+        if verdwenen(guard, pad, fouten):
+            continue
+        such nu = gevonden[pad] if gevonden.has(pad) else []
+        such bp = baseline_pad(guard, pad)
+        for e in b[pad]:
+            if not nu.contains(e):
+                fouten.append("Haal het uit de baseline: {pad}: {e} (in {bp})")
+    return fouten
+wow
+
+such tellers much guard, pad, lijst, fouten:
+    such uit = {}
+    for e in lijst:
+        such g = hunt.groups(TELLER_PATROON, e)
+        if g == none:
+            such bp = baseline_pad(guard, pad)
+            fouten.append("Ongeldige regel in {bp}: {e} (verwacht sleutel=n).")
+        else:
+            uit[g[1]] = int(g[2])
+    return uit
+wow
+
+# Ook voor maxima: de guard geeft alleen waarden boven de limiet door, dan geldt hetzelfde ratchet.
+such ratchet_aantal much guard, gevonden, basis = none:
+    such b = basis if basis != none else baseline(guard)
+    such fouten = []
+    for pad in gesorteerd(gevonden.keys()):
+        such oud = tellers(guard, pad, b[pad] if b.has(pad) else [], [])
+        for sleutel in gesorteerd(gevonden[pad].keys()):
+            such n = gevonden[pad][sleutel]
+            if n > 0 and not oud.has(sleutel):
+                fouten.append("Nieuw: {pad}: {sleutel}={n} — fix dit.")
+            elif n > 0 and n > oud[sleutel]:
+                fouten.append("Te veel: {pad} {sleutel} {n} > {oud[sleutel]}.")
+    for pad in gesorteerd(b.keys()):
+        if not verdwenen(guard, pad, fouten):
+            verlaag(guard, pad, tellers(guard, pad, b[pad], fouten), gevonden[pad] if gevonden.has(pad) else {}, fouten)
+    return fouten
+wow
+
+such verlaag much guard, pad, oud, nu, fouten:
+    such bp = baseline_pad(guard, pad)
+    for sleutel in gesorteerd(oud.keys()):
+        such n = nu[sleutel] if nu.has(sleutel) else 0
+        such max = oud[sleutel]
+        if n <= 0:
+            fouten.append("Haal het uit de baseline: {pad}: {sleutel}={max} (in {bp})")
+        elif n < max:
+            fouten.append("Verlaag {max} naar {n} in {bp} ({sleutel}).")
+wow
+
+such rapport much fouten:
+    amaze len(fouten) == 0, "\n" + strings.join(fouten, "\n")
+wow
+
+such is_hek much tekst:
+    return begint(strings.trim(tekst), "```")
+wow
+
+such kopniveau much tekst:
+    such g = hunt.groups(KOP_PATROON, tekst)
+    return 0 if g == none else len(g[1])
+wow
+
+# Markdown-regels buiten ```-blokken, als [nr, tekst].
+such proza_regels much regels:
+    such uit = []
+    such in_blok = false
+    such nr = 0
+    for tekst in regels:
+        nr += 1
+        if is_hek(tekst):
+            in_blok = not in_blok
+        elif not in_blok:
+            uit.append([nr, tekst])
+    return uit
+wow
+
+# Alleen gesloten spans: een losse backtick aan het eind telt niet.
+such code_spans much tekst:
+    such delen = strings.split(tekst, "`")
+    such uit = []
+    such i = 1
+    while i < len(delen) - 1:
+        uit.append(delen[i])
+        i += 2
+    return uit
+wow
+
+such links much tekst:
+    such uit = []
+    for heel in hunt.find_all(LINK_PATROON, tekst):
+        uit.append(hunt.groups(LINK_PATROON, heel)[1])
+    return uit
+wow
+
+# De regels onder kop (een prefix zoals "## 2."), tot de volgende kop van hetzelfde of een hoger niveau.
+such sectie much regels, kop:
+    such niveau = kopniveau(kop)
+    such uit = []
+    such binnen = false
+    such in_blok = false
+    for tekst in regels:
+        such n = 0 if in_blok else kopniveau(tekst)
+        if is_hek(tekst):
+            in_blok = not in_blok
+        if n > 0 and n <= niveau:
+            binnen = begint(tekst, kop)
+        elif binnen:
+            uit.append(tekst)
+    return uit
+wow
+
+such codeblok much regels:
+    such uit = []
+    such in_blok = false
+    for tekst in regels:
+        if is_hek(tekst) and in_blok:
+            return uit
+        if is_hek(tekst):
+            in_blok = true
+        elif in_blok:
+            uit.append(tekst)
+    return uit
+wow
+
+such cellen much tekst:
+    such t = strings.trim(tekst)
+    if not begint(t, "|"):
+        return []
+    such uit = []
+    for c in strings.split(t, "|"):
+        uit.append(strings.trim(c))
+    return uit[1:len(uit) - 1]
+wow
+
+wow

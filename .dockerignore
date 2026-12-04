@@ -4,3 +4,15 @@ node_modules/
 static/js/
 .git/
 .env
+# Niet nodig voor de build; houdt de context klein.
+.gereedschap/
+tmp_test_*/
+tests/
+.github/
+.agents/
+.claude/
+.codex/
+.jscpd/
+docs/
+scripts/
+*.md

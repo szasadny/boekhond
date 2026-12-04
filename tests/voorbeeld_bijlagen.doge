@@ -1,0 +1,13 @@
+such pdf:
+    return bytes("%PDF-1.4 test")
+wow
+
+such png:
+    return bytes([137, 80, 78, 71, 13, 10, 26, 10, 0])
+wow
+
+# Vorm van een multipart-bestand, zoals bijlagen.bewaar het krijgt.
+such bestand much filename, data:
+    return {"name": "bewijs", "filename": filename, "content_type": "application/octet-stream", "data": data}
+wow
+wow

@@ -1,0 +1,84 @@
+so env
+so fetch
+so strings
+so "../../lib/teksten.doge"
+
+so STANDAARD_POORT = 8085
+so STANDAARD_DATA_DIR = "data"
+so STANDAARD_BIND_HOST = "127.0.0.1"
+so STATIC_MAP = "static"
+so SCHEDULER_UUR = 6
+so INTERN_TOKEN_KOP = "x-intern-token"
+so ENV_BESTAND = ".env"
+so POORT = "POORT"
+so DATA_DIR = "DATA_DIR"
+so BIND_HOST = "BIND_HOST"
+so TOEGESTANE_HOSTS = "TOEGESTANE_HOSTS"
+so INTERN_TOKEN = "INTERN_TOKEN"
+so MOLLIE_API_KEY = "MOLLIE_API_KEY"
+so WISE_API_TOKEN = "WISE_API_TOKEN"
+so SLEUTELS = [POORT, DATA_DIR, BIND_HOST, TOEGESTANE_HOSTS, INTERN_TOKEN, MOLLIE_API_KEY, WISE_API_TOKEN]
+
+# Ontbreekt het bestand, dan leeg: docker compose injecteert dan via env_file.
+such dotenv much pad:
+    such d = {}
+    if not fetch.exists(pad):
+        return d
+    for regel in strings.split(fetch.read(pad), "\n"):
+        such r = strings.trim(regel)
+        if r == "" or r[0] == "#" or not strings.contains(r, "="):
+            continue
+        such sleutel = strings.trim(strings.split(r, "=")[0])
+        such waarde = strings.trim(r[len(strings.split(r, "=")[0]) + 1:])
+        d[sleutel] = teksten.ontquote(waarde)
+    return d
+wow
+
+# Echte env-var wint van het bestand, zodat exports en compose env_file altijd overriden.
+such ruwe_waarden much pad:
+    such bestand = dotenv(pad)
+    such uit = {}
+    for sleutel in SLEUTELS:
+        such v = env.get(sleutel)
+        if v != none:
+            uit[sleutel] = v
+        elif bestand.has(sleutel):
+            uit[sleutel] = bestand[sleutel]
+    return uit
+wow
+
+such waarde_van much w, sleutel, standaard = none:
+    return w[sleutel] if w.has(sleutel) else standaard
+wow
+
+such uit_waarden much w:
+    such intern_token = waarde_van(w, INTERN_TOKEN)
+    # Leeg moet als ontbrekend gelden: crypto.same("", "") zou een request zonder token toelaten.
+    if intern_token != none and strings.trim(intern_token) == "":
+        intern_token = none
+    such hosts = waarde_van(w, TOEGESTANE_HOSTS)
+    such toegestane_hosts = strings.split(hosts, ",") if hosts != none else []
+    return {
+        "poort": int(waarde_van(w, POORT, STANDAARD_POORT)),
+        "data_dir": waarde_van(w, DATA_DIR, STANDAARD_DATA_DIR),
+        "mollie_key": waarde_van(w, MOLLIE_API_KEY),
+        "intern_token": intern_token,
+        "wise_token": waarde_van(w, WISE_API_TOKEN),
+        "bind_host": waarde_van(w, BIND_HOST, STANDAARD_BIND_HOST),
+        "toegestane_hosts": toegestane_hosts,
+    }
+wow
+
+such laad much pad = none:
+    return uit_waarden(ruwe_waarden(pad if pad != none else ENV_BESTAND))
+wow
+
+such waarschuwingen much cfg:
+    such uit = []
+    if strings.trim(strings.join(cfg["toegestane_hosts"], "")) == "":
+        uit.append("geen TOEGESTANE_HOSTS: alleen loopback-hosts worden bediend")
+    if cfg["intern_token"] == none:
+        uit.append("geen INTERN_TOKEN: scheduler-pup niet gestart")
+    return uit
+wow
+wow

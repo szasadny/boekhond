@@ -1,10 +1,13 @@
 so strings
+so http
+so "../lib/teksten.doge"
 
 # Body blijft rauwe Bytes; tekstvelden komen eruit als forms-Dict, bestanden als
 # List<Dict>{name, filename, content_type, data:Bytes}.
 
-so CRLF = "\r\n"
-so SCHEIDER = "\r\n\r\n"
+so SCHEIDER = teksten.CRLF + teksten.CRLF
+so GEEN_BOUNDARY = "geen multipart-boundary in Content-Type"
+so ONGELDIGE_TEKST = "ongeldig formulier: geen geldige UTF-8-tekst"
 
 such ontquote much s:
     such t = strings.trim(s)
@@ -18,14 +21,14 @@ such grens_uit_content_type much ct:
         such s = strings.trim(stuk)
         if strings.smoll(s[0:9]) == "boundary=":
             return ontquote(s[9:])
-    bonk "geen multipart-boundary in Content-Type"
+    bonk GEEN_BOUNDARY
 wow
 
 such parse_part_headers much blok:
     such naam = none
     such filename = none
-    such content_type = "application/octet-stream"
-    for regel in strings.split(blok, CRLF):
+    such content_type = http.OCTET
+    for regel in strings.split(blok, teksten.CRLF):
         such lc = strings.smoll(regel)
         if strings.contains(lc, "content-disposition"):
             for param in strings.split(regel, ";"):
@@ -46,7 +49,9 @@ such tekst much b:
     pls
         return b.decode()
     oh no err!
-        bonk "ongeldig formulier: geen geldige UTF-8-tekst"
+        if err.type != "ValueError":
+            bonk err
+        bonk ONGELDIGE_TEKST
 wow
 
 such parse much body, boundary:

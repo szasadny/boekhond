@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Draait de doge-versie uit .doge-versie; op Linux x86_64 een sha256-geverifieerde release-binary.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSIEBESTAND="$ROOT/.doge-versie"
+
+fout() {
+    printf 'scripts/doge: %s\n' "$*" >&2
+    exit 1
+}
+
+[[ -r "$VERSIEBESTAND" ]] || fout ".doge-versie ontbreekt in $ROOT"
+read -r VERSIE HASH _ <"$VERSIEBESTAND" || true
+[[ "${VERSIE:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fout ".doge-versie: ongeldige versie '${VERSIE:-}'"
+[[ "${HASH:-}" =~ ^[0-9a-f]{64}$ ]] || fout ".doge-versie: ongeldige sha256 '${HASH:-}'"
+
+if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
+    printf 'scripts/doge: waarschuwing: geen prebuilt voor %s/%s; doge van PATH, versie niet geverifieerd (verwacht %s)\n' \
+        "$(uname -s)" "$(uname -m)" "$VERSIE" >&2
+    command -v doge >/dev/null || fout "doge niet gevonden op PATH; installeer met: cargo install dogelang --version $VERSIE"
+    exec doge "$@"
+fi
+
+CACHEMAP="$ROOT/.gereedschap/doge/$VERSIE"
+BINARY="$CACHEMAP/doge"
+
+installeer() {
+    local asset="doge-v$VERSIE-x86_64-unknown-linux-gnu.tar.gz"
+    local url="https://github.com/DogeLanguage/doge/releases/download/v$VERSIE/$asset"
+    mkdir -p "$CACHEMAP"
+    # Tempmap binnen .gereedschap/ zodat de mv op hetzelfde filesystem blijft en dus atomisch is.
+    TMP="$(mktemp -d "$ROOT/.gereedschap/.download.XXXXXX")"
+    trap 'rm -rf "$TMP"' EXIT
+
+    printf 'scripts/doge: doge %s downloaden\n' "$VERSIE" >&2
+    curl -fsSL -o "$TMP/$asset" "$url" || fout "download mislukt: $url"
+    if ! (cd "$TMP" && printf '%s  %s\n' "$HASH" "$asset" | sha256sum -c --quiet --status -); then
+        fout "sha256 klopt niet voor $asset (verwacht $HASH); niets uitgepakt"
+    fi
+    mkdir "$TMP/uit"
+    tar -xzf "$TMP/$asset" -C "$TMP/uit" doge || fout "doge-binary niet gevonden in $asset"
+    chmod +x "$TMP/uit/doge"
+    mv -f "$TMP/uit/doge" "$BINARY"
+
+    rm -rf "$TMP"
+    trap - EXIT
+}
+
+[[ -x "$BINARY" ]] || installeer
+exec "$BINARY" "$@"

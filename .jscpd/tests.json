@@ -1,0 +1,12 @@
+{
+  "path": ["../tests/"],
+  "format": ["python"],
+  "formatsExts": {"python": ["doge"]},
+  "ignoreIdentifiers": "consistent",
+  "minLines": 5,
+  "minTokens": 50,
+  "reporters": ["console"],
+  "threshold": 0.75,
+  "noTips": true,
+  "failOnEmpty": true
+}

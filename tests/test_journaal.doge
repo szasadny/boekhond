@@ -1,29 +1,13 @@
-so fetch
-so strings
-so "../app/store/store.doge"
 so "../app/services/journaal.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/btw.doge"
-so "../app/services/aangifte.doge"
 so "../app/handlers/journaal_h.doge"
 so "../app/handlers/aangifte_h.doge"
 so "../lib/datum.doge"
 so "../app/services/mollie.doge"
-so "../app/services/bijlagen.doge"
-
-so TMPMAP = "tmp_test_journaal"
-
-such schoon:
-    if fetch.exists(TMPMAP):
-        fetch.remove_dir(TMPMAP)
-wow
-
-such verse_store:
-    schoon()
-    such s = store.Store(TMPMAP)
-    rekeningen.seed(s)
-    return s
-wow
+so fixtures
+so voorbeeld_journaal
+so "../lib/lijsten.doge"
 
 such test_balans_klopt:
     such goed = [{"rekening": "4200", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "1600", "debet": "", "credit": "100", "btw_code": none}]
@@ -33,30 +17,32 @@ such test_balans_klopt:
 wow
 
 such test_bewaar_kent_id_uit:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such post = journaal.memoriaal_post("2026-07-15", "test", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "50", "btw_code": none}])
     such bewaard = journaal.bewaar(s, post)
     amaze bewaard["id"] == "j-1"
     amaze len(bewaard["created_at"]) == 20
     amaze len(s.laad("journaal", [])) == 1
-    schoon()
+    fixtures.schoon("journaal")
+wow
+
+such scheve_post:
+    return journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
 wow
 
 such test_bewaar_onbalans_weigert:
-    such s = verse_store()
-    such post = journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
-    such gevangen = false
-    pls
+    such s = fixtures.verse_store("journaal")
+    such post = scheve_post()
+    such bewaar_scheef:
         journaal.bewaar(s, post)
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    wow
+    amaze fixtures.vang(bewaar_scheef) != none
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_bewaar_weigert_afwijkend_btw_bedrag:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such post = journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "100.00", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "82.64", "btw_code": "hoog_21", "btw_bedrag": "17.38"}, {"rekening": "1510", "debet": "", "credit": "17.36", "btw_code": none}])
     such melding = ""
     pls
@@ -65,11 +51,11 @@ such test_bewaar_weigert_afwijkend_btw_bedrag:
         very melding = err.message
     amaze melding == "ongeldig btw-bedrag op rekening 8000"
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_bewaar_onbekende_btw_code_weigert:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such post = journaal.memoriaal_post("2026-07-15", "bogus", "", [{"rekening": "1300", "debet": "100", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "100", "btw_code": "bogus"}])
     such melding = ""
     pls
@@ -78,11 +64,11 @@ such test_bewaar_onbekende_btw_code_weigert:
         very melding = err.message
     amaze melding == "onbekende btw-code: bogus"
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_tijdvak_vergrendeld:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     s.bewaar("aangiften", [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
     such post = journaal.memoriaal_post("2026-08-01", "te laat", "", [{"rekening": "1100", "debet": "10", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "10", "btw_code": none}])
     such gevangen = false
@@ -91,7 +77,7 @@ such test_tijdvak_vergrendeld:
     oh no err!
         very gevangen = true
     amaze gevangen
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_inkoop_aftrek_balanceert:
@@ -134,11 +120,10 @@ such test_privegebruik_bedragen:
 wow
 
 such privegebruik_fout much grondslag:
-    pls
+    such boek_privegebruik:
         journaal.privegebruik_post("2026-12-31", grondslag)
-    oh no err!
-        return err.message
-    return none
+    wow
+    return fixtures.fout_van(boek_privegebruik)
 wow
 
 such test_privegebruik_weigert_nul_negatief:
@@ -152,7 +137,7 @@ such test_privegebruik_omschrijving_jaar_van_boekdatum:
 wow
 
 such test_rubrieken_uit_geboekte_inkoop:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such post = journaal.inkoop_post("2026-07-15", "Anthropic", "claude", dec("100"), "import_buiten_eu", "4000")
     journaal.bewaar(s, post)
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 3)
@@ -160,7 +145,7 @@ such test_rubrieken_uit_geboekte_inkoop:
     amaze r["rubrieken"]["4a"]["btw"] == 21
     amaze r["5b"] == 21
     amaze r["saldo"] == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_storno_spiegelt:
@@ -174,8 +159,8 @@ such test_storno_spiegelt:
 wow
 
 such test_storno_nettoot_rubriek_naar_nul:
-    such s = verse_store()
-    such post = journaal.memoriaal_post("2026-04-10", "verkoop", "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}])
+    such s = fixtures.verse_store("journaal")
+    such post = voorbeeld_journaal.verkoop21("2026-04-10")
     such bewaard = journaal.bewaar(s, post)
     such sp = journaal.storno_post(bewaard, "2026-05-10")
     journaal.bewaar(s, sp)
@@ -183,71 +168,69 @@ such test_storno_nettoot_rubriek_naar_nul:
     amaze r["rubrieken"]["1a"]["bedrag"] == 0
     amaze r["rubrieken"]["1a"]["btw"] == 0
     amaze r["saldo"] == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
-# ?tv=JJJJ-K wint, daarna ?j=&kw=; ongeldige invoer valt terug op het te-doen tijdvak.
-such test_gekozen_tijdvak:
-    such s = verse_store()
-    such te = aangifte.te_doen_tijdvak(s, datum.vandaag())
-    such a = journaal_h.gekozen_tijdvak(s, {"tv": ["2026-3"]})
-    amaze a[0] == 2026 and a[1] == 3
-    such b = journaal_h.gekozen_tijdvak(s, {"j": ["2025"], "kw": ["4"]})
-    amaze b[0] == 2025 and b[1] == 4
-    such c = journaal_h.gekozen_tijdvak(s, {})
-    amaze c[0] == te[0] and c[1] == te[1]
-    such d = journaal_h.gekozen_tijdvak(s, {"tv": ["2026-9"]})
-    amaze d[0] == te[0] and d[1] == te[1]
-    such e = journaal_h.gekozen_tijdvak(s, {"tv": ["abcd-1"]})
-    amaze e[0] == te[0] and e[1] == te[1]
-    schoon()
+such storno_paar much s:
+    such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
+    return [orig, journaal.storneer(s, orig["id"], "2026-05-10")]
 wow
 
-such verkoop_1000:
-    return journaal.memoriaal_post("2026-04-10", "verkoop", "", [{"rekening": "1300", "debet": "1210", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": "hoog_21"}, {"rekening": "1510", "debet": "", "credit": "210", "btw_code": none}])
+such storno_opnieuw_fout much s, post_id:
+    such storneer_opnieuw:
+        journaal.storneer(s, post_id, "2026-05-11")
+    wow
+    return fixtures.fout_van(storneer_opnieuw)
 wow
 
 such test_storneer_boekt_eenmalig:
-    such s = verse_store()
-    such orig = journaal.bewaar(s, verkoop_1000())
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
+    such s = fixtures.verse_store("journaal")
+    such orig, sp = storno_paar(s)
     amaze sp["storno_van"] == orig["id"]
-    such fout = ""
-    pls
-        journaal.storneer(s, orig["id"], "2026-05-11")
-    oh no err!
-        very fout = err.message
-    amaze fout == "post {orig["id"]} is al gestorneerd door {sp["id"]}"
+    amaze storno_opnieuw_fout(s, orig["id"]) == "post {orig["id"]} is al gestorneerd door {sp["id"]}"
     amaze len(s.laad("journaal", [])) == 2
     such r = btw.rubrieken(s.laad("journaal", []), 2026, 2)
     amaze r["rubrieken"]["1a"]["bedrag"] == 0
     amaze r["rubrieken"]["1a"]["btw"] == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_storno_van_storno_geweigerd:
-    such s = verse_store()
-    such orig = journaal.bewaar(s, verkoop_1000())
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
-    such fout = ""
-    pls
-        journaal.storneer(s, sp["id"], "2026-05-11")
-    oh no err!
-        very fout = err.message
-    amaze fout == "post {sp["id"]} is zelf een storno van {orig["id"]} en kan niet gestorneerd worden"
+    such s = fixtures.verse_store("journaal")
+    such orig, sp = storno_paar(s)
+    amaze storno_opnieuw_fout(s, sp["id"]) == "post {sp["id"]} is zelf een storno van {orig["id"]} en kan niet gestorneerd worden"
     amaze len(s.laad("journaal", [])) == 2
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_storno_index:
-    such s = verse_store()
-    such a = journaal.bewaar(s, verkoop_1000())
-    such b = journaal.bewaar(s, verkoop_1000())
+    such s = fixtures.verse_store("journaal")
+    such a = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
+    such b = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
     such sp = journaal.storneer(s, a["id"], "2026-05-10")
     such lijst = s.laad("journaal", [])
     such idx = journaal.storno_index(lijst)
     amaze idx == {a["id"]: sp["id"]}
-    amaze journaal.storno_weigering(lijst, b) == ""
-    schoon()
+    amaze journaal.storno_weigering(lijst, b) == none
+    amaze journaal.storno_weigering(lijst, a) == {"soort": journaal.STATUS_GESTORNEERD, "ref": sp["id"]}
+    such ws = journaal.storno_weigering(lijst, journaal.zoek_post(lijst, sp["id"]))
+    amaze ws == {"soort": journaal.STATUS_STORNO_VAN, "ref": a["id"]}
+    amaze journaal.weigering_melding(sp["id"], ws) == "post {sp["id"]} is zelf een storno van {a["id"]} en kan niet gestorneerd worden"
+    fixtures.schoon("journaal")
+wow
+
+such test_weigering_refund_en_terugbetaald:
+    such orig = lijsten.met(voorbeeld_journaal.verkoop21("2026-04-10"), "id", "j-1")
+    orig["terugbetaald_via"] = ["j-2"]
+    such refund = lijsten.met(voorbeeld_journaal.verkoop21("2026-04-11"), "id", "j-2")
+    refund["mollie_refund_id"] = "re_1"
+    refund["refund_van"] = "j-1"
+    such lijst = [orig, refund]
+    such wo = journaal.storno_weigering(lijst, orig)
+    amaze wo == {"soort": journaal.STATUS_TERUGBETAALD, "ref": "j-2"}
+    amaze journaal.weigering_melding("j-1", wo) == "post j-1 is al deels of geheel terugbetaald via refund-post j-2 en kan niet gestorneerd worden"
+    such wr = journaal.storno_weigering(lijst, refund)
+    amaze wr == {"soort": journaal.STATUS_REFUND, "ref": "re_1"}
+    amaze journaal.weigering_melding("j-2", wr) == "post j-2 is een Mollie-refund en kan niet gestorneerd worden"
 wow
 
 such regel much rek, debet, credit, code:
@@ -261,11 +244,10 @@ such memo much regels, bron:
 wow
 
 such weigering much s, post:
-    pls
+    such boek:
         journaal.bewaar(s, post)
-    oh no err!
-        return err.message
-    return ""
+    wow
+    return fixtures.fout_van(boek)
 wow
 
 such test_bewaar_weigert_ongeldige_regels:
@@ -283,127 +265,45 @@ such test_bewaar_weigert_ongeldige_regels:
         [memo([regel("1100", "121", "", none), regel("8000", "", "100", "voorbelasting_hoog"), regel("1510", "", "21", none)], "mollie"), "btw-code voorbelasting_hoog hoort bij inkoop, deze boeking vraagt een verkoop-code"],
     ]
     for g in gevallen:
-        such s = verse_store()
+        such s = fixtures.verse_store("journaal")
         amaze weigering(s, g[0]) == g[1], g[1]
         amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_memoriaal_mag_elke_soort:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such p = memo([regel("1300", "121", "", none), regel("8000", "", "100", "hoog_21"), regel("1510", "", "21", none), regel("4200", "10", "", "voorbelasting_hoog"), regel("1600", "", "10", none)], "memoriaal")
-    amaze weigering(s, p) == ""
-    schoon()
+    amaze weigering(s, p) == none
+    fixtures.schoon("journaal")
 wow
 
 such test_inactieve_rekening_geweigerd_behalve_storno:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such orig = journaal.bewaar(s, memo([regel("4500", "100", "", none), regel("1100", "", "100", none)], "memoriaal"))
     rekeningen.deactiveer(s, "4500")
     amaze weigering(s, memo([regel("4500", "10", "", none), regel("1100", "", "10", none)], "memoriaal")) == "rekening is inactief: 4500"
-    amaze weigering(s, journaal.storno_post(orig, "2026-08-01")) == ""
+    amaze weigering(s, journaal.storno_post(orig, "2026-08-01")) == none
     amaze len(s.laad("journaal", [])) == 2
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_mollie_cent_betaling_met_nul_btw_regel:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such b = {"id": "tr_c", "status": "paid", "amount": {"value": "0.01", "currency": "EUR"}, "paidAt": "2026-07-15T10:00:00+00:00", "description": "x", "amountRefunded": {"value": "0.00", "currency": "EUR"}}
-    such p = mollie.betaling_naar_post(b)
+    such p = mollie.naar_post(b, mollie.SPECS[mollie.PAYMENT])
     amaze dec(p["regels"][2]["credit"]) == dec("0")
-    amaze weigering(s, p) == ""
-    schoon()
+    amaze weigering(s, p) == none
+    fixtures.schoon("journaal")
 wow
 
-such detail_req much s, id:
-    return {"ctx": {"store": s}, "params": {"id": id}, "method": "GET", "path": "/journaal/{id}"}
-wow
-
-such test_detail_onbekende_post_is_404:
-    such s = verse_store()
-    such resp = journaal_h.detail(detail_req(s, "j-99"))
-    amaze resp["status"] == 404
-    schoon()
-wow
-
-such test_detail_toont_regels_bijlagen_en_storno:
-    such s = verse_store()
-    such post = journaal.memoriaal_post("2026-07-15", "<b>kantoor</b>", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}])
-    such orig = journaal.bewaar(s, post)
-    such b = bijlagen.bewaar(s, {"filename": "bon.pdf", "data": bytes("%PDF-1.4")}, "upload")
-    bijlagen.koppel(s, b["id"], orig["id"])
-    journaal.storneer(s, orig["id"], "2026-07-20")
-    such h = journaal_h.detail(detail_req(s, orig["id"]))["body"]
-    amaze "&lt;b&gt;kantoor&lt;/b&gt;" in h
-    amaze "4200 Kantoorkosten" in h
-    amaze "<b>kantoor</b>" not in h
-    amaze "<td class=\"num\">121,00</td>" in h
-    amaze "href=\"/bijlagen/b-1\">bon.pdf</a>" in h
-    amaze "Gestorneerd door <a href=\"/journaal/j-2\">j-2</a>" in h
-    such hs = journaal_h.detail(detail_req(s, "j-2"))["body"]
-    amaze "Storno van <a href=\"/journaal/j-1\">j-1</a>" in hs
-    schoon()
-wow
-
-such post_req much s, body:
-    return {"ctx": {"store": s}, "method": "POST", "body": body}
-wow
-
-such aantal much tekst, deel:
-    return len(strings.split(tekst, deel)) - 1
-wow
-
-such test_inkoop_fout_toont_invoer_terug:
-    such s = verse_store()
-    such resp = journaal_h.inkoop(post_req(s, "datum=2026-07-15&leverancier=A%3C%22%26B&omschrijving=bon&bedrag_ex=abc&btw_code=voorbelasting_laag&kosten_rek=4200"))
-    amaze resp["status"] == 400
-    such h = resp["body"]
-    amaze "class=\"fout\"" in h
-    amaze "name=\"leverancier\" type=\"text\" value=\"A&lt;&quot;&amp;B\"" in h
-    amaze "A<\"&B" not in h
-    amaze "name=\"bedrag_ex\" type=\"text\" value=\"abc\"" in h
-    amaze "name=\"datum\" type=\"date\" value=\"2026-07-15\"" in h
-    amaze "<option value=\"voorbelasting_laag\" selected>" in h
-    amaze "<option value=\"4200\" selected>" in h
-    amaze len(s.laad("journaal", [])) == 0
-    schoon()
-wow
-
-such test_memoriaal_fout_behoudt_alle_regels:
-    such s = verse_store()
-    such rijen = "regel_rekening=4200&regel_debet=10%2C00&regel_credit=&regel_btw=geen_btw&regel_rekening=1600&regel_debet=&regel_credit=9%2C00&regel_btw="
-    for i in range(4):
-        very rijen = rijen + "&regel_rekening=&regel_debet=&regel_credit=&regel_btw="
-    very rijen = rijen + "&regel_rekening=1100&regel_debet=&regel_credit=0%2C50&regel_btw="
-    such body = "datum=2026-07-15&omschrijving=A%3C%22%26B&relatie=&correctie_van=&" + rijen
-    such resp = journaal_h.memoriaal(post_req(s, body))
-    amaze resp["status"] == 400
-    such h = resp["body"]
-    amaze aantal(h, "name=\"regel_rekening\"") == 7
-    amaze "name=\"omschrijving\" type=\"text\" value=\"A&lt;&quot;&amp;B\"" in h
-    amaze "value=\"10,00\"" in h
-    amaze "value=\"9,00\"" in h
-    amaze "value=\"0,50\"" in h
-    amaze "<option value=\"1100\" selected>" in h
-    amaze "<option value=\"1600\" selected>" in h
-    amaze "<option value=\"geen_btw\" selected>" in h
-    amaze len(s.laad("journaal", [])) == 0
-    schoon()
-wow
-
-such test_memoriaal_leeg_formulier_ongewijzigd:
-    such h = journaal_h.memoriaal_inhoud(verse_store(), "")
-    amaze aantal(h, "name=\"regel_rekening\"") == journaal_h.MEMO_RIJEN
-    amaze aantal(h, " selected>") == aantal(h, "<option value=\"\" selected>")
-    schoon()
-wow
 such test_bewaar_weigert_ongeldige_datum:
     such regels = [regel("4200", "50", "", none), regel("1600", "", "50", none)]
     such gevallen = [["", "datum ontbreekt"], ["2026-02-30", "ongeldige datum (JJJJ-MM-DD): 2026-02-30"], ["2026-13-01", "ongeldige datum (JJJJ-MM-DD): 2026-13-01"]]
     for g in gevallen:
-        such s = verse_store()
+        such s = fixtures.verse_store("journaal")
         amaze weigering(s, journaal.memoriaal_post(g[0], "x", "", regels)) == g[1], g[1]
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_sjabloonflows_melden_ontbrekende_invoer:
@@ -419,15 +319,6 @@ such test_sjabloonflows_melden_ontbrekende_invoer:
     amaze meldingen == ["datum ontbreekt", "ongeldige datum (JJJJ-MM-DD): 2026-14-01"]
 wow
 
-such test_storno_form_onbekende_post_is_404:
-    such s = verse_store()
-    such resp = journaal_h.storno_form({"ctx": {"store": s}, "query": {"id": ["j-99"]}})
-    amaze resp["status"] == 404
-    amaze "Onbekende post: j-99" in resp["body"]
-    such orig = journaal.bewaar(s, journaal.memoriaal_post("2026-07-15", "kantoor", "", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}]))
-    amaze journaal_h.storno_form({"ctx": {"store": s}, "query": {"id": [orig["id"]]}})["status"] == 200
-    schoon()
-wow
 such test_sjabloonflows_slaan_twee_decimalen_op:
     such p = journaal.inkoop_post("2026-07-15", "Lev", "x", dec("10"), "voorbelasting_hoog", "4200")
     amaze [p["regels"][0]["debet"], p["regels"][1]["debet"], p["regels"][2]["credit"]] == ["10.00", "2.10", "12.10"]
@@ -447,21 +338,21 @@ such test_boekdatum_hoogstens_een_jaar_vooruit:
 wow
 
 such test_bewaar_weigert_verre_toekomst:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such d = "{datum.jaar(datum.vandaag()) + 2}-01-01"
     such p = journaal.memoriaal_post(d, "x", "", [regel("4200", "50", "", none), regel("1600", "", "50", none)])
     amaze weigering(s, p) == "boekdatum {d} ligt meer dan een jaar in de toekomst"
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_bewaar_weigert_te_groot_bedrag:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     such te_groot = memo([regel("4200", "1000000000.00", "", none), regel("1600", "", "1000000000.00", none)], "memoriaal")
     amaze weigering(s, te_groot) == "bedrag op rekening 4200 is te groot (maximaal 999.999.999,99)"
     such grens = memo([regel("4200", "999999999.99", "", none), regel("1600", "", "999999999.99", none)], "memoriaal")
-    amaze weigering(s, grens) == ""
-    schoon()
+    amaze weigering(s, grens) == none
+    fixtures.schoon("journaal")
 wow
 
 such test_bank_prive_weigert_priverekening_als_tegenrekening:
@@ -472,32 +363,32 @@ such test_bank_prive_weigert_priverekening_als_tegenrekening:
         oh no err!
             very melding = err.message
         amaze melding == "kies een tegenrekening, niet de privérekening 0900 zelf", kant
-    such s = verse_store()
-    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(s, "")
-    amaze "value=\"1100\"" in journaal_h.bank_inhoud(s, "")
-    such resp = journaal_h.bank(post_req(s, "datum=2026-07-15&omschrijving=x&rekening=0900&bedrag=50&kant=storting"))
+    such s = fixtures.verse_store("journaal")
+    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
+    amaze "value=\"1100\"" in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
+    such resp = journaal_h.bank(fixtures.post(s, "/journaal/bank", "datum=2026-07-15&omschrijving=x&rekening=0900&bedrag=50&kant=storting"))
     amaze resp["status"] == 400
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_inkoop_alleen_op_kostenrekening:
-    such gevallen = [["4200", ""], ["1100", "rekening 1100 is geen kostenrekening"], ["0900", "rekening 0900 is geen kostenrekening"], ["1510", "rekening 1510 is geen kostenrekening"], ["8000", "rekening 8000 is geen kostenrekening"]]
+    such gevallen = [["4200", none], ["1100", "rekening 1100 is geen kostenrekening"], ["0900", "rekening 0900 is geen kostenrekening"], ["1510", "rekening 1510 is geen kostenrekening"], ["8000", "rekening 8000 is geen kostenrekening"]]
     for g in gevallen:
-        such s = verse_store()
+        such s = fixtures.verse_store("journaal")
         amaze weigering(s, journaal.inkoop_post("2026-07-15", "Lev", "x", dec("50"), "voorbelasting_hoog", g[0])) == g[1], g[0]
-    such h = journaal_h.inkoop_inhoud(verse_store(), "")
+    such h = journaal_h.inkoop_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"), "")
     amaze "value=\"4200\"" in h
     for nr in ["1100", "0900", "1510", "8000"]:
         amaze "value=\"{nr}\"" not in h, nr
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such btw_code_of_fout much kosten_rek, code:
-    pls
+    such kies:
         return journaal.inkoop_btw_code(rekeningen.STANDAARD, kosten_rek, code)
-    oh no err!
-        return err.message
+    wow
+    return fixtures.waarde_of_fout(kies)
 wow
 
 such test_inkoop_btw_code_volgt_rekening:
@@ -506,95 +397,14 @@ such test_inkoop_btw_code_volgt_rekening:
         amaze btw_code_of_fout(g[0], g[1]) == g[2], g[0]
 wow
 
-# 1.000,00 op 4000 zonder btw-keuze: import_buiten_eu, dus 210,00 verlegd (4a) en 210,00 voorbelasting (5b).
-such test_inkoop_handler_standaard_btw_en_nl_bedrag:
-    such s = verse_store()
-    such h = journaal_h.inkoop_inhoud(s, "")
-    amaze "<option value=\"\" selected>standaard van de kostenrekening</option>" in h
-    amaze "4000 Software en abonnementen (standaard: " in h
-    such resp = journaal_h.inkoop(post_req(s, "datum=2026-07-15&leverancier=Lev&omschrijving=x&bedrag_ex=1.000%2C00&btw_code=&kosten_rek=4000"))
-    amaze resp["status"] == 303
-    amaze resp["headers"]["Location"] == "/journaal?j=2026&kw=3"
-    such p = s.laad("journaal", [])[0]
-    amaze p["regels"][0]["btw_code"] == "import_buiten_eu"
-    amaze p["regels"][0]["debet"] == "1000.00"
-    amaze p["regels"][1]["debet"] == "210.00"
-    such fout = journaal_h.bank(post_req(s, "datum=2026-07-15&omschrijving=x&rekening=1100&bedrag=&kant=storting"))
-    amaze fout["status"] == 400
-    amaze "bedrag ontbreekt" in fout["body"]
-    schoon()
-wow
-
 such test_privegebruik_redirect_naar_tijdvak_van_boekdatum:
-    such s = verse_store()
-    such req = {"ctx": {"store": s, "config": {}}, "method": "POST", "body": "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31"}
-    such resp = aangifte_h.boek_privegebruik(req)
+    such s = fixtures.verse_store("journaal")
+    such req = fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31")
+    such resp = aangifte_h.privegebruik(req)
     amaze resp["status"] == 303
     amaze resp["headers"]["Location"] == "/aangifte/doen?j=2025&kw=4"
     amaze s.laad("journaal", [])[0]["datum"] == "2025-12-31"
-    schoon()
-wow
-
-# Factuur 100,00 incl. 21%: ex 82,64, factuur-btw 17,36, terwijl ex x 21% = 17,35.
-such mollie_100 much d:
-    return journaal.memoriaal_post(d, "Mollie tr_1", "", [{"rekening": "1300", "debet": "100.00", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "82.64", "btw_code": "hoog_21", "btw_bedrag": "17.36"}, {"rekening": "1510", "debet": "", "credit": "17.36", "btw_code": none}])
-wow
-
-such herboeking_body much van, factuur_btw:
-    such rijen = "regel_rekening=1300&regel_debet=100%2C00&regel_credit=&regel_btw=&regel_btw_bedrag="
-    very rijen = rijen + "&regel_rekening=8000&regel_debet=&regel_credit=82%2C64&regel_btw=hoog_21&regel_btw_bedrag={factuur_btw}"
-    very rijen = rijen + "&regel_rekening=1510&regel_debet=&regel_credit=17%2C36&regel_btw=&regel_btw_bedrag="
-    return "datum=2026-04-01&omschrijving=herboeking&relatie=&correctie_van={van}&" + rijen
-wow
-
-such test_memoriaal_herboeking_met_factuur_btw:
-    such s = verse_store()
-    such orig = journaal.bewaar(s, mollie_100("2026-01-15"))
-    aangifte.dien_in(s, 2026, 1)
-    journaal.storneer(s, orig["id"], "2026-04-01")
-    such resp = journaal_h.memoriaal(post_req(s, herboeking_body(orig["id"], "17%2C36")))
-    amaze resp["status"] == 303
-    such p = s.laad("journaal", [])[2]
-    amaze p["regels"][1]["btw_bedrag"] == "17.36"
-    amaze not p["regels"][0].has("btw_bedrag")
-    amaze btw.regel_btw(p["regels"][1], dec("82.64"), "hoog_21") == dec("17.36")
-    amaze p["correctie_van"] == orig["id"]
-    amaze p["correctie_van_datum"] == "2026-01-15"
-    such h = journaal_h.detail(detail_req(s, p["id"]))["body"]
-    amaze "<dt>Correctie van</dt><dd><a href=\"/journaal/{orig["id"]}\">{orig["id"]}</a> (2026-01-15)</dd>" in h
-    amaze aangifte.suppletie_signaal(s, 2026, 2)["bedrag"] == dec("0")
-    schoon()
-wow
-
-such test_memoriaal_weigert_onaannemelijke_factuur_btw:
-    such s = verse_store()
-    such resp = journaal_h.memoriaal(post_req(s, herboeking_body("", "17%2C38")))
-    amaze resp["status"] == 400
-    amaze "ongeldig btw-bedrag op rekening 8000" in resp["body"]
-    amaze "name=\"regel_btw_bedrag\" type=\"text\" inputmode=\"decimal\" value=\"17,38\"" in resp["body"]
-    amaze len(s.laad("journaal", [])) == 0
-    schoon()
-wow
-
-such test_detail_correctie_zonder_id_toont_datum:
-    such s = verse_store()
-    such post = mollie_100("2026-04-01")
-    post["correctie_van_datum"] = "2026-01-15"
-    such p = journaal.bewaar(s, post)
-    such h = journaal_h.detail(detail_req(s, p["id"]))["body"]
-    amaze "<dt>Correctie van</dt><dd>2026-01-15</dd>" in h
-    schoon()
-wow
-
-such test_lijst_toont_gelinkte_stornostatus:
-    such s = verse_store()
-    such orig = journaal.bewaar(s, verkoop_1000())
-    such sp = journaal.storneer(s, orig["id"], "2026-05-10")
-    such req = {"ctx": {"store": s}, "method": "GET", "path": "/journaal", "query": {"j": ["2026"], "kw": ["2"]}}
-    such h = journaal_h.lijst(req)["body"]
-    amaze "Gestorneerd door <a href=\"/journaal/{sp["id"]}\">{sp["id"]}</a>" in h
-    amaze "Storno van <a href=\"/journaal/{orig["id"]}\">{orig["id"]}</a>" in h
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such kas_post much bedrag:
@@ -602,7 +412,7 @@ such kas_post much bedrag:
 wow
 
 such test_bewaar_alle_nummert_en_audit_per_post:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     journaal.bewaar(s, kas_post("10"))
     such posten = journaal.bewaar_alle(s, [kas_post("20"), kas_post("30")])
     amaze posten[0]["id"] == "j-2"
@@ -610,28 +420,26 @@ such test_bewaar_alle_nummert_en_audit_per_post:
     such lijst = s.laad("journaal", [])
     amaze len(lijst) == 3
     amaze lijst[2]["regels"][0]["debet"] == "30"
-    such audit = fetch.read(fetch.join(TMPMAP, "audit.dsonl"))
-    amaze aantal(audit, "journaalpost") == 3
+    such audit = s.laad_audit()
+    amaze fixtures.aantal(audit, "journaalpost") == 3
     amaze journaal.bewaar_alle(s, []) == []
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_bewaar_alle_weigert_hele_batch:
-    such s = verse_store()
-    such scheef = journaal.memoriaal_post("2026-07-15", "scheef", "", [{"rekening": "1100", "debet": "50", "credit": "", "btw_code": none}, {"rekening": "0900", "debet": "", "credit": "40", "btw_code": none}])
-    such gevangen = false
-    pls
+    such s = fixtures.verse_store("journaal")
+    such scheef = scheve_post()
+    such bewaar_batch:
         journaal.bewaar_alle(s, [kas_post("20"), scheef])
-    oh no err!
-        very gevangen = true
-    amaze gevangen
+    wow
+    amaze fixtures.vang(bewaar_batch) != none
     amaze len(s.laad("journaal", [])) == 0
     amaze s.laad("tellers", {}) == {}
-    schoon()
+    fixtures.schoon("journaal")
 wow
 
 such test_bewaar_alle_weigert_vergrendeld_tijdvak:
-    such s = verse_store()
+    such s = fixtures.verse_store("journaal")
     s.bewaar("aangiften", [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
     such gevangen = ""
     pls
@@ -640,6 +448,6 @@ such test_bewaar_alle_weigert_vergrendeld_tijdvak:
         very gevangen = err.message
     amaze gevangen == "tijdvak Q3-2026 is ingediend en vergrendeld"
     amaze len(s.laad("journaal", [])) == 0
-    schoon()
+    fixtures.schoon("journaal")
 wow
 wow

@@ -1,0 +1,49 @@
+so hunt
+so broncode
+so "../../app/routes.doge"
+so "../../app/core/paden.doge"
+
+so ROUTES_BRON = "app/routes.doge"
+so MIN_ROUTES = 50
+so METHODEN = ["GET", "POST"]
+so ENTRY_PATROON = "^ *\\[\"[A-Z]+\", paden\\.[A-Z_]+, ([a-z_]+)\\.[a-z_]+\\],?$"
+
+# Functiewaarden zijn niet te introspecteren: de handler-module komt uit de bron, in dezelfde volgorde als ROUTES.
+such handler_modules:
+    such uit = []
+    for r in broncode.code_regels(broncode.regels(ROUTES_BRON)):
+        such g = hunt.groups(ENTRY_PATROON, r[1])
+        if g != none:
+            uit.append(g[1])
+    return uit
+wow
+
+such test_routetabel_uniek_en_methode:
+    such gezien = []
+    for r in routes.ROUTES:
+        such sleutel = r[0] + " " + r[1]
+        amaze not gezien.contains(sleutel), "{sleutel} staat dubbel in {ROUTES_BRON}; haal er een weg"
+        gezien.append(sleutel)
+        amaze METHODEN.contains(r[0]), "{sleutel}: methode moet GET of POST zijn"
+    amaze len(routes.ROUTES) >= MIN_ROUTES, "{ROUTES_BRON} heeft {len(routes.ROUTES)} routes, verwacht minstens {MIN_ROUTES}"
+wow
+
+such test_routetabel_intern_alleen_intern_h:
+    such modules = handler_modules()
+    amaze len(modules) == len(routes.ROUTES), "{ROUTES_BRON}: zet elke route op een eigen regel als [methode, paden.X, module.handler]"
+    such i = 0
+    for r in routes.ROUTES:
+        if broncode.begint(r[1], paden.INTERN_PREFIX):
+            amaze modules[i] == "intern_h", "{r[1]} hoort bij een intern_h-handler, niet bij {modules[i]}"
+        i += 1
+wow
+
+such test_routetabel_body_caps_op_post:
+    such post = []
+    for r in routes.ROUTES:
+        if r[0] == "POST":
+            post.append(r[1])
+    for pad in routes.BODY_CAPS.keys():
+        amaze post.contains(pad), "BODY_CAPS noemt {pad}, maar dat is geen POST-route in {ROUTES_BRON}"
+wow
+wow

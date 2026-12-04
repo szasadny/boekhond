@@ -1,28 +1,96 @@
+so strings
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
+so "../core/meldingen.doge"
+
+so HOOG_21 = "hoog_21"
+so LAAG_9 = "laag_9"
+so NUL_BINNENLAND = "nul_binnenland"
+so VERLEGD_NAAR_AFNEMER = "verlegd_naar_afnemer"
+so VRIJGESTELD = "vrijgesteld"
+so EXPORT_BUITEN_EU = "export_buiten_eu"
+so LEVERING_EU = "levering_eu"
+so PRIVE_GEBRUIK = "prive_gebruik"
+so VOORBELASTING_HOOG = "voorbelasting_hoog"
+so VOORBELASTING_LAAG = "voorbelasting_laag"
+so VERLEGD_NAAR_MIJ = "verlegd_naar_mij"
+so IMPORT_BUITEN_EU = "import_buiten_eu"
+so VERWERVING_EU = "verwerving_eu"
+so GEEN_BTW = "geen_btw"
+so HORECA = "horeca"
+so RELATIEGESCHENK_BUA = "relatiegeschenk_bua"
+
+so VERSCHULDIGD = "5a"
+so VOORBELASTING = "5b"
+so SALDO = "saldo"
+
+# Afwijking tussen factuur-btw en btw_bedrag(ex) die nog als afronding van de leverancier geldt.
+so FACTUUR_MARGE = dec("0.01")
+# Gecorrigeerde btw boven dit bedrag maakt suppletie verplicht, in te dienen binnen de termijn na ontdekking.
+so SUPPLETIE_DREMPEL = dec("1000")
+so SUPPLETIE_TERMIJN_WEKEN = 8
+# De btw-correctie privégebruik hoort alleen in de laatste aangifte van het jaar.
+so PRIVEGEBRUIK_KWARTAAL = 4
 
 # Per code het rubriek-gedrag. aftrek: btw telt ook in 5b;
 # zelf: btw zelf aangegeven, niet aan de wederpartij betaald (incl = ex).
 so CODES = {
-    "hoog_21": {"soort": "verkoop", "pct": 21, "grondslag": "1a", "btw": "1a", "aftrek": false, "zelf": false, "label": "Omzet 21%", "uitleg": "Verkoop met 21% btw. Telt in rubriek 1a."},
-    "laag_9": {"soort": "verkoop", "pct": 9, "grondslag": "1b", "btw": "1b", "aftrek": false, "zelf": false, "label": "Omzet 9%", "uitleg": "Verkoop met 9% btw. Telt in rubriek 1b."},
-    "nul_binnenland": {"soort": "verkoop", "pct": 0, "grondslag": "1e", "btw": none, "aftrek": false, "zelf": false, "label": "Omzet 0% (binnenland)", "uitleg": "Binnenlandse verkoop tegen 0%. Telt in rubriek 1e."},
-    "verlegd_naar_afnemer": {"soort": "verkoop", "pct": 0, "grondslag": "1e", "btw": none, "aftrek": false, "zelf": false, "label": "Btw verlegd naar klant", "uitleg": "Je verlegt de btw naar je afnemer. Telt in rubriek 1e."},
-    "vrijgesteld": {"soort": "verkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Vrijgestelde omzet", "uitleg": "Vrijgesteld van btw. Telt niet mee in de aangifte-rubrieken."},
-    "export_buiten_eu": {"soort": "verkoop", "pct": 0, "grondslag": "3a", "btw": none, "aftrek": false, "zelf": false, "label": "Export buiten EU", "uitleg": "Verkoop naar buiten de EU tegen 0%. Telt in rubriek 3a."},
-    "levering_eu": {"soort": "verkoop", "pct": 0, "grondslag": "3b", "btw": none, "aftrek": false, "zelf": false, "label": "Levering binnen EU", "uitleg": "Verkoop naar een ander EU-land tegen 0%. Telt in rubriek 3b."},
-    "prive_gebruik": {"soort": "verkoop", "pct": 21, "grondslag": "1d", "btw": "1d", "aftrek": false, "zelf": true, "label": "Privégebruik (btw-correctie)", "uitleg": "Btw-correctie over privégebruik van zakelijke goederen of diensten. Alleen in de laatste aangifte van het jaar (Q4). Telt in rubriek 1d en 5a."},
-    "voorbelasting_hoog": {"soort": "inkoop", "pct": 21, "grondslag": none, "btw": none, "aftrek": true, "zelf": false, "label": "Inkoop 21% (btw terugvragen)", "uitleg": "NL-leverancier met 21% btw die je als voorbelasting terugvraagt (rubriek 5b)."},
-    "voorbelasting_laag": {"soort": "inkoop", "pct": 9, "grondslag": none, "btw": none, "aftrek": true, "zelf": false, "label": "Inkoop 9% (btw terugvragen)", "uitleg": "NL-leverancier met 9% btw die je terugvraagt (rubriek 5b)."},
-    "verlegd_naar_mij": {"soort": "inkoop", "pct": 21, "grondslag": "2a", "btw": "2a", "aftrek": true, "zelf": true, "label": "Btw verlegd naar mij (NL)", "uitleg": "Binnenlandse verlegging: je geeft de btw zelf aan en trekt 'm af (rubriek 2a + 5b)."},
-    "import_buiten_eu": {"soort": "inkoop", "pct": 21, "grondslag": "4a", "btw": "4a", "aftrek": true, "zelf": true, "label": "Inkoop buiten EU (btw verlegd)", "uitleg": "Dienst van buiten de EU, bijvoorbeeld US-SaaS. Btw verlegd naar jou: zelf aangeven en aftrekken (rubriek 4a + 5b)."},
-    "verwerving_eu": {"soort": "inkoop", "pct": 21, "grondslag": "4b", "btw": "4b", "aftrek": true, "zelf": true, "label": "Inkoop binnen EU (btw verlegd)", "uitleg": "Goederen of diensten uit een ander EU-land met verlegde btw (rubriek 4b + 5b)."},
-    "geen_btw": {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Geen btw", "uitleg": "Kosten zonder btw, zoals verzekering of bankkosten."},
-    "horeca": {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Horeca (btw niet aftrekbaar)", "uitleg": "Eten en drinken in de horeca: de btw is niet aftrekbaar. Boek het bedrag inclusief btw als kosten."},
-    "relatiegeschenk_bua": {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Relatiegeschenk/personeel (BUA)", "uitleg": "Giften, relatiegeschenken en personeelsvoorzieningen boven 227 euro per ontvanger per jaar: btw niet aftrekbaar (BUA)."},
+    HOOG_21: {"soort": "verkoop", "pct": 21, "grondslag": "1a", "btw": "1a", "aftrek": false, "zelf": false, "label": "Omzet 21%",
+        "uitleg": "Verkoop met 21% btw. Telt in rubriek 1a."},
+    LAAG_9: {"soort": "verkoop", "pct": 9, "grondslag": "1b", "btw": "1b", "aftrek": false, "zelf": false, "label": "Omzet 9%",
+        "uitleg": "Verkoop met 9% btw. Telt in rubriek 1b."},
+    NUL_BINNENLAND: {"soort": "verkoop", "pct": 0, "grondslag": "1e", "btw": none, "aftrek": false, "zelf": false, "label": "Omzet 0% (binnenland)",
+        "uitleg": "Binnenlandse verkoop tegen 0%. Telt in rubriek 1e."},
+    VERLEGD_NAAR_AFNEMER: {"soort": "verkoop", "pct": 0, "grondslag": "1e", "btw": none, "aftrek": false, "zelf": false, "label": "Btw verlegd naar klant",
+        "uitleg": "Je verlegt de btw naar je afnemer. Telt in rubriek 1e."},
+    VRIJGESTELD: {"soort": "verkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Vrijgestelde omzet",
+        "uitleg": "Vrijgesteld van btw. Telt niet mee in de aangifte-rubrieken."},
+    EXPORT_BUITEN_EU: {"soort": "verkoop", "pct": 0, "grondslag": "3a", "btw": none, "aftrek": false, "zelf": false, "label": "Export buiten EU",
+        "uitleg": "Verkoop naar buiten de EU tegen 0%. Telt in rubriek 3a."},
+    LEVERING_EU: {"soort": "verkoop", "pct": 0, "grondslag": "3b", "btw": none, "aftrek": false, "zelf": false, "label": "Levering binnen EU",
+        "uitleg": "Verkoop naar een ander EU-land tegen 0%. Telt in rubriek 3b."},
+    PRIVE_GEBRUIK: {"soort": "verkoop", "pct": 21, "grondslag": "1d", "btw": "1d", "aftrek": false, "zelf": true, "label": "Privégebruik (btw-correctie)",
+        "uitleg": "Btw-correctie over privégebruik van zakelijke goederen of diensten. Alleen in de "
+        + "laatste aangifte van het jaar (Q4). Telt in rubriek 1d en 5a."},
+    VOORBELASTING_HOOG: {"soort": "inkoop", "pct": 21, "grondslag": none, "btw": none, "aftrek": true, "zelf": false, "label": "Inkoop 21% (btw terugvragen)",
+        "uitleg": "NL-leverancier met 21% btw die je als voorbelasting terugvraagt (rubriek 5b)."},
+    VOORBELASTING_LAAG: {"soort": "inkoop", "pct": 9, "grondslag": none, "btw": none, "aftrek": true, "zelf": false, "label": "Inkoop 9% (btw terugvragen)",
+        "uitleg": "NL-leverancier met 9% btw die je terugvraagt (rubriek 5b)."},
+    VERLEGD_NAAR_MIJ: {"soort": "inkoop", "pct": 21, "grondslag": "2a", "btw": "2a", "aftrek": true, "zelf": true, "label": "Btw verlegd naar mij (NL)",
+        "uitleg": "Binnenlandse verlegging: je geeft de btw zelf aan en trekt 'm af (rubriek 2a + 5b)."},
+    IMPORT_BUITEN_EU: {"soort": "inkoop", "pct": 21, "grondslag": "4a", "btw": "4a", "aftrek": true, "zelf": true, "label": "Inkoop buiten EU (btw verlegd)",
+        "uitleg": "Dienst van buiten de EU, bijvoorbeeld US-SaaS. Btw verlegd naar jou: zelf aangeven en aftrekken (rubriek 4a + 5b)."},
+    VERWERVING_EU: {"soort": "inkoop", "pct": 21, "grondslag": "4b", "btw": "4b", "aftrek": true, "zelf": true, "label": "Inkoop binnen EU (btw verlegd)",
+        "uitleg": "Goederen of diensten uit een ander EU-land met verlegde btw (rubriek 4b + 5b)."},
+    GEEN_BTW: {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Geen btw",
+        "uitleg": "Kosten zonder btw, zoals verzekering of bankkosten."},
+    HORECA: {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false, "label": "Horeca (btw niet aftrekbaar)",
+        "uitleg": "Eten en drinken in de horeca: de btw is niet aftrekbaar. Boek het bedrag inclusief btw als kosten."},
+    RELATIEGESCHENK_BUA: {"soort": "inkoop", "pct": 0, "grondslag": none, "btw": none, "aftrek": false, "zelf": false,
+        "label": "Relatiegeschenk/personeel (BUA)",
+        "uitleg": "Giften, relatiegeschenken en personeelsvoorzieningen boven 227 euro per ontvanger per jaar: btw niet aftrekbaar (BUA)."},
 }
 
 so RUBRIEKEN = ["1a", "1b", "1d", "1e", "2a", "3a", "3b", "4a", "4b"]
+
+# Ook de velden die Boekhond niet berekent (1c/3c/5d), zodat de flow-pagina 1-op-1 over te typen is.
+so PORTAAL = [
+    {"code": "1a", "label": "Leveringen/diensten belast met hoog tarief", "kind": "rub", "btw": true},
+    {"code": "1b", "label": "Leveringen/diensten belast met laag tarief", "kind": "rub", "btw": true},
+    {"code": "1c", "label": "Leveringen/diensten belast met overige tarieven", "kind": "rub", "btw": true},
+    {"code": "1d", "label": "Privégebruik", "kind": "rub", "btw": true},
+    {"code": "1e", "label": "Leveringen/diensten belast met 0% of niet bij u belast", "kind": "rub", "btw": false},
+    {"code": "2a", "label": "Leveringen/diensten waarbij de omzetbelasting naar u is verlegd", "kind": "rub", "btw": true},
+    {"code": "3a", "label": "Leveringen naar landen buiten de EU (uitvoer)", "kind": "rub", "btw": false},
+    {"code": "3b", "label": "Leveringen naar/diensten in landen binnen de EU", "kind": "rub", "btw": false},
+    {"code": "3c", "label": "Installatie/afstandsverkopen binnen de EU", "kind": "rub", "btw": false},
+    {"code": "4a", "label": "Leveringen/diensten uit landen buiten de EU", "kind": "rub", "btw": true},
+    {"code": "4b", "label": "Leveringen/diensten uit landen binnen de EU", "kind": "rub", "btw": true},
+    {"code": VERSCHULDIGD, "label": "Verschuldigde omzetbelasting (rubrieken 1a t/m 4b)", "kind": "totaal", "veld": VERSCHULDIGD},
+    {"code": VOORBELASTING, "label": "Voorbelasting", "kind": "totaal", "veld": VOORBELASTING},
+    {"code": "5c", "label": "Subtotaal (5a min 5b)", "kind": "totaal", "veld": "5c"},
+    {"code": "5d", "label": "Vermindering volgens de kleineondernemersregeling", "kind": "totaal", "veld": "5d"},
+]
 
 such label much code:
     if CODES.has(code) and CODES[code].has("label"):
@@ -38,14 +106,32 @@ such legenda much soort:
     return uit
 wow
 
+such opties much soort:
+    such uit = []
+    for e in legenda(soort):
+        uit.append([e["code"], e["label"]])
+    return uit
+wow
+
 such info much code:
     if not CODES.has(code):
-        bonk "onbekende btw-code: {code}"
+        bonk meldingen.onbekende_btw_code(code)
     return CODES[code]
 wow
 
 such bestaat much code:
     return CODES.has(code)
+wow
+
+such heeft_code much regel:
+    return regel.has("btw_code") and regel["btw_code"] != none and regel["btw_code"] != ""
+wow
+
+such controleer_code much code, soort = none:
+    such c = info(code)
+    if soort != none and c["soort"] != soort:
+        bonk meldingen.verkeerde_btw_soort(code, c["soort"], soort)
+    return c
 wow
 
 such btw_bedrag much bedrag_ex, code:
@@ -65,12 +151,29 @@ such splits_incl much bedrag_incl, code:
     return [ex, bedrag_incl - ex]
 wow
 
+# Mollie-omzet is altijd 21% en komt inclusief btw binnen.
+such verkoop_splits much bedrag_incl:
+    such s = splits_incl(bedrag_incl, HOOG_21)
+    return [HOOG_21, s[0], s[1]]
+wow
+
+# Verlegd: de factuur is exclusief, je draagt de btw zelf af én trekt hem af.
+such inkoop_bedragen much ex, code:
+    such c = info(code)
+    such bb = btw_bedrag(ex, code)
+    if c["zelf"]:
+        return {"voorbelasting": bb, "crediteur": ex, "af_te_dragen": bb}
+    if c["aftrek"]:
+        return {"voorbelasting": bb, "crediteur": geld.rond2(ex + bb), "af_te_dragen": none}
+    return {"voorbelasting": none, "crediteur": ex, "af_te_dragen": none}
+wow
+
 such factuur_btw_geldig much bedrag_ex, code, bb:
     such c = info(code)
     if c["pct"] == 0 or bb < dec("0"):
         return false
     such verschil = bb - btw_bedrag(bedrag_ex, code)
-    return verschil <= dec("0.01") and verschil >= dec("-0.01")
+    return verschil <= FACTUUR_MARGE and verschil >= dec("0") - FACTUUR_MARGE
 wow
 
 # Factuur-btw (btw_bedrag, absoluut) krijgt het teken van de grondslag, zodat een storno of refund nettoot.
@@ -107,112 +210,138 @@ such regel_grondslag much r, soort:
     return d - c
 wow
 
-# Onbekende codes (data van vóór validatie) tellen niet mee; hun post-id komt in "onbekend".
-such rubrieken much posten, j, kw:
-    such grondslag = {}
-    such btw_som = {}
+# Onbekende codes (data van vóór validatie) tellen niet mee.
+such regel_effecten much post:
+    such uit = []
+    for regel in post["regels"]:
+        if not heeft_code(regel) or not bestaat(regel["btw_code"]):
+            continue
+        such code = regel["btw_code"]
+        such c = CODES[code]
+        such ex = regel_grondslag(regel, c["soort"])
+        such bb = regel_btw(regel, ex, code)
+        such v = bb if c["btw"] != none else dec("0")
+        such a = bb if c["aftrek"] else dec("0")
+        uit.append({"code": code, "info": c, "grondslag": ex, "btw": bb, "verschuldigd": v, "voorbelasting": a})
+    return uit
+wow
+
+such onbekende_code much post:
+    for regel in post["regels"]:
+        if heeft_code(regel) and not bestaat(regel["btw_code"]):
+            return true
+    return false
+wow
+
+such nul_per_rubriek:
+    such uit = {}
     for r in RUBRIEKEN:
-        grondslag[r] = dec("0")
-        btw_som[r] = dec("0")
+        uit[r] = dec("0")
+    return uit
+wow
+
+# Posten met een onbekende code komen in "onbekend".
+such rubrieken much posten, j, kw:
+    such grondslagen = nul_per_rubriek()
+    such btw_som = nul_per_rubriek()
     such voorbelasting = dec("0")
     such onbekend = []
     for p in posten:
         if not datum.in_kwartaal(p["datum"], j, kw):
             continue
-        for regel in p["regels"]:
-            if not regel.has("btw_code") or regel["btw_code"] == none:
-                continue
-            such code = regel["btw_code"]
-            if not bestaat(code):
-                if not onbekend.contains(p["id"]):
-                    onbekend.append(p["id"])
-                continue
-            such c = info(code)
-            such ex = regel_grondslag(regel, c["soort"])
-            such bb = regel_btw(regel, ex, code)
+        if onbekende_code(p) and not onbekend.contains(p["id"]):
+            onbekend.append(p["id"])
+        for e in regel_effecten(p):
+            such c = e["info"]
             if c["grondslag"] != none:
-                grondslag[c["grondslag"]] += ex
+                grondslagen[c["grondslag"]] += e["grondslag"]
             if c["btw"] != none:
-                btw_som[c["btw"]] += bb
-            if c["aftrek"]:
-                voorbelasting += bb
+                btw_som[c["btw"]] += e["btw"]
+            voorbelasting += e["voorbelasting"]
     such per_rubriek = {}
     such r5a = 0
     for r in RUBRIEKEN:
         such b_afgerond = euro_af(btw_som[r])
-        per_rubriek[r] = {"bedrag": euro_af(grondslag[r]), "btw": b_afgerond}
+        per_rubriek[r] = {"bedrag": euro_af(grondslagen[r]), "btw": b_afgerond}
         r5a += b_afgerond
     such r5b = euro_op(voorbelasting)
-    return {"rubrieken": per_rubriek, "5a": r5a, "5b": r5b, "saldo": r5a - r5b, "onbekend": onbekend}
+    return {"rubrieken": per_rubriek, VERSCHULDIGD: r5a, VOORBELASTING: r5b, SALDO: r5a - r5b, "onbekend": onbekend}
 wow
 
 such post_effect much post:
-    such verschuldigd = dec("0")
-    such voor = dec("0")
-    for regel in post["regels"]:
-        if not regel.has("btw_code") or regel["btw_code"] == none:
-            continue
-        such code = regel["btw_code"]
-        if not bestaat(code):
-            continue
-        such c = info(code)
-        such ex = regel_grondslag(regel, c["soort"])
-        such bb = regel_btw(regel, ex, code)
-        if c["btw"] != none:
-            very verschuldigd = verschuldigd + bb
-        if c["aftrek"]:
-            very voor = voor + bb
-    return verschuldigd - voor
-wow
-
-# Voor de vrijgestelde-omzet-noot op het jaaroverzicht: vrijgesteld valt buiten RUBRIEKEN.
-such grondslag_voor_code much posten, j, code:
-    such c = info(code)
     such som = dec("0")
-    for p in posten:
-        if datum.jaar(p["datum"]) != j:
-            continue
-        for regel in p["regels"]:
-            if not regel.has("btw_code") or regel["btw_code"] == none:
-                continue
-            if regel["btw_code"] == code:
-                very som = som + regel_grondslag(regel, c["soort"])
+    for e in regel_effecten(post):
+        som += e["verschuldigd"] - e["voorbelasting"]
     return som
 wow
 
-such grondslag_code_tijdvak much posten, j, kw, code:
-    such c = info(code)
+# Per oorspronkelijk tijdvak genetteerd; tijdvakken netten niet tegen elkaar.
+such suppletie much netto_per_tijdvak:
+    such som = dec("0")
+    for tv in netto_per_tijdvak.keys():
+        such e = netto_per_tijdvak[tv]
+        som += 0 - e if e < 0 else e
+    return {"bedrag": som, "verplicht": som > SUPPLETIE_DREMPEL}
+wow
+
+# filter: {"code", "jaar"} plus optioneel "kwartaal".
+such grondslag much posten, filter:
     such som = dec("0")
     for p in posten:
-        if not datum.in_kwartaal(p["datum"], j, kw):
+        such d = p["datum"]
+        such binnen = datum.in_kwartaal(d, filter["jaar"], filter["kwartaal"]) if filter.has("kwartaal") else datum.jaar(d) == filter["jaar"]
+        if not binnen:
             continue
-        for regel in p["regels"]:
-            if not regel.has("btw_code") or regel["btw_code"] == none:
-                continue
-            if regel["btw_code"] == code:
-                very som = som + regel_grondslag(regel, c["soort"])
+        for e in regel_effecten(p):
+            if e["code"] == filter["code"]:
+                som += e["grondslag"]
     return som
 wow
+
+such icp_vereist much posten, j, kw:
+    return grondslag(posten, {"code": LEVERING_EU, "jaar": j, "kwartaal": kw}) > dec("0")
+wow
+
+# Vrijgesteld valt buiten RUBRIEKEN; het jaaroverzicht noemt het apart.
+such vrijgestelde_omzet much posten, j:
+    return grondslag(posten, {"code": VRIJGESTELD, "jaar": j})
+wow
+
 such rubriek_tekst much code:
     such c = info(code)
-    such delen = []
-    if c["grondslag"] != none:
-        delen.append(c["grondslag"])
+    such delen = [] if c["grondslag"] == none else [c["grondslag"]]
     if c["aftrek"]:
-        delen.append("5b")
-    if len(delen) == 0:
-        return "-"
-    such uit = delen[0]
-    if len(delen) > 1:
-        very uit = uit + " + " + delen[1]
-    return uit
+        delen.append(VOORBELASTING)
+    return strings.join(delen, " + ") if len(delen) > 0 else "-"
+wow
+
+# Oude ingediende snapshots missen de 1d-key; een ontbrekende rubriek is nul.
+such rubriek much rubrieken, code:
+    return rubrieken[code] if rubrieken.has(code) else {"bedrag": 0, "btw": 0}
+wow
+
+such portaal_rijen much ov:
+    such rub = ov["rubrieken"]
+    such totalen = {VERSCHULDIGD: ov[VERSCHULDIGD], VOORBELASTING: ov[VOORBELASTING], "5c": ov[VERSCHULDIGD] - ov[VOORBELASTING]}
+    such rijen = []
+    for v in PORTAAL:
+        such code = v["code"]
+        such bedrag = ""
+        such vat = ""
+        if v["kind"] == "rub":
+            such rb = rubriek(rub, code)
+            very bedrag = geld.formatteer_euro(rb["bedrag"])
+            if v["btw"]:
+                very vat = geld.formatteer_euro(rb["btw"])
+        else:
+            very vat = geld.formatteer_euro(totalen[v["veld"]] if totalen.has(v["veld"]) else 0)
+        rijen.append([code, v["label"], bedrag, vat])
+    return rijen
 wow
 
 # Rekenregels van rubrieken() maar op de cent, zodat de UI het afrondingsverschil met de aangifte toont.
 such specificatie much posten, j, kw:
-    such per_rubriek = {}
-    for r in RUBRIEKEN:
-        per_rubriek[r] = dec("0")
+    such per_rubriek = nul_per_rubriek()
     such uit = []
     such verschuldigd = dec("0")
     such voorbelasting = dec("0")
@@ -223,31 +352,21 @@ such specificatie much posten, j, kw:
         such regels = []
         such pv = dec("0")
         such pb = dec("0")
-        for regel in p["regels"]:
-            if not regel.has("btw_code") or regel["btw_code"] == none:
-                continue
-            such code = regel["btw_code"]
-            if not bestaat(code):
-                continue
-            such c = info(code)
-            such ex = regel_grondslag(regel, c["soort"])
-            such bb = regel_btw(regel, ex, code)
-            such v = dec("0")
-            such a = dec("0")
+        for e in regel_effecten(p):
+            such c = e["info"]
             if c["btw"] != none:
-                very v = bb
-                per_rubriek[c["btw"]] += bb
-            if c["aftrek"]:
-                very a = bb
-            very pv = pv + v
-            very pb = pb + a
-            regels.append({"code": code, "rubriek": rubriek_tekst(code), "grondslag": ex, "verschuldigd": v, "voorbelasting": a, "verlegd": c["zelf"] and c["aftrek"]})
+                per_rubriek[c["btw"]] += e["btw"]
+            pv += e["verschuldigd"]
+            pb += e["voorbelasting"]
+            regels.append({"code": e["code"], "rubriek": rubriek_tekst(e["code"]), "grondslag": e["grondslag"],
+                    "verschuldigd": e["verschuldigd"], "voorbelasting": e["voorbelasting"], "verlegd": c["zelf"] and c["aftrek"]})
         if len(regels) == 0:
-            very zonder_btw = zonder_btw + 1
+            zonder_btw += 1
             continue
-        very verschuldigd = verschuldigd + pv
-        very voorbelasting = voorbelasting + pb
+        verschuldigd += pv
+        voorbelasting += pb
         uit.append({"id": p["id"], "datum": p["datum"], "omschrijving": p["omschrijving"], "regels": regels, "verschuldigd": pv, "voorbelasting": pb})
-    return {"posten": uit, "btw_per_rubriek": per_rubriek, "verschuldigd": verschuldigd, "voorbelasting": voorbelasting, "saldo": verschuldigd - voorbelasting, "zonder_btw": zonder_btw}
+    return {"posten": uit, "btw_per_rubriek": per_rubriek, "verschuldigd": verschuldigd, "voorbelasting": voorbelasting,
+        SALDO: verschuldigd - voorbelasting, "zonder_btw": zonder_btw}
 wow
 wow

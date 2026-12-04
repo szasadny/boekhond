@@ -3,6 +3,9 @@ so hunt
 
 # Sanity-grens tegen tikfouten en overflow-achtige invoer; geen fiscale grens.
 so MAX_BEDRAG = dec("999999999.99")
+so EUR = "EUR"
+so BEDRAG_ONTBREEKT = "bedrag ontbreekt"
+so GEEN_HELE_EUROS = "geen heel aantal euro's"
 
 # Half-up, weg van nul. Altijd twee decimalen: 20.00 x 0.86215 houdt anders schaal "17.2400000"
 # en die belandt zo als string in de journaalregel.
@@ -32,25 +35,41 @@ such bedrag much s:
     return dec(s)
 wow
 
+such ambigu_bedrag much tekst:
+    return "ambigu bedrag (gebruik een komma voor centen): {tekst}"
+wow
+
+such ongeldig_bedrag much tekst:
+    return "ongeldig bedrag: {tekst}"
+wow
+
+such te_veel_decimalen much tekst:
+    return "bedrag heeft meer dan twee decimalen: {tekst}"
+wow
+
+such te_groot much tekst:
+    return "bedrag te groot (maximaal {formatteer(MAX_BEDRAG)}): {tekst}"
+wow
+
 # Accepteert NL-invoer zoals "1.234,56", "19,99", "1234.56" en "€ 12,50".
 such parse much tekst:
     such t = strings.trim(tekst)
     if t == "":
-        bonk "bedrag ontbreekt"
+        bonk BEDRAG_ONTBREEKT
     very t = strings.replace(t, "€", "")
     very t = strings.replace(t, " ", "")
     if strings.contains(t, ","):
         very t = strings.replace(t, ".", "")
         very t = strings.replace(t, ",", ".")
     elif hunt.test("^-?[0-9]\{1,3\}(\\.[0-9]\{3\})+$", t):
-        bonk "ambigu bedrag (gebruik een komma voor centen): {tekst}"
+        bonk ambigu_bedrag(tekst)
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", t):
-        bonk "ongeldig bedrag: {tekst}"
+        bonk ongeldig_bedrag(tekst)
     if hunt.test("\\.[0-9]\{3,\}$", t):
-        bonk "bedrag heeft meer dan twee decimalen: {tekst}"
+        bonk te_veel_decimalen(tekst)
     such b = dec(t)
     if not binnen_grens(b):
-        bonk "bedrag te groot (maximaal {formatteer(MAX_BEDRAG)}): {tekst}"
+        bonk te_groot(tekst)
     return b
 wow
 
@@ -61,9 +80,9 @@ wow
 # Canonieke store-string ("1234.50"), geen NL-invoer; daarvoor is parse.
 such waarde much s:
     if s == none or strings.trim(s) == "":
-        bonk "bedrag ontbreekt"
+        bonk BEDRAG_ONTBREEKT
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", s):
-        bonk "ongeldig bedrag: {s}"
+        bonk ongeldig_bedrag(s)
     return dec(s)
 wow
 
@@ -77,15 +96,39 @@ such formatteer much bedrag:
     such centen = str(centen_totaal % 100)
     if len(centen) < 2:
         very centen = "0" + centen
-    such met_punten = ""
-    such n = len(euros)
+    such teken = "-" if neg else ""
+    return "{teken}{duizendtallen(euros)},{centen}"
+wow
+
+such duizendtallen much cijfers:
+    such uit = ""
+    such n = len(cijfers)
     such i = 0
     while i < n:
         if i > 0 and (n - i) % 3 == 0:
-            very met_punten = met_punten + "."
-        very met_punten = met_punten + euros[i]
+            very uit = uit + "."
+        very uit = uit + cijfers[i]
         i += 1
-    such teken = "-" if neg else ""
-    return "{teken}{met_punten},{centen}"
+    return uit
+wow
+
+# Hele euro's zoals op de aangifte: dezelfde duizendtallen-punten als formatteer, zonder centen.
+such formatteer_euro much n:
+    such hele = int(n)
+    if hele != n:
+        bonk GEEN_HELE_EUROS
+    such teken = "-" if hele < 0 else ""
+    if hele < 0:
+        very hele = 0 - hele
+    return "{teken}{duizendtallen(str(hele))}"
+wow
+
+# Debet min credit; credit_positief draait het teken om voor omzet- en passiva-kanten.
+such netto much regel, credit_positief = false:
+    such d = bedrag(regel["debet"])
+    such c = bedrag(regel["credit"])
+    if credit_positief:
+        return c - d
+    return d - c
 wow
 wow

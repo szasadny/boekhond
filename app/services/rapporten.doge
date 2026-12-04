@@ -1,8 +1,19 @@
 so rekeningen
 so btw
 so aangifte
+so journaal
+so tijdvak
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../../lib/csv.doge"
+so "../core/paden.doge"
+
+so RAPPORTEN = [
+    [paden.RAPPORT_BALANS, paden.RAPPORT_BALANS_CSV, "Balans"],
+    [paden.RAPPORT_WINST_VERLIES, paden.RAPPORT_WINST_VERLIES_CSV, "Winst en verlies"],
+    [paden.RAPPORT_JAAROVERZICHT, paden.RAPPORT_JAAROVERZICHT_CSV, "Jaaroverzicht"],
+]
+so CSV_KOPPEN = ["groep", "nummer", "naam", "bedrag"]
 
 such netto_per_rekening much posten, van, tot:
     such saldi = {}
@@ -12,7 +23,7 @@ such netto_per_rekening much posten, van, tot:
             continue
         for r in p["regels"]:
             such nr = r["rekening"]
-            such netto = geld.bedrag(r["debet"]) - geld.bedrag(r["credit"])
+            such netto = geld.netto(r)
             if saldi.has(nr):
                 saldi[nr] = saldi[nr] + netto
             else:
@@ -20,40 +31,26 @@ such netto_per_rekening much posten, van, tot:
     return saldi
 wow
 
-such rek_map much store:
-    such m = {}
-    for r in rekeningen.alle(store):
-        m[r["nummer"]] = r
-    return m
-wow
-
 such omzet_per_maand much store, j:
-    such m = rek_map(store)
+    such m = rekeningen.per_nummer(store)
     such per = []
-    such i = 0
-    while i < 12:
+    for i in range(12):
         per.append(dec("0"))
-        very i = i + 1
-    for p in store.laad("journaal", []):
+    for p in journaal.alle(store):
         if datum.jaar(p["datum"]) != j:
             continue
         such mnd = datum.maand(p["datum"])
         for r in p["regels"]:
             such nr = r["rekening"]
-            if not m.has(nr):
-                continue
-            if m[nr]["type"] != "omzet":
-                continue
-            such bedrag = geld.bedrag(r["credit"]) - geld.bedrag(r["debet"])
-            per[mnd - 1] = per[mnd - 1] + bedrag
+            if m.has(nr) and m[nr]["type"] == rekeningen.TYPE_OMZET:
+                per[mnd - 1] = per[mnd - 1] + geld.netto(r, true)
     return per
 wow
 
 such winst_verlies much store, j:
-    such g1 = datum.kwartaal_grenzen(j, 1)
-    such g4 = datum.kwartaal_grenzen(j, 4)
-    such saldi = netto_per_rekening(store.laad("journaal", []), datum.sleutel(g1[0]), datum.sleutel(g4[1]))
-    such m = rek_map(store)
+    such bereik = journaal.kwartaal_bereik(j, 1, 4)
+    such saldi = netto_per_rekening(journaal.alle(store), bereik[0], bereik[1])
+    such m = rekeningen.per_nummer(store)
     such omzet = []
     such kosten = []
     such totaal_omzet = dec("0")
@@ -64,11 +61,11 @@ such winst_verlies much store, j:
         such rk = m[nr]
         such netto = saldi[nr]
         such naam = rk["naam"]
-        if rk["type"] == "omzet":
+        if rk["type"] == rekeningen.TYPE_OMZET:
             such bedrag = 0 - netto
             omzet.append({"nummer": nr, "naam": naam, "bedrag": bedrag})
             very totaal_omzet = totaal_omzet + bedrag
-        elif rk["type"] == "kosten":
+        elif rk["type"] == rekeningen.TYPE_KOSTEN:
             kosten.append({"nummer": nr, "naam": naam, "bedrag": netto})
             very totaal_kosten = totaal_kosten + netto
     such resultaat = totaal_omzet - totaal_kosten
@@ -77,10 +74,8 @@ wow
 
 # Zonder jaarafsluiting vouwt het resultaat van alle jaren t/m j in het eigen vermogen.
 such balans much store, j:
-    such g = datum.kwartaal_grenzen(j, 4)
-    such eind = g[1]
-    such saldi = netto_per_rekening(store.laad("journaal", []), 0, datum.sleutel(eind))
-    such m = rek_map(store)
+    such saldi = netto_per_rekening(journaal.alle(store), 0, journaal.kwartaal_bereik(j, 4, 4)[1])
+    such m = rekeningen.per_nummer(store)
     such activa = []
     such passiva = []
     such ev = []
@@ -96,39 +91,120 @@ such balans much store, j:
         such rk = m[nr]
         such naam = rk["naam"]
         such type = rk["type"]
-        if type == "activa":
+        if type == rekeningen.TYPE_ACTIVA:
             activa.append({"nummer": nr, "naam": naam, "bedrag": netto})
             very totaal_activa = totaal_activa + netto
-        elif type == "passiva":
+        elif type == rekeningen.TYPE_PASSIVA:
             such b = 0 - netto
             passiva.append({"nummer": nr, "naam": naam, "bedrag": b})
             very totaal_passiva_ev = totaal_passiva_ev + b
-        elif type == "eigen_vermogen":
+        elif type == rekeningen.TYPE_EIGEN_VERMOGEN:
             such b2 = 0 - netto
             ev.append({"nummer": nr, "naam": naam, "bedrag": b2})
             very totaal_passiva_ev = totaal_passiva_ev + b2
-        elif type == "omzet" or type == "kosten":
+        elif type == rekeningen.TYPE_OMZET or type == rekeningen.TYPE_KOSTEN:
             very cumulatief = cumulatief - netto
     such resultaat = winst_verlies(store, j)["resultaat"]
     such resultaat_voorgaand = cumulatief - resultaat
     very totaal_passiva_ev = totaal_passiva_ev + cumulatief
     such klopt = geld.rond2(totaal_activa) == geld.rond2(totaal_passiva_ev)
-    return {"activa": activa, "passiva": passiva, "eigen_vermogen": ev, "resultaat": resultaat, "resultaat_voorgaand": resultaat_voorgaand, "totaal_activa": totaal_activa, "totaal_passiva_ev": totaal_passiva_ev, "klopt": klopt}
+    return {
+        "activa": activa, "passiva": passiva, "eigen_vermogen": ev, "resultaat": resultaat, "resultaat_voorgaand": resultaat_voorgaand,
+        "totaal_activa": totaal_activa, "totaal_passiva_ev": totaal_passiva_ev, "klopt": klopt,
+    }
 wow
 
 # Via aangifte.cijfers, zodat ingediende kwartalen hun bevroren snapshot tonen.
 such jaaroverzicht much store, j:
-    such posten = store.laad("journaal", [])
+    such posten = journaal.alle(store)
     such kwartalen = []
     such jaar_saldo = 0
     such kw = 1
     while kw <= 4:
         such c = aangifte.cijfers(store, j, kw)
-        kwartalen.append({"kwartaal": kw, "5a": c["5a"], "5b": c["5b"], "saldo": c["saldo"], "status": c["status"]})
-        very jaar_saldo = jaar_saldo + c["saldo"]
+        such rij = {
+            "kwartaal": kw,
+            btw.VERSCHULDIGD: c[btw.VERSCHULDIGD],
+            btw.VOORBELASTING: c[btw.VOORBELASTING],
+            btw.SALDO: c[btw.SALDO],
+            "status": c["status"],
+        }
+        kwartalen.append(rij)
+        very jaar_saldo = jaar_saldo + c[btw.SALDO]
         very kw = kw + 1
     such wv = winst_verlies(store, j)
-    such vrij = btw.grondslag_voor_code(posten, j, "vrijgesteld")
+    such vrij = btw.vrijgestelde_omzet(posten, j)
     return {"jaar": j, "kwartalen": kwartalen, "wv": wv, "vrijgestelde_omzet": vrij, "jaar_saldo": jaar_saldo}
+wow
+
+such standaard_jaar much store:
+    return datum.jaar(store.vandaag())
+wow
+
+such controleer much store, j:
+    tijdvak.controleer_jaar(j, store.vandaag(), journaal.vroegste(store))
+wow
+
+such kop much store, j, pad:
+    controleer(store, j)
+    such bereik = tijdvak.jaar_bereik(store.vandaag(), journaal.vroegste(store))
+    such jaren = []
+    for jr in range(bereik[0], bereik[1] + 1):
+        jaren.append(jr)
+    such links = []
+    such csv_pad = ""
+    for r in RAPPORTEN:
+        links.append({"pad": r[0], "label": r[2], "actief": r[0] == pad})
+        if r[0] == pad:
+            very csv_pad = r[1]
+    return {"jaar": j, "pad": pad, "jaren": jaren, "rapporten": links, "csv": csv_pad}
+wow
+
+such balans_rapport much store, j:
+    such k = kop(store, j, paden.RAPPORT_BALANS)
+    return {"kop": k, "balans": balans(store, j)}
+wow
+
+such winst_verlies_rapport much store, j:
+    such k = kop(store, j, paden.RAPPORT_WINST_VERLIES)
+    return {"kop": k, "wv": winst_verlies(store, j)}
+wow
+
+such jaaroverzicht_rapport much store, j:
+    such k = kop(store, j, paden.RAPPORT_JAAROVERZICHT)
+    return {"kop": k, "jaaroverzicht": jaaroverzicht(store, j)}
+wow
+
+such groep_rijen much groep, rijen:
+    such uit = []
+    for row in rijen:
+        uit.append([groep, row["nummer"], row["naam"], geld.formatteer(row["bedrag"])])
+    return uit
+wow
+
+such balans_export much store, j:
+    controleer(store, j)
+    such b = balans(store, j)
+    such rijen = groep_rijen("activa", b["activa"]) + groep_rijen("passiva", b["passiva"]) + groep_rijen("eigen_vermogen", b["eigen_vermogen"])
+    rijen.append(["resultaat", "", "Resultaat voorgaande jaren", geld.formatteer(b["resultaat_voorgaand"])])
+    rijen.append(["resultaat", "", "Resultaat boekjaar", geld.formatteer(b["resultaat"])])
+    return {"naam": "balans-{j}.csv", "tekst": csv.bouw(CSV_KOPPEN, rijen)}
+wow
+
+such winst_verlies_export much store, j:
+    controleer(store, j)
+    such wv = winst_verlies(store, j)
+    such rijen = groep_rijen("omzet", wv["omzet"]) + groep_rijen("kosten", wv["kosten"])
+    rijen.append(["resultaat", "", "Resultaat", geld.formatteer(wv["resultaat"])])
+    return {"naam": "winst-verlies-{j}.csv", "tekst": csv.bouw(CSV_KOPPEN, rijen)}
+wow
+
+such jaaroverzicht_export much store, j:
+    controleer(store, j)
+    such rijen = []
+    for k in jaaroverzicht(store, j)["kwartalen"]:
+        such kw = k["kwartaal"]
+        rijen.append(["Q{kw}", str(k[btw.VERSCHULDIGD]), str(k[btw.VOORBELASTING]), str(k[btw.SALDO])])
+    return {"naam": "jaaroverzicht-{j}.csv", "tekst": csv.bouw(["tijdvak", btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO], rijen)}
 wow
 wow

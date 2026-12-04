@@ -1,0 +1,121 @@
+so hunt
+so strings
+so broncode
+so "../../app/services/btw.doge"
+
+so FETCH_MUTATIE = "\\bfetch\\.(write|write_bytes|append|remove|remove_dir|make_dir|rename|copy)\\b"
+# bron: code = regel zonder stringinhoud, literal = eigen tekst per string, ruw = regel met strings.
+so REGELS = [
+    {"naam": "fetch-mutatie", "bron": "code", "patroon": FETCH_MUTATIE, "mag": ["app/store/"]},
+    {"naam": "env", "bron": "code", "patroon": "\\benv\\.get\\(", "mag": ["app/core/config.doge"]},
+    {"naam": "http-client", "bron": "code", "patroon": "\\bhowl\\.request\\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
+    {"naam": "klok", "bron": "code", "patroon": "\\bnap\\.now\\(", "mag": ["lib/datum.doge"]},
+    {"naam": "html-tag", "bron": "literal", "patroon": "</?[A-Za-z]", "mag": ["web/html.doge"]},
+    {"naam": "store-call", "bron": "code", "patroon": "\\bstore\\.\\w+\\(", "verboden": ["app/handlers/", "app/views/"]},
+    {"naam": "store-naam", "bron": "code", "patroon": "\\bstore\\b", "verboden": ["app/views/"]},
+    {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
+    {"naam": "bonk-literal", "bron": "code", "patroon": "\\bbonk \"", "mag": []},
+    {"naam": "btw-literal", "bron": "btw", "mag": ["app/services/btw.doge"]},
+    {"naam": "float", "bron": "code", "patroon": "\\bfloat\\(", "mag": []},
+    {"naam": "naam-literal", "bron": "ruw", "patroon": "\\.(laad|lees|commit|commit_alle|audit)\\( *\"|\"actie\": *\"", "mag": []},
+]
+so UITLEG = {
+    "fetch-mutatie": "schrijf naar data/ alleen via app/store/",
+    "env": "lees env alleen in app/core/config.doge",
+    "http-client": "uitgaande HTTP alleen via app/services/extern_api.doge",
+    "klok": "vraag de tijd op via lib/datum.doge",
+    "html-tag": "bouw HTML-tags alleen met de helpers in web/html.doge",
+    "store-call": "roep de store aan vanuit een service, niet vanuit een handler of view",
+    "store-naam": "een view krijgt data, geen store",
+    "pad": "zet route- en URL-paden in app/core/paden.doge",
+    "bonk-literal": "bonk een benoemde domeinfout, geen losse string",
+    "btw-literal": "gebruik de btw-codes en rubrieken via app/services/btw.doge",
+    "float": "geld is Decimal; geen float()",
+    "naam-literal": "gebruik collectie.X of auditacties.X in plaats van een string",
+}
+
+such onder much pad, prefixen:
+    for p in prefixen:
+        if pad == p or (broncode.eindigt(p, "/") and broncode.begint(pad, p)):
+            return true
+    return false
+wow
+
+such geldt much regel, pad:
+    if regel.has("verboden"):
+        return onder(pad, regel["verboden"])
+    return not onder(pad, regel["mag"])
+wow
+
+such btw_namen:
+    such uit = {}
+    for c in btw.CODES.keys():
+        uit[c] = true
+    for r in btw.RUBRIEKEN:
+        uit[r] = true
+    return uit
+wow
+
+such ontleed much pad:
+    such uit = []
+    for r in broncode.code_regels(broncode.regels(pad)):
+        such s = broncode.strings_van(r[1])
+        uit.append({"nr": r[0], "ruw": r[1], "code": s["code"], "literals": s["literals"]})
+    return uit
+wow
+
+such treffers much regel, d, namen:
+    such bron = regel["bron"]
+    if bron == "ruw" or bron == "code":
+        return len(hunt.find_all(regel["patroon"], d[bron]))
+    such n = 0
+    for l in d["literals"]:
+        if (bron == "btw" and namen.has(l)) or (bron == "literal" and hunt.test(regel["patroon"], l)):
+            n += 1
+    return n
+wow
+
+such meet much pad, namen, gevonden, plekken:
+    such delen = ontleed(pad)
+    for regel in REGELS:
+        if not geldt(regel, pad):
+            continue
+        such n = 0
+        such nrs = []
+        for d in delen:
+            such t = treffers(regel, d, namen)
+            if t > 0:
+                n += t
+                nrs.append(str(d["nr"]))
+        if n > 0:
+            if not gevonden.has(pad):
+                gevonden[pad] = {}
+            gevonden[pad][regel["naam"]] = n
+            plekken["{pad} {regel["naam"]}"] = strings.join(nrs, ", ")
+wow
+
+such toelichting much fouten, gevonden, plekken:
+    such uit = []
+    for f in fouten:
+        such extra = ""
+        for pad in gevonden.keys():
+            for naam in gevonden[pad].keys():
+                such nieuw = broncode.begint(f, "Nieuw: {pad}: {naam}=")
+                if nieuw or broncode.begint(f, "Te veel: {pad} {naam} "):
+                    such nrs = plekken["{pad} {naam}"]
+                    such woord = "regels" if strings.contains(nrs, ",") else "regel"
+                    extra = " Op {woord} {nrs}: {UITLEG[naam]}."
+        uit.append(f + extra)
+    return uit
+wow
+
+such test_eigenaarschap:
+    such namen = btw_namen()
+    such gevonden = {}
+    such plekken = {}
+    for pad in broncode.doge_bronnen():
+        meet(pad, namen, gevonden, plekken)
+    broncode.rapport(toelichting(broncode.ratchet_aantal("eigenaarschap", gevonden), gevonden, plekken))
+wow
+
+wow

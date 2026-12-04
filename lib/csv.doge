@@ -1,9 +1,9 @@
 so strings
 so hunt
+so "teksten.doge"
 
 # ';' als scheidingsteken: NL-bedragen dragen een decimale komma en zo opent het native in Excel-NL.
 so SCHEIDING = ";"
-so REGELEINDE = "\r\n"
 so FORMULE_START = ["=", "+", "-", "@", "\t", "\r"]
 
 # Spreadsheets voeren cellen die met een formuleteken beginnen uit (OWASP CSV injection);
@@ -34,9 +34,9 @@ such rij much cellen:
 wow
 
 such bouw much koppen, rijen:
-    such uit = rij(koppen) + REGELEINDE
+    such uit = rij(koppen) + teksten.CRLF
     for r in rijen:
-        very uit = uit + rij(r) + REGELEINDE
+        very uit = uit + rij(r) + teksten.CRLF
     return uit
 wow
 wow

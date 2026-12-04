@@ -1,0 +1,257 @@
+so fetch
+so hunt
+so strings
+so broncode
+so "../../app/services/btw.doge"
+so "../../app/services/rekeningen.doge"
+so "../../app/store/collectie.doge"
+
+so AGENTS = "AGENTS.md"
+so ARCHITECTURE = "docs/ARCHITECTURE.md"
+so DATA_MODEL = "docs/DATA-MODEL.md"
+so JOURNAAL = "app/services/journaal.doge"
+so BUDGETTEN = {AGENTS: 180, ARCHITECTURE: 280, DATA_MODEL: 260, "docs/PRODUCTION.md": 160, "README.md": 60}
+so LOSSE_DOCS = [AGENTS, "README.md"]
+so DOC_MAPPEN = ["docs/", ".claude/agents/", ".agents/skills/writing-doge/", ".agents/skills/maintaining-docs/"]
+# Runtime-state onder data/ en gitignored build-output staan niet in git; <…> en {…} zijn placeholders.
+so UITGEZONDERD = ["data/", "static/js/"]
+so PLACEHOLDER = "[<\{]"
+so NARRATIEF = ["[Pp]hase \\d", "[Ff]ase \\d", "voorheen", "decided 20", "[Vv]erified (in|through)", "Built in"]
+# Een term tussen backticks of quotes is een citaat (bv. een verboden woord in een regel), geen verhaal.
+so CITAAT = "`[^`]*`|\"[^\"]*\""
+so VERSIE = "[Dd]oge[A-Za-z]*.\{0,30}0\\.\\d+\\.\\d+|0\\.\\d+\\.\\d+.\{0,30}[Dd]oge"
+so EMAIL = "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]\{2,}"
+so ANKER = "(:[0-9]+(-[0-9]+)?|#.*)$"
+so EXTERN = "^([a-z]+:|#)"
+so BRON_PATROON = "^so BRON_[A-Z_]+ = \"([^\"]+)\"$"
+so STAM_PATROON = "^`([a-z_0-9]+)`$"
+so DSON_PATROON = "\\b[a-z_]+\\.dson\\b"
+so MAP_KOP = "## Project map"
+so MODULE_KOP = "## 3."
+so ENUM_KOP = "## 6."
+
+such onder much pad, prefixen:
+    for p in prefixen:
+        if broncode.begint(pad, p):
+            return true
+    return false
+wow
+
+such docs much alle:
+    such uit = []
+    for pad in alle:
+        if broncode.eindigt(pad, ".md") and (LOSSE_DOCS.contains(pad) or onder(pad, DOC_MAPPEN)):
+            uit.append(pad)
+    return uit
+wow
+
+# Elk bestand plus elke map erboven, met en zonder slash.
+such index_van much alle:
+    such uit = {}
+    for pad in alle:
+        uit[pad] = true
+        such map = ""
+        for deel in strings.split(broncode.map_van(pad), "/"):
+            if deel == "":
+                continue
+            map = deel if map == "" else map + "/" + deel
+            uit[map] = true
+            uit[map + "/"] = true
+    return uit
+wow
+
+# Het eerste woord van een code span is een repo-pad als het begint met een getrackte top-level map of rootbestand.
+such repo_pad much span, index:
+    such woord = strings.split(strings.trim(span), " ")[0]
+    such p = hunt.replace(ANKER, woord, "")
+    if p == "" or not index.has(strings.split(p, "/")[0]) or onder(p, UITGEZONDERD) or hunt.test(PLACEHOLDER, p):
+        return none
+    return p
+wow
+
+# Een glob telt als de map vóór de eerste * bestaat.
+such bestaat much p, index:
+    if strings.contains(p, "*"):
+        such m = broncode.map_van(strings.split(p, "*")[0])
+        return m == "" or index.has(m)
+    return index.has(p)
+wow
+
+such link_doel much doc, doel:
+    if hunt.test(EXTERN, doel):
+        return none
+    such p = broncode.naast(doc, strings.split(doel, "#")[0])
+    return none if onder(p, UITGEZONDERD) else p
+wow
+
+such voeg_toe much gevonden, pad, entry:
+    if not gevonden.has(pad):
+        gevonden[pad] = []
+    gevonden[pad].append(entry)
+wow
+
+such verwijzing_fouten much doc, regels, index, gevonden:
+    for r in broncode.proza_regels(regels):
+        for span in broncode.code_spans(r[1]):
+            such p = repo_pad(span, index)
+            if p != none and not bestaat(p, index):
+                voeg_toe(gevonden, doc, "pad bestaat niet: " + p)
+        for doel in broncode.links(r[1]):
+            such p = link_doel(doc, doel)
+            if p != none and not bestaat(p, index):
+                voeg_toe(gevonden, doc, "link bestaat niet: " + doel)
+wow
+
+such tekst_fouten much doc, regels, gevonden:
+    for tekst in regels:
+        such proza = hunt.replace(CITAAT, tekst, "")
+        for patroon in NARRATIEF:
+            such m = hunt.find(patroon, proza)
+            if m != none:
+                voeg_toe(gevonden, doc, "narratief: " + m)
+        such v = hunt.find(VERSIE, tekst)
+        if v != none:
+            voeg_toe(gevonden, doc, "versienummer: " + v)
+        such e = hunt.find(EMAIL, tekst)
+        if e != none:
+            voeg_toe(gevonden, doc, "e-mailadres: " + e)
+wow
+
+such set_fouten much wat, verwacht, genoemd, waar:
+    such fouten = []
+    for x in broncode.gesorteerd(broncode.uniek(verwacht)):
+        if not genoemd.contains(x):
+            fouten.append("{waar} mist {wat} {x}; voeg hem toe.")
+    for x in broncode.gesorteerd(broncode.uniek(genoemd)):
+        if not verwacht.contains(x):
+            fouten.append("{waar} noemt {wat} {x}, maar die bestaat niet; haal hem weg.")
+    return fouten
+wow
+
+# Eerste cel van elke tabelrij die precies één code span met een kale naam is.
+such eerste_namen much regels:
+    such uit = []
+    for tekst in regels:
+        such c = broncode.cellen(tekst)
+        such g = hunt.groups(STAM_PATROON, c[0]) if len(c) > 0 else none
+        if g != none:
+            uit.append(g[1])
+    return uit
+wow
+
+such stam much pad:
+    such b = fetch.basename(pad)
+    return b[0:len(b) - 5]
+wow
+
+such map_items much regels:
+    such uit = []
+    for tekst in broncode.codeblok(broncode.sectie(regels, MAP_KOP)):
+        for deel in strings.split(strings.split(tekst, "#")[0], ","):
+            such t = strings.trim(deel)
+            if t != "":
+                uit.append(t)
+    return uit
+wow
+
+such bron_waarden:
+    such uit = []
+    for tekst in broncode.regels(JOURNAAL):
+        such g = hunt.groups(BRON_PATROON, tekst)
+        if g != none:
+            uit.append(g[1])
+    return uit
+wow
+
+# De enum-rij met home in de eerste cel; de waarden zijn de code spans in de laatste cel.
+such enum_waarden much regels, home:
+    for tekst in regels:
+        such c = broncode.cellen(tekst)
+        if len(c) > 1 and c[0] == "`" + home + "`":
+            return broncode.code_spans(c[len(c) - 1])
+    return []
+wow
+
+such test_docs_verwijzingen_en_tekst:
+    such alle = broncode.getrackt()
+    such index = index_van(alle)
+    such gevonden = {}
+    such lijst = docs(alle)
+    amaze lijst.contains(AGENTS) and lijst.contains(".agents/skills/writing-doge/SKILL.md"), "docs-selectie mist bestanden"
+    for doc in lijst:
+        such rs = broncode.regels(doc)
+        verwijzing_fouten(doc, rs, index, gevonden)
+        tekst_fouten(doc, rs, gevonden)
+    broncode.rapport(broncode.ratchet_set("docs", gevonden))
+wow
+
+such test_docs_regelbudget:
+    such fouten = []
+    for pad in broncode.gesorteerd(BUDGETTEN.keys()):
+        such n = len(broncode.regels(pad))
+        such max = BUDGETTEN[pad]
+        if n > max:
+            fouten.append("{pad} heeft {n} regels, budget {max}; snoei volgens de maintaining-docs skill.")
+    broncode.rapport(fouten)
+wow
+
+such test_docs_module_index:
+    such stammen = []
+    for pad in broncode.doge_bronnen():
+        stammen.append(stam(pad))
+    such genoemd = eerste_namen(broncode.sectie(broncode.regels(ARCHITECTURE), MODULE_KOP))
+    broncode.rapport(set_fouten("module", stammen, genoemd, ARCHITECTURE + " module-index (sectie 3)"))
+wow
+
+such test_docs_project_map:
+    such alle = broncode.getrackt()
+    such index = index_van(alle)
+    such fouten = []
+    such in_map = []
+    for item in map_items(broncode.regels(AGENTS)):
+        if onder(item, UITGEZONDERD):
+            continue
+        if not bestaat(item, index):
+            fouten.append("Project map in {AGENTS} noemt {item}, maar dat bestaat niet.")
+        if strings.contains(item, "/"):
+            in_map.append(strings.split(item, "/")[0])
+    such mappen = []
+    for pad in alle:
+        if strings.contains(pad, "/"):
+            mappen.append(strings.split(pad, "/")[0])
+    broncode.rapport(fouten + set_fouten("top-level map", mappen, in_map, "Project map in " + AGENTS))
+wow
+
+such test_docs_datamodel_codes_en_collecties:
+    such rs = broncode.regels(DATA_MODEL)
+    such codes = eerste_namen(broncode.sectie(rs, "## 2."))
+    such namen = []
+    for m in hunt.find_all(DSON_PATROON, strings.join(broncode.sectie(rs, "## 1."), "\n")):
+        namen.append(m[0:len(m) - 5])
+    such fouten = set_fouten("btw-code", btw.CODES.keys(), codes, DATA_MODEL + " sectie 2")
+    broncode.rapport(fouten + set_fouten("collectie", collectie.ALLE, namen, DATA_MODEL + " sectie 1"))
+wow
+
+such test_docs_datamodel_enums:
+    such rs = broncode.sectie(broncode.regels(DATA_MODEL), ENUM_KOP)
+    such bronnen = bron_waarden()
+    amaze len(bronnen) > 0, "geen BRON_-constanten gevonden in {JOURNAAL}; pas deze guard aan"
+    such fouten = set_fouten("bron", bronnen, enum_waarden(rs, "journaal.BRON_*"), DATA_MODEL + " enum journaal.BRON_*")
+    broncode.rapport(fouten + set_fouten("type", rekeningen.TYPES, enum_waarden(rs, "rekeningen.TYPES"), DATA_MODEL + " enum rekeningen.TYPES"))
+wow
+
+such test_docs_paden_en_tekst_regels:
+    such index = index_van(["app/core/paden.doge", "README.md"])
+    amaze repo_pad("app/core/paden.doge:12", index) == "app/core/paden.doge"
+    amaze repo_pad("app/handlers/<resource>_h.doge", index) == none
+    amaze repo_pad("data/journaal.dson", index) == none
+    amaze repo_pad("text/html", index) == none
+    amaze repo_pad("README.md#snelle-start", index) == "README.md"
+    amaze bestaat("app/core/", index) and bestaat("app/*.doge", index) and not bestaat("app/views/", index)
+    amaze link_doel("docs/A.md", "./B.md#x") == "docs/B.md" and link_doel("docs/A.md", "https://x") == none
+    such gevonden = {}
+    tekst_fouten("d.md", ["Fase 2 af, \"voorheen\" mag", "doge 0.3.6", "mail a.b@c.nl"], gevonden)
+    amaze gevonden["d.md"] == ["narratief: Fase 2", "versienummer: doge 0.3.6", "e-mailadres: a.b@c.nl"]
+wow
+
+wow

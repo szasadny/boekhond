@@ -1,0 +1,108 @@
+so hunt
+so strings
+so broncode
+
+so CATCH_PATROON = "^( *)oh no ([A-Za-z_][A-Za-z0-9_]*)!$"
+# Buitenste lussen die nooit mogen sneuvelen; dagtaak vangt per stap.
+so TOEGESTAAN = [
+    ["main.doge", "afhandel"],
+    ["main.doge", "scheduler_lus"],
+    ["web/http.doge", "serveer"],
+    ["web/http.doge", "verbinding"],
+    ["app/services/dagtaak.doge", "voer_uit"],
+]
+so HINT = "vang smal: lees \{x}.type, roep fouten.is_domein(\{x}) of weergave.domeinfout(\{x}) aan, of begin het blok met bonk \{x}"
+
+such toegestaan much pad, functie:
+    for t in TOEGESTAAN:
+        if t[0] == pad and (t[1] == "*" or t[1] == functie):
+            return true
+    return false
+wow
+
+such functie_op much fs, nr:
+    such beste = none
+    for f in fs:
+        if f["start"] <= nr and nr <= f["eind"] and (beste == none or f["start"] > beste["start"]):
+            beste = f
+    if beste == none:
+        return "(top-level)"
+    if beste["klasse"] != none:
+        return beste["klasse"] + "." + beste["naam"]
+    return beste["naam"]
+wow
+
+such smal much x, blok:
+    if len(blok) > 0 and strings.trim(blok[0]) == "bonk " + x:
+        return true
+    for code in blok:
+        such kaal = broncode.strings_van(code)["code"]
+        if hunt.test("\\b" + x + "\\.type\\b", kaal):
+            return true
+        if strings.contains(kaal, "fouten.is_domein(" + x + ")") or strings.contains(kaal, "weergave.domeinfout(" + x + ")"):
+            return true
+    return false
+wow
+
+such blok_na much code, i, indent:
+    such blok = []
+    such j = i + 1
+    while j < len(code) and broncode.inspringing(code[j][1]) > indent:
+        blok.append(code[j][1])
+        j += 1
+    return blok
+wow
+
+such brede_catches much pad, regels:
+    such fs = broncode.functies_van(regels)
+    such code = broncode.code_regels(regels)
+    such uit = []
+    such i = 0
+    for r in code:
+        such g = hunt.groups(CATCH_PATROON, r[1]) if strings.contains(r[1], "oh no ") else none
+        if g != none and not smal(g[2], blok_na(code, i, len(g[1]))):
+            such functie = functie_op(fs, r[0])
+            if not toegestaan(pad, functie):
+                uit.append({"functie": functie, "nr": r[0], "var": g[2]})
+        i += 1
+    return uit
+wow
+
+such toelichting much fouten, plekken:
+    such uit = []
+    for f in fouten:
+        such extra = ""
+        for sleutel in plekken.keys():
+            if broncode.begint(f, "Nieuw: {sleutel} "):
+                such p = plekken[sleutel]
+                such woord = "regels" if len(p["nrs"]) > 1 else "regel"
+                such hint = strings.replace(HINT, "\{x}", p["var"])
+                extra = " Op {woord} {strings.join(p["nrs"], ", ")}: {hint}."
+        uit.append(f + extra)
+    return uit
+wow
+
+such test_vangnet_smal:
+    amaze smal("err", ["        return weergave.render(\"T\", weergave.domeinfout(err))"])
+    amaze smal("err", ["        if not fouten.is_domein(err):", "            bonk err"])
+    amaze smal("e", ["        bonk e"])
+    amaze not smal("err", ["        return weergave.fout(err.message)"])
+    amaze not smal("err", ["        return weergave.domeinfout(ander)"])
+wow
+
+such test_vangnet:
+    such gevonden = {}
+    such plekken = {}
+    for pad in broncode.doge_bronnen():
+        for c in brede_catches(pad, broncode.regels(pad)):
+            if not gevonden.has(pad):
+                gevonden[pad] = []
+            gevonden[pad].append(c["functie"])
+            such sleutel = "{pad}: {c["functie"]}"
+            if not plekken.has(sleutel):
+                plekken[sleutel] = {"var": c["var"], "nrs": []}
+            plekken[sleutel]["nrs"].append(str(c["nr"]))
+    broncode.rapport(toelichting(broncode.ratchet_set("vangnet", gevonden), plekken))
+wow
+
+wow

@@ -1,180 +1,280 @@
 # Boekhond — Architecture
 
-Authoritative reference for the system's shape. Jump to the section you need and **update it when you change what it describes**. The data model lives in [DATA-MODEL.md](./DATA-MODEL.md).
+For: what lives where and what each part is for, so nobody has to scan the code. **Do not read top-to-bottom**: check §0, then grep for `## <n>.`.
+Not here: behaviour, how-it-works and history (code and tests); entities, btw-codes and rubrieken ([DATA-MODEL.md](./DATA-MODEL.md)); install, secrets and incidents ([PRODUCTION.md](./PRODUCTION.md)). One short sentence per fact.
 
 | § | Contents |
 | --- | --- |
-| 0 | Lookup table — where does X go? |
-| 1 | Guiding principles |
-| 2 | Topology & request lifecycle |
-| 3 | The `web/` micro-framework contract |
-| 4 | Persistence: store, audit, uploads |
-| 5 | Cross-cutting: scheduler, exports, config |
-| 6 | Doge-specific constraints that shaped this design |
-| 7 | Goal architecture — NOT instructions |
+| 0 | Lookup table: where does X go? (check this first for any new code) |
+| 1 | Principles and parked ideas |
+| 2 | Topology: pups, request loop, scheduler, herkomst, headers |
+| 3 | Layers, module index, cross-cutting helpers |
+| 4 | Persistence |
+| 5 | Doge constraints that shape the design |
+| 6 | Cross-cutting concerns |
+| 7 | Modularity contract: rules, guards, wrong → right |
+| 8 | Maintenance |
 
----
+## 0. Lookup — where does X go?
 
-## 0. Quick Lookup — where does X go?
+Every row has exactly one home; anywhere else is a contract violation (§7).
 
-| You are adding / changing… | It goes in… |
+| You are adding or changing… | It goes in… |
 | --- | --- |
-| A business rule or behaviour | `app/services/<domein>.doge` — never in a handler |
-| Anything that computes btw (tarief, rubriek, afronding) | `app/services/btw.doge` — the only file that knows fiscal math (Hard Rule 5) |
-| Journaalpost-creation, balans-invariant, sjabloonflows (inkoop/bank/privé/memoriaal) | `app/services/journaal.doge` — the only place that writes journaalposten |
-| Rekeningschema: seed, lookup, unique-nummer validation, deactiveren en weer activeren | `app/services/rekeningen.doge` — master-data; owns the `REK_*` constants `journaal.doge` binds to |
-| Mollie-inkomsten ophalen + boeken (idempotent per `mollie_payment_id`; refunds als tegenboeking, idempotent per `mollie_refund_id`) | `app/services/mollie.doge` — bouwt gebalanceerde omzet-posten (geld-been op Bank 1100), controleert elke post met `journaal.controleer_post` en boekt de batch in één keer via `journaal.bewaar_alle` (één journaal-write, één audit-event per post); geweigerde niet-EUR items die de gebruiker als afgehandeld markeert (`markeer_afgehandeld`, `POST /mollie/afgehandeld`) slaat de sync over |
-| Terugkerende maandkosten: sjabloon-beheer + maandpost genereren (idempotent per sjabloon+maand) | `app/services/terugkerend.doge` — bouwt de maandpost via `journaal.inkoop_post` (btw-splitsing hangt aan de `btw_code`); sjablonen in `valuta` EUR of USD, niet-EUR wordt bij het boeken omgerekend via een koersbron (`genereer(store, vandaag, koersbron)`, koers + vreemd bedrag als metadata op de post; geen koersbron/koersfout of een weigering van `journaal.bewaar` → fout-melding, sjabloon blijft ongeboekt tot de volgende run en de rest draait door); getriggerd door de knop (`terugkerend_h`) én door de scheduler-pup (`intern_h.run_recurring`, §5.2) |
-| Wisselkoers ophalen + omrekenen (vreemde valuta → EUR) | `app/services/wisselkoers.doge` — `VALUTA` allow-list, `Wise(token).koers(van, naar)` (Wise rates-API via `haal_koers(token, url)` → `howl.request`, `WISE_API_TOKEN`), pure `lees_koers` (`json.parse(body, {"numbers": "decimal"})` → rate als exacte Decimal, nooit een Float) en `omreken` (Decimal, half-up op centen via `geld.rond2`) |
-| De drie terugkerende stappen samen draaien (scheduler + handmatig) | `app/handlers/intern_h.doge` `run_recurring` — token-guard (`crypto.same` op `INTERN_TOKEN`) + `mollie.sync` + `terugkerend.genereer` + `bijlagen.scan_import`, elk idempotent; de scheduler-pup in `main.doge` POSTt hier dagelijks (`datum.seconden_tot_uur` + `nap.rest`) |
-| Bijlagen: upload-validatie (ext-allowlist + size-cap + magic bytes), opslag `uploads/{jaar}/{id}.{ext}`, import-inbox, `data/import/`-scan, koppelen | `app/services/bijlagen.doge` — owns de allow-list/size-cap/mime-constanten; `scan_import` leest de import-map via store (`import_lijst`/`import_verwijder`/`import_overslaan`) en boekt elk bestand via `bewaar(..., "import")`, bronfile daarna verwijderd (idempotent); een geweigerd bestand gaat naar `data/import/overgeslagen/`; roept `journaal.koppel_bijlage` voor de post-kant (single writer) |
-| Een `multipart/form-data` body (binaire upload) parsen | `web/multipart.doge` — domeinvrij; native `bytes.find`/`split`; input = rauwe Bytes-body + boundary uit Content-Type |
-| Een geüploade bijlage terugserveren (download) | een router-route (`app/handlers/bijlagen_h.doge` `download`), **nooit** onder `/static/` — leest de bytes uit de `bijlagen.dson`-metadata (§5.6) |
-| De read-only detailpagina van een journaalpost (regels, gekoppelde bijlagen, storno-status) | `app/handlers/journaal_h.doge` `detail` op `GET /journaal/{id}`, in `main.doge` na de vaste `/journaal/*`-routes geregistreerd (de eerste match wint); onbekend id = 404 |
-| Aangifte-lifecycle: markeer ingediend (snapshot + tijdvak-lock), storno/suppletie-signaal, openstaande tijdvakken (oudste = te-doen, te laat na de deadline) + tijdvakkenlijst (journaal-keuze), saldo-uitleg per post | `app/services/aangifte.doge` — schrijft het Aangifte-record, leest rubrieken uit `btw.doge`, storno via `journaal.storno_post`; `uitleg` = `btw.specificatie` (per post op de cent) + controle of de geboekte btw (1510/1520) per post aansluit op de btw-codes; `aansluiting` = dezelfde controle over het hele tijdvak tegen de 1510/1520-beweging (btw-afrekeningen uitgezonderd) |
-| Export/import van de volledige administratie tussen instances (één JSON-bundel, import alleen op een lege instance) | `app/services/overdracht.doge` — `exporteer` (alle collecties + bijlagen als base64 + `audit.dsonl`), `importeer` (valideert alles vóór de eerste write: formaat/versie, balans per post, bijlage-pad via `bijlagen.geldig_pad`, grootte; daarna audit, bestanden, collecties); handler `overdracht_h` (`/overdracht`), bundelformaat in [DATA-MODEL.md](./DATA-MODEL.md) §5 |
-| Balans / winst & verlies / jaaroverzicht aggregation | `app/services/rapporten.doge` — reads the journaal, never writes |
-| A new page or form endpoint | `app/handlers/<resource>_h.doge` — shape: parse request → call service → render via `web/html.doge`. The handler parses amount input (`geld.parse`) and passes Decimals; services never parse form text. Copy an existing handler. Shared view helpers (nav, foutbanner, btw-opties, kostenrekening-opties, bedrag-normalisatie, vorige/volgende-kwartaallinks `kwartaal_nav`, redirect-doel `tijdvak_href`) in `app/handlers/weergave.doge`. Na een geslaagde boeking redirect de handler naar de pagina van het tijdvak van de post, niet naar het huidige kwartaal. |
-| A route registration | `main.doge` route table — handlers never self-register |
-| A read/write of any `data/` file | `app/store/store.doge` (atomic write + audit append) — Hard Rule 4 |
-| A new entity / JSON collection | `app/store/` load/save pair + [DATA-MODEL.md](./DATA-MODEL.md) entry + a migration note if the shape of an existing file changes |
-| HTML structure, escaping, form/table builders | `web/html.doge` — handlers compose builders, never concatenate raw HTML |
-| HTTP parsing, cookies, static files | `web/` — must stay domain-free (no `app/` imports) |
-| Client-side gedrag (progressive enhancement: +regel, upload-UX) | `static/djs/boekhond.djs` (Dogescript) → `npm run build` → `static/js/boekhond.js`, site-wide deferred geladen door `html.pagina`. Feature-detected; baseline blijft no-JS (§5.3) |
-| Date math (kwartaal, maandlengte, scheduler-timing) | `lib/datum.doge` |
-| Money parsing/formatting/afronding (`"1.234,56"` ↔ Decimal; `rond2` = half-up met altijd precies twee decimalen; `parse` weigert meer dan twee decimalen en bedragen boven `MAX_BEDRAG`) | `lib/geld.doge` |
-| A CSV export | `lib/csv.doge` (generic writer) + the shaping in the owning service |
-| A user-facing (Dutch) error or label string | constants at the top of the owning handler/service — one home per string, no duplicates |
-| A config value / secret | `.env`, read once at boot in `main.doge` into a config Dict passed down — never `env.get` scattered through the code |
-| A background/periodic action | the scheduler pup in `main.doge` → loopback POST `/internal/<naam>` handler (§5.2) — never a sleep loop inside the request path |
-| A language-gap stopgap | `lib/`, tracked by a Boekhond issue that links the DogeLanguage/doge ticket (Hard Rule 11) |
-| A test | `tests/test_<module>.doge` — table-driven for fiscal rules |
+| A business rule or behaviour | A service in `app/services/`, never a handler |
+| Anything that computes btw: tarief, btw-code → rubriek, afronding, suppletie-drempel | `app/services/btw.doge` |
+| Creating, validating or storneren a journaalpost; a post builder (inkoop, bank/privé, privégebruik, memoriaal); `BRON_*` | `app/services/journaal.doge` |
+| Journaal screens: read models (lijst, detail, formulieren, CSV) and the form bookings `boek_*` | `app/services/boekingen.doge` |
+| The rekeningschema: seed, `REK_*`, `TYPE_*`, `SYSTEEM`, lookups | `app/services/rekeningen.doge` |
+| Deactivating or reactivating a rekening or kostensjabloon (refusal rules, confirm model) | `app/services/activering.doge` |
+| Upload validation, bijlage storage, the import-map scan | `app/services/bijlagen.doge` |
+| Anything combining journaal and bijlagen: koppelen, import-inbox, koppelbare posten | `app/services/koppeling.doge` |
+| Booking Mollie payments and refunds; Mollie sync-state | `app/services/mollie.doge` |
+| The Mollie API client and its paging | `app/services/mollie_api.doge` |
+| An outbound HTTP call to an external API | `app/services/extern_api.doge` `haal_json` |
+| Exchange rates and conversion to EUR | `app/services/wisselkoers.doge` |
+| Kostensjablonen and the monthly post | `app/services/terugkerend.doge` |
+| Tijdvak: lock, `j`/`kw` validation, deadline, openstaande tijdvakken | `app/services/tijdvak.doge` |
+| Aangifte lifecycle (indienen, snapshot, suppletie-signaal) and aangifte read models | `app/services/aangifte.doge` |
+| Balans, winst & verlies, jaaroverzicht and their CSV | `app/services/rapporten.doge` |
+| The Overzicht (dashboard) read model | `app/services/dashboard.doge` |
+| Export or import of the whole administratie | `app/services/overdracht.doge` |
+| A step of the daily scheduler run | `app/services/dagtaak.doge` |
+| A page or form endpoint | `app/handlers/<resource>_h.doge`: parse → one service call → render |
+| Reading request input in a handler (store, config, vandaag, velden, params, tijdvak, bedragen, uploads) | `app/handlers/invoer_h.doge` |
+| Page chrome and shared view helpers (nav, render, foutmelding, btw-opties, kwartaal-nav) | `app/handlers/weergave.doge` |
+| An `/internal/` endpoint | `app/handlers/intern_h.doge` |
+| A route or a per-route body cap | `app/routes.doge` `ROUTES` / `BODY_CAPS` |
+| A route path, URL builder or asset path | `app/core/paden.doge` |
+| A user-facing message or a `bonk` text | `app/core/meldingen.doge` |
+| An audit action name (never renamed) | `app/core/auditacties.doge` |
+| Telling a domain error from a crash | `app/core/fouten.doge` `is_domein` |
+| An env key, a non-secret default or a config constant | `app/core/config.doge` |
+| A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
+| Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
+| Boot, the scheduler pup and the request loop | `main.doge` |
+| HTTP/1.1 parsing, responses, security headers, connection pups | `web/http.doge` |
+| Other domain-free HTTP plumbing: routing, form and multipart decoding, static files | `web/` (see the module index) |
+| HTML building and escaping | `web/html.doge` |
+| The Host and cross-site check | `web/herkomst.doge` |
+| Date math, kwartalen, Europe/Amsterdam, the real clock | `lib/datum.doge` |
+| Money: parse, format, afronding op centen | `lib/geld.doge` |
+| CSV output with the formula-injection guard | `lib/csv.doge` |
+| A generic list, Dict or string helper | `lib/` (see the module index) |
+| Client-side progressive enhancement; styles | `static/djs/boekhond.djs` (built by `build-js.mjs`); `static/style.css` |
+| A test | `tests/test_<module>.doge`; data from `tests/fixtures.doge`, externals from `tests/fakes.doge` |
+| A guard or a guard parsing helper | `tests/guards/test_<guard>.doge`; shared parsing in `tests/guards/broncode.doge` |
 
----
+## 1. Principles
 
-## 1. Guiding Principles
+1. **Modular by contract.** Handlers do HTTP, services do behaviour, the store does persistence; `web/` and `lib/` are domain-free. No layer reaches across.
+2. **One source of truth per concern.** A duplicated fiscal rule is a compliance bug, not just debt.
+3. **Boring beats clever.** One user, tiny volume: sequential request handling, DSON files, server-rendered HTML.
+4. **Audit-first.** Every mutation is an `audit.dsonl` line before it is state; the administratie is reconstructable.
+5. **Language gaps go upstream.** A missing primitive is a DogeLanguage/doge ticket plus a Boekhond tracking issue; dependent work waits for the release.
 
-1. **Modular by contract.** Handlers do HTTP, services do behaviour, store does persistence, `web/` is a reusable domain-free framework. No layer reaches across.
-2. **Single source of truth.** Fiscal rules in `btw.doge`, persistence in `store.doge`, escaping in `html.doge`. Duplication of a fiscal rule is a compliance bug, not just debt.
-3. **Boring beats clever.** One user, tiny data volume: sequential request handling, JSON files, server-rendered HTML. Complexity needs a demonstrated reason.
-4. **Audit-first.** Every mutation is an append to `audit.dsonl` before it is state. The administratie must be reconstructable (bewaarplicht).
-5. **The language is young — push gaps upstream.** A missing primitive becomes a DogeLanguage/doge ticket + minimal stopgap tracked by a Boekhond issue (Hard Rule 11), so this app makes the language better instead of accumulating workarounds.
+**Parked ideas.** Waiting for Doge releases; do not build them or a stopgap:
+- A view layer in app/views/ (`_v` suffix, imports only `web/html.doge`, `app/core/` and `lib/`) with an `Html` value type; it replaces `weergave` and the HTML in handlers (issue #11). `tests/guards/test_lagen.doge` already knows the layer.
+- Typed domain errors instead of `bonk` + `fouten.is_domein` (issue #10).
+- A native starts_with: `afhandel` and `begint_met` move from `main.doge` to a new web/afhandeling.doge, and `broncode.begint`/`eindigt` go (issue #9).
+- A silent `doge check` and `doge check` per directory (issues #12, #13); unique nested function names (issue #15).
 
----
-
-## 2. Topology & Request Lifecycle
+## 2. Topology
 
 ```text
-Browser (LAN/VPN) ──HTTP──▶ VM/LXC ▸ Docker container ▸ boekhond binary
-                                                              │
-                                    ┌─────────────────────────┤
-                                    ▼                         ▼
-                              accept pup → pup per       scheduler pup (pack.zoom)
-                              verbinding (http.serveer)  sleeps until 06:00,
-                              parse, ──bowl──▶ main      POST /internal/run-recurring
-                                    │   (sequential)     via howl.request loopback
-                                    ▼                    (Mollie-sync + terugkerende
-                          static / herkomst check         kosten + scan data/import/)
-                          router → handler → service → store
-                                    ▼                      │
-                          web/html.doge render        data/*.dson (atomic)
-                                    ▼                 data/audit.dsonl (append)
-                          response-Bytes ──bowl──▶    data/uploads/ (bijlagen)
-                          verbinding-pup send/close
-                                                      data/import/ (gemounte inbox-map)
+Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekhond binary
+         accept pup (http.serveer) ─▶ one pup per connection (http.verbinding): parse, send, close
+                                            │ bowl [req, antwoord-bowl]
+         main thread loop (main.start) ─▶ afhandel: herkomst → static | router → handler → service → store
+         scheduler pup (main.scheduler_lus) ─ 06:00 ─▶ POST loopback /internal/run-recurring ─▶ dagtaak
+         data/ volume: *.dson (atomic), audit.dsonl (append), uploads/, import/
 ```
 
-The container is only reachable on LAN/VPN (decided 2026-07-15) — no public exposure, no TLS terminator needed; `data/` is a mounted volume (the entire state, trivially backupable). The container runs as non-root UID/GID 1000 under an init (`init: true`), publishes `POORT` and has a `HEALTHCHECK` on `/health`.
+- **Pups:** connection pups only do socket I/O; every request is handled single-threaded on main via the `verzoeken` bowl. Pups share no state.
+- **Request loop:** `main.afhandel` sends a parse refusal (`afgewezen`: 400/411/413/431) as-is, runs `herkomst.weiger_reden`, serves `paden.STATIC_PREFIX` via `static.bedien`, else sets `req["ctx"]` and calls the router; one outer catch renders a 500.
+- **Scheduler and dagtaak:** started only with an `INTERN_TOKEN`; `intern_h.run_recurring` checks a loopback peer plus the token header and runs `dagtaak.draai` (Mollie-sync, terugkerende kosten, import-scan), each step idempotent and caught on its own.
+- **Herkomst:** 403 for a `Host` outside `TOEGESTANE_HOSTS` (loopback always passes) and for an unsafe method whose `Sec-Fetch-Site` or `Origin` is cross-site.
+- **Headers:** `http.bouw_response` adds `VEILIGHEIDSKOPPEN` to every response: CSP `default-src 'self'` with `frame-ancestors 'none'` and Trusted Types (`require-trusted-types-for 'script'`, `trusted-types 'none'`), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP and CORP `same-origin`. Caching: HTML and assets `no-cache` (assets with an ETag, 304 on match), downloads and exports `no-store`.
 
-- **Socket-I/O per verbinding in a pup, request handling single-threaded on main.** `main.doge` `start` moves the listener into an accept pup (`web/http.doge` `serveer`), which zooms one pup per connection (`verbinding`): it parses the request, sets `req["peer_host"]`, drops `[req, antwoord-bowl]` into the shared `verzoeken` bowl, waits for the response-Bytes, sends and closes. The main thread loops `pack.sniff(verzoeken)` → `afhandel` → `pack.drop(antwoord, bytes)`, one request at a time on the only store: no concurrent mutation, no locking, no races. An idle or slow client (preconnect socket, body shorter than `Content-Length`) only blocks its own pup: `verbinding` sets `howl.set_timeout(conn, LEES_TIMEOUT)` right after `accept`, and a read that sees no data for that long closes the socket without a response. Never run handlers inside the connection pups: pups deep-copy all state (§6), so they could not share the store.
-- **Request lifecycle:** read request line + headers per line via `howl.recv_line` with a max, bounded by `MAX_KOPPEN` (431 above it, invalid UTF-8 → 400); read the body with byte-accurate `Content-Length` framing — `recv_bytes` for binary (multipart PDF-upload), `recv` for text forms; dispatch on `(method, path)`; every handler runs inside one outer `pls`/`oh no` that renders a clean 500 and logs the error — internals never reach the response.
-- **Responses** are built as full Bytes (status line, headers incl. `Content-Length`, body) by `bouw_response` on main and sent in one `howl.send_bytes` by the connection pup. `bouw_response` adds the security headers to every response (`VEILIGHEIDSKOPPEN`: a strict CSP `default-src 'self'` with `frame-ancestors 'none'` and Trusted Types, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`), so pages may carry no inline `<script>`, event handler or `style=` attribute (the staafgrafiek uses an SVG `rect` width). Static files under `static/` are served with correct content types; uploads are served back via a download handler (router route), never as static files.
+## 3. Layers
 
----
+| Laag | Pad | Verantwoordelijk | Must NOT |
+| --- | --- | --- | --- |
+| Boot | `main.doge` | Config, store, seed, router, pups, request loop, scheduler loop | Hold business logic; be imported |
+| Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
+| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, services, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input) and `weergave` (page chrome) | Call a store method; compute btw; build HTML outside `web/html.doge`; import `web/html.doge` or `weergave` directly (baselined until app/views/) |
+| Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
+| Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
+| Core | `app/core/` | Config, paths, messages, audit actions, error check; imports `app/core/`, `lib/` | Import services, store or `web/` |
+| Web | `web/` | Domain-free HTTP micro-framework; imports `web/`, `lib/` | Import `app/` |
+| Lib | `lib/` | Domain-free helpers; imports `lib/` | Import `app/` or `web/` |
 
-## 3. The `web/` Micro-framework Contract
+### Module index
 
-`web/` is a generic package: it may import stdlib only, never `app/`. Modules (all built in Phase 1):
-
-| Module | Owns |
+| Module | What it is for |
 | --- | --- |
-| `http.doge` | request parse (`{method, path, query, headers, body, cookies}` Dict), response build, status/content-type constants |
-| `router.doge` | route table `[method, pattern, handler]`, path params (`/journaal/{id}`), 404/405 |
-| `forms.doge` | `application/x-www-form-urlencoded` decode (incl. percent + `+`), multi-value fields |
-| `multipart.doge` | `multipart/form-data` parse van een rauwe Bytes-body → `{velden, bestanden}`; boundary uit Content-Type; native `bytes.find`/`split`, file-bytes nooit gedecodeerd; niet-UTF-8 in part-headers of tekstvelden bonkt (handler → 400) |
-| `html.doge` | `escape(s)` + page/layout/form/table builders; the **only** place HTML strings are assembled (Hard Rule 6) |
-| `static.doge` | static file serving with an extension → content-type map, path-traversal safe (reject `..`) |
+| `main` | Boot, `afhandel`, `scheduler_lus`, `start` |
+| `routes` | Route table, body caps, router construction |
+| `config` | `.env` loading (real env wins), defaults, startup warnings |
+| `paden` | Route paths, URL builders (`vul`, `met_tijdvak`, `met_jaar`), asset paths |
+| `meldingen` | Every user-facing text: constants, functions for interpolated texts |
+| `auditacties` | Audit action names |
+| `fouten` | `is_domein`: a `bonk` versus a crash |
+| `store` | `Store`: `lees`/`laad`, `bewaar`, `commit`/`commit_alle`, `audit`, `nieuw_id`, files, import-map |
+| `collectie` | Collection names, `leeg`, `ALLE`, `ADMINISTRATIE` |
+| `btw` | `CODES`, `RUBRIEKEN`, `PORTAAL`, splitting, rubrieken, specificatie, suppletie |
+| `journaal` | Journaalposten: validation, numbering, builders, koppelen, storno |
+| `boekingen` | Journaal read models and form bookings |
+| `rekeningen` | Rekeningschema and system rekeningen |
+| `activering` | (De)activation of rekeningen and kostensjablonen |
+| `bijlagen` | Upload validation, storage, import-scan |
+| `koppeling` | Journaal × bijlagen: koppel, claims, inbox, gekoppeld, post-opties |
+| `mollie` | Mollie sync, booking, afgehandeld-list, Inkomsten read model |
+| `mollie_api` | `MollieApi`: payments and refunds with paging |
+| `extern_api` | `haal_json`, `veld`: the one outbound HTTP client |
+| `wisselkoers` | `Wise` rate source, `omreken` |
+| `terugkerend` | Kostensjablonen and `genereer` |
+| `tijdvak` | Aangiften collection, lock, validation, deadlines, lists |
+| `aangifte` | `dien_in`, `cijfers`, suppletie-signaal, aangifte read models and CSV |
+| `rapporten` | Balans, winst & verlies, jaaroverzicht, CSV exports |
+| `dashboard` | Overzicht read model |
+| `overdracht` | Export bundle and import on an empty instance |
+| `dagtaak` | `draai`: the three scheduled steps, each caught |
+| `invoer_h` | Request input helpers |
+| `weergave` | Nav, layout, error banners, btw and rekening options |
+| `aangifte_h` | Aangifte pages, indienen, print, CSV, privégebruik |
+| `bijlagen_h` | Upload, inbox, scan, koppel, download |
+| `dashboard_h` | Overzicht page |
+| `health_h` | `/health` |
+| `intern_h` | `/internal/run-recurring` with token and loopback check |
+| `journaal_h` | Journaal list, detail, inkoop, bank, memoriaal, storno, CSV |
+| `mollie_h` | Inkomsten page, sync, afgehandeld |
+| `overdracht_h` | Overdracht page, export, import |
+| `rapporten_h` | Report pages and CSV |
+| `rekeningen_h` | Rekeningschema page, add, (de)activate |
+| `terugkerend_h` | Kostensjablonen page, add, (de)activate, generate |
+| `http` | Request parsing, `bouw_response`, response helpers, `serveer`, `verbinding` |
+| `router` | `Router`: method + pattern, path params, 404/405 |
+| `forms` | `decode`, `enkel`, `geheel` |
+| `multipart` | `parse` of a raw Bytes body |
+| `html` | `escape` and the page, form, table and chart builders |
+| `herkomst` | `weiger_reden` |
+| `static` | `bedien` with content types, traversal check, ETag |
+| `datum` | Dates, kwartalen, timezone, `Klok` |
+| `geld` | `parse`, `bedrag`, `waarde`, `rond2`, `formatteer`, `netto` |
+| `csv` | `bouw`, `rij` |
+| `lijsten` | `zoek`, `met`, `kopie_rijen`, `ondiep`, `aflopend_op` |
+| `teksten` | `CRLF`, `ontquote`, `extensie` |
 
-Handlers receive the request Dict + the loaded state, return a response Dict; `main.doge` owns the socket. Keep the framework small — it exists because Doge has no HTTP server story yet; if that ever ships upstream, `web/` is the seam to delete.
+### Cross-cutting helpers: reuse first
 
-Concrete contract as built: `parse_request(conn, caps = {})` → `{method, path, query, headers, body, cookies, params}` (header names lowercased, each value a List; `query` decoded via `forms`; a request refused while parsing comes back as `{afgewezen: response}`, which `main.doge` sends as-is: body above `MAX_BODY` (12 MiB) → 413 unless `caps` gives that path a larger cap (`main.doge` does this only for `/overdracht/import`), headers above `MAX_KOPPEN` (16 KiB) → 431, any `Transfer-Encoding` (chunked is not supported) → 411, non-UTF-8 request line, header or text body → 400); `bouw_response(resp, zonder_body = false)` → Bytes for one `send_bytes`, where `resp` is `{status, headers, set_cookie?, body}` and Content-Length is `len(bytes(body))` (byte count, never char); `zonder_body` drops the body for `HEAD`. The `Router` (object) matches `[methode, patroon, handler]` (`HEAD` matches every `GET` route), captures `/pad/{id}` params, and returns a 404 (no path) vs 405 (`Allow`) response; handlers are called positionally with the single request Dict. Response CRLF is the literal `so CRLF = "\r\n"`. A `multipart/form-data` body arrives as raw **Bytes** (`http.is_tekst` returns false), so `web/multipart.doge` parses it directly — no `http.doge`/`router` change was needed for upload.
+Extend these before writing a new helper; three equal lines are the trigger to extract.
 
----
+- **`lib/datum.doge`:** `controleer`, `jaar`/`maand`/`kwartaal`, `in_kwartaal`, `kwartaal_grenzen`, `vorig_kwartaal`/`volgend_kwartaal`, `kwartaal_label`, `laatste_dag_van_maand`, `laatste_dag_maand_na_kwartaal`, `maand_kort`, `sleutel`, `jaar_later_sleutel`, `lokale_datum`, `seconden_tot_uur`.
+- **`lib/geld.doge`:** `parse` (NL input), `bedrag` (store string or empty side), `waarde` (canonical string), `rond2`, `binnen_grens`, `formatteer`, `formatteer_euro`, `netto`, `EUR`.
+- **`app/core/`:** `paden.*` builders, `meldingen.*`, `auditacties.*`, `fouten.is_domein`.
+- **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`domeinfout`/`kale_400`; `http.html_response`/`redirect`/`download_response`/`csv_response`.
 
 ## 4. Persistence
 
-- **One DSON file per collection** in `data/` (see [DATA-MODEL.md](./DATA-MODEL.md)): `instellingen.dson`, `rekeningen.dson`, `journaal.dson`, `bijlagen.dson`, `terugkerend.dson`, `aangiften.dson`, `tellers.dson`. DSON (`dson` stdlib, mirrors `json` member-for-member) is the eigenaarskeuze — on-theme, and ints round-trip fine (octal is only the surface syntax).
-- **Atomic write:** `store.bewaar(naam, waarde)` writes `data/<naam>.dson.tmp` then `fetch.rename` over the real file — a crash never half-writes state. `store.laad(naam, standaard)` returns the default when the file is absent (first boot).
-- **Audit log:** every mutation appends one DSON line to `data/audit.dsonl` — `{ts, actie, entiteit, id, data}` — *before* the collection save. Append-only, never rewritten, never rotated (bewaarplicht). `store.commit_alle(naam, waarde, events)` is the batch form: one audit line per event, then a single atomic save (the Mollie sync uses it so a sync rewrites `journaal.dson` once, not once per post).
-- **Amounts are strings in DSON** (`"bedrag_ex" is "1250.00"`); `dec()` at load, `str()` at save. `dson.emit` of a Decimal is a catchable `TypeError` (DSON has no faithful Decimal form) — the store never sees a bare Decimal (Hard Rule 1).
-- **In-memory model:** collections are **loaded per request through `store.laad`** and written back through `store.bewaar` (the store already does per-call file I/O). Chosen over a boot-loaded cache (Phase 2a): single-user + strictly sequential + tiny volume means a DSON parse per request is free, and it avoids a dual-write invariant (memory *and* file) with no upside. Handlers get the `Store` instance via `req["ctx"]["store"]`. Revisit only if profiling ever shows a hot read.
-- **Uploads:** `data/uploads/{jaar}/{bijlage_id}.{ext}` — generated names only (Hard Rule 7); metadata in `bijlagen.dson`. Deletion does not exist (Hard Rule 3).
-- **Backups are external** (the whole `data/` dir is the state — restic/borg on a timer); the app itself never deletes or rewrites history.
-- **Overdracht naar een andere instance** loopt via `/overdracht`: export = één JSON-bundel (DATA-MODEL §5), import alleen op een instance zonder administratie (geen journaal, bijlagen, sjablonen of aangiften), dus nooit overschrijven (Hard Rule 3) en nooit dubbel (Hard Rule 2). De audit-historie uit de bundel wordt achter het bestaande log aangevuld (`store.audit_aanvullen`), gevolgd door één `geimporteerd`-event. De import-upload heeft een eigen bodycap (`overdracht.MAX_IMPORT_BYTES`, 256 MiB); de hele body staat in memory.
+- **DSON, one file per collection** in `data/`: `data/<naam>.dson`, names in `collectie.ALLE`, read through the store on every call (no in-memory cache); entities and fields in [DATA-MODEL.md](./DATA-MODEL.md).
+- **Atomic writes:** `store.bewaar` writes `<naam>.dson.tmp` and renames it over the file; `bewaar_bestand` does the same for upload bytes.
+- **Audit:** `store.commit` appends one `{ts, actie, entiteit, id, data}` line to `audit.dsonl` before the save; `commit_alle` writes one line per event and saves once. The log is append-only, never rotated.
+- **`app/store/collectie.doge`:** collection names, `leeg` (Dict for `tellers`/`instellingen`, else List), `ALLE` in overdracht write order, `ADMINISTRATIE` (the collections that make an instance non-empty). Ids come from `store.nieuw_id(prefix)` and are never reused.
+- **Files:** bijlagen under `data/uploads/`; the import inbox `data/import/` with `overgeslagen/` for refused files; the store never deletes a stored bijlage.
+- **Owner per collection** (`EIGENAAR` in `tests/guards/test_collecties.doge`); others call the owner's accessor:
 
----
+| Collectie | Owner | Accessor |
+| --- | --- | --- |
+| `journaal` | `app/services/journaal.doge` | `journaal.alle`, `zoek` |
+| `aangiften` | `app/services/tijdvak.doge` | `tijdvak.alle`, `vind` |
+| `bijlagen` | `app/services/bijlagen.doge` | `bijlagen.alle`, `zoek` |
+| `terugkerend` | `app/services/terugkerend.doge` | `terugkerend.alle`, `zoek` |
+| `rekeningen` | `app/services/rekeningen.doge` | `rekeningen.alle`, `per_nummer` |
+| `instellingen` | `app/services/mollie.doge` | `mollie.instellingen` |
+| `tellers` | `app/store/store.doge` | `store.nieuw_id` |
 
-## 5. Cross-cutting
+`app/services/overdracht.doge` is exempt: it reads and writes every collection as a whole.
 
-### 5.1 Access (single user, no app auth)
+- **Clock:** `Store(data_dir, klok)` takes the clock; `store.vandaag()` and `store.stempel()` are the only sources of today and timestamps. `datum.Klok` is the real clock and `lib/datum.doge` the only reader of `nap.now`; tests inject `fakes.VasteKlok`.
 
-**There is no login and no wachtwoord.** Single-user app; the only access boundary is the network — LAN/VPN-only (decided 2026-07-15), meant to sit behind a reverse proxy. An application password was deliberately dropped: with the plaintext already on the same host and no TLS in-app, a fast unsalted hash added no real protection, and Doge's `crypto` has no KDF (only `sha256`/`hmac`/`token`/`same`) to do it properly. Every route is served directly; `web/http.doge` still parses cookies generically, but nothing gates on them. `/internal/*` guards on `INTERN_TOKEN` (constant-time `crypto.same`) **plus** a loopback-peer-check (`howl.peer` → host must be loopback; helpers `is_loopback`/`peer_host` in `web/http.doge`, `req["peer_host"]` set in `main.doge`) — service-to-service auth, not user login. De reverse-proxy hoort `/internal/` extern te blokkeren.
+## 5. Doge constraints
 
-Every request first passes `web/herkomst.doge` `weiger_reden` (hooked in `main.doge` `afhandel`, before static and router): 403 when the `Host` isn't in `TOEGESTANE_HOSTS` (DNS rebinding; loopback hosts always pass, so an unset list means loopback-only), and for unsafe methods 403 when `Sec-Fetch-Site` is present and not `same-origin`/`none`, or `Origin` is present and doesn't match `Host` (CSRF without tokens). Non-browser clients (curl, the scheduler) send neither header and pass.
+Language facts, not preferences; read before a structural change.
 
-### 5.2 Scheduler (Mollie-sync + terugkerende kosten)
+1. **No import alias, and equal basenames collide.** Hence the `_h` suffix on handlers (a handler imports the service of the same name) and unique basenames that are never a stdlib name.
+2. **Imports resolve stdlib → sibling `name.doge` → string path;** module files hold only definitions, so all wiring lives in `main.doge`.
+3. **Keyword arguments only on compile-time known functions** (top-level, constructor, imported module function); pass positionally to methods, stored functions and builtins. Defaults are literals only.
+4. **Decimal and Float never mix** (`TypeError`), and `dson.emit` of a Decimal is a `TypeError`: amounts are stored as strings.
+5. **Pups deep-copy and share nothing;** bowls are the only shared handle and a socket passed to a pup moves. Hence one main loop and loopback HTTP for the scheduler.
+6. **Handlers reach boot state through `req["ctx"]`,** because the router calls `handler(req)` positionally and top-level handlers cannot capture `start()` locals.
+7. **Binary bodies use `recv_bytes`/`send_bytes`;** `recv` is Str-typed and counts characters.
+8. **Dict keys are Str** (a status map is keyed `"404"`); a literal brace in a string is `\{`, and an interpolation cannot contain a nested string literal.
+9. **`nap` has no date arithmetic;** all date math lives in `lib/datum.doge`.
+10. **Nested function names must be unique per file under `doge test`;** a clash makes the last one win and captures go `none`.
+11. **A local named like an imported module shadows it.**
+12. **`doge test` runs every zero-arg `test_*` function;** helpers never start with `test`. `doge check` prints the AST on success and takes one file.
 
-A single pup (`pack.zoom(scheduler_lus, [cfg])`) started in `main.doge` `start()` (only when `INTERN_TOKEN` is set): loop { `nap.rest(datum.seconden_tot_uur(6))` (sleep to the next 06:00 Europe/Amsterdam; timing is pure/tested via `seconden_tot_uur_vanaf`), `howl.request("POST", ...)` loopback with an `X-Intern-Token` header, log the status }. The handler `app/handlers/intern_h.doge` `run_recurring` runs on the main loop (so it *does* share the store), first guards the token with `crypto.same` (403 on missing/wrong), then does three things — each in its own `pls`/`oh no` so one failure doesn't stop the rest — all **idempotent**: (1) `mollie.sync(store, key)` (skipped when no key) calls the Mollie API (`howl.request`, `MOLLIE_API_KEY`) and pages through **all** payments (`/v2/payments`) and all refunds (`/v2/refunds`) via `_links.next` (`haal_alle`, 250 per page; more than `MAX_PAGINAS` pages bonks instead of silently truncating). There is no early stop on a date: a payment created before the last sync can still become paid after it, so idempotency (not a cursor) prevents double booking. Each paid payment becomes an omzet-post (idempotent per `mollie_payment_id`), each refunded refund a tegenboeking (idempotent per `mollie_refund_id`); non-EUR payments/refunds are refused, audited as `mollie-geweigerd` and reported as `geweigerd` on every sync until the user marks them handled after booking them by hand (`instellingen.mollie_afgehandeld`); after that the sync skips them silently. All posts of one sync step are validated per item and then written in one batch (`journaal.bewaar_alle`). A paid 0.00 payment or a 0.00 refund is skipped; a post that `journaal.controleer_post` refuses, or an item with missing or malformed fields, is audited as `mollie-mislukt`, reported as `mislukt` and the batch continues; a page without `_embedded` bonks "ongeldig antwoord van Mollie". Afterwards it records `instellingen.mollie_laatste_sync` (display only, never a filter); (2) `terugkerend.genereer(store, datum.vandaag(), koersbron)` walks `terugkerend.dson`, generates due kosten-journaalposten (idempotent per sjabloon+maand); USD-sjablonen are converted with the live Wise-koers (`wisselkoers.Wise`, only when `WISE_API_TOKEN` is set — otherwise reported as fout and left unbooked for the next run); a post that `journaal.bewaar` refuses is audited as `terugkerend-mislukt`, reported as fout and the run continues; (3) `bijlagen.scan_import(store)` scans the mounted `data/import/` map (via de store-methods `import_lijst`/`import_verwijder`/`import_overslaan`) — every new file becomes a Bijlage (`bron = "import"`) in the inbox via `bijlagen.bewaar` (which already copies the bytes to `uploads/{jaar}/{id}.{ext}` + audit), and the **source file in `data/import/` is then deleted** (so import never double-ingests — idempotency is by source-file removal, not a stored key). Dotfiles (`.DS_Store`) are ignored. A file `bijlagen.valideer` refuses (ext/size/magic bytes) is reported skipped once and moved to `data/import/overgeslagen/` (audit-event `import-overgeslagen`; never deleted, a name clash gets a `n-` prefix), so later scans don't report it again; an unreadable file stays put and is reported each scan. The scheduler response lists the skipped files with their reason (`bijlagen.scan_samenvatting`). Each step is ook los met de hand te draaien (`POST /mollie/sync`, `/terugkerend/genereer`, `/inbox/scan`). `/internal/*` accepts a request only when both the token en een loopback-peer (`howl.peer`) kloppen; de reverse-proxy blokkeert `/internal/` extern. Pups share no state (§6): loopback HTTP is the only correct channel; never give the pup its own store access.
+## 6. Cross-cutting concerns
 
-### 5.3 Frontend — Dogescript
+| Concern | Home | Rule |
+| --- | --- | --- |
+| Config | `app/core/config.doge` | `laad()` once at boot; the Dict travels via `req["ctx"]`; only module that calls `env.get`; secrets without defaults |
+| Paths | `app/core/paden.doge` | Only file with route and URL literals |
+| Messages | `app/core/meldingen.doge` | Every user-facing text once; functions for interpolation |
+| Audit | `app/store/store.doge` + `app/core/auditacties.doge` | One event before every state write; action names never renamed |
+| Clock | `app/store/store.doge` + `lib/datum.doge` | Today and timestamps only via the `Store`; `nap.now` only in `lib/datum.doge` |
+| Money | `lib/geld.doge` | Decimal from parse to store string; handlers parse, services receive Decimals |
+| Btw | `app/services/btw.doge` | The only file that computes btw or names a btw-code or rubriek literal |
+| Tijdvak | `app/services/tijdvak.doge` | One lock check (`controleer_open`) for every write into a period |
+| Errors | `app/core/fouten.doge` + `weergave.domeinfout` | Services `bonk` a `meldingen` text; handlers show a domain error, re-raise the rest; the request loop renders a 500 |
+| Escaping | `web/html.doge` | Every value through `escape` or a builder; only `web/html.doge` writes tags |
+| CSV | `lib/csv.doge` | `;`-separated, formula cells neutralised; services shape the rows |
+| Uploads | `app/services/bijlagen.doge` | Extension allow-list, size cap, magic bytes, generated name; download via a route, never `/static/` |
+| External HTTP | `app/services/extern_api.doge` | Only `howl.request` besides the scheduler loopback in `main.doge`; tests use `tests/fakes.doge` |
+| Scheduler | `main.doge` + `app/services/dagtaak.doge` | Loopback POST only; each step idempotent and caught on its own |
+| Logging | `main.doge`, `web/http.doge`, `app/services/dagtaak.doge` | `bark` to stdout; never a secret or request body |
+| Headers | `web/http.doge` | `VEILIGHEIDSKOPPEN` on every response; strict CSP, so no inline script or style |
 
-Pages stay server-rendered (`web/html.doge`); client-side gedrag is progressive enhancement written in **Dogescript** (https://github.com/dogescript/dogescript — doge-dialect that compiles to JS). Sources in `static/djs/`, compiled to `static/js/` by `npm run build` → `build-js.mjs`, which calls the dogescript **library API** (`package.json` pins `dogescript`); the packaged CLI-bin is broken, so we never invoke it. Compiled output is gitignored and rebuilt in the Docker `assets` node-stage, then overlaid into the final image. `html.pagina` loads `static/js/boekhond.js` **site-wide, deferred**; every enhancement feature-detects its target (`form[action$="/journaal/memoriaal"]`, `input[type=file][name=bestand]`) and no-ops when absent, so a missing/un-built file 404's harmlessly and the baseline works. Rules: **never file issues on dogescript** ("we have what we get") — Dogescript's keyword-syntax mis-compiles real DOM code, so the `.djs` is authored as pass-through plain JS with `shh` line-comments (the "gaps → plain JS" rule); no SPA framework. Built in Phase 2c: memoriaal "+ regel" (clones a row; the server already accepts N regels) and upload-UX (filename display, client-side ext/size check mirroring `bijlagen.doge`, drag-and-drop) — client checks are UX only, `bijlagen.bewaar` stays the security boundary (Hard Rule 7).
+## 7. Modularity contract
 
-### 5.4 Exports
+Every change satisfies all rules; `scripts/test.sh --guards` runs them.
 
-All exports are GET endpoints rendering from the same services that render pages, met `lib/csv.doge` (generieke writer, `;`-gescheiden voor Excel-NL) en `http.csv_response` als download-schil: aangifte-overzicht (`/aangifte`, print-view `/aangifte/print` + `/aangifte/export.csv`), journaal-CSV per tijdvak (`/journaal/export.csv`), balans + winst & verlies + jaaroverzicht (`rapporten.doge`, `/rapporten/balans|winst-verlies|jaaroverzicht` elk met een `.csv`-variant; elk rapport linkt de andere rapporten, de jaren binnen `aangifte.jaar_bereik` en zijn eigen CSV). De volledige export voor overdracht (`/overdracht/export.json`) is geen CSV maar een JSON-bundel (§4).
+1. Imports follow the §3 table (`TOEGESTAAN`; tests may import anything); no cycles; unique basenames, never a stdlib name; `_h` only in `app/handlers/`; no local shadows a module; nested function names unique per file. Enforced by `tests/guards/test_lagen.doge`.
+2. File ≤ 300 code lines (tests ≤ 500), function ≤ 40, line ≤ 160; imports and constants before the first function. Enforced by `tests/guards/test_omvang.doge`.
+3. Comments at most two lines; no rule or section citations, issue numbers, history, TODO or banners. Enforced by `tests/guards/test_commentaar.doge`.
+4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags, path literals, btw literals; no store call in a handler, no `bonk` literal, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.
+5. A collection is read and written only by its owner (§4). Enforced by `tests/guards/test_collecties.doge`.
+6. Catches are narrow; only the outer loops catch everything. Enforced by `tests/guards/test_vangnet.doge`.
+7. Every message is unique and used. Enforced by `tests/guards/test_meldingen.doge`.
+8. Routes are unique, GET or POST, `/internal/` only on `intern_h`, body caps only on POST routes. Enforced by `tests/guards/test_routetabel.doge`.
+9. Upload limits, Doge pin, Node major, port and smoke-test routes agree across files. Enforced by `tests/guards/test_pariteit.doge`.
+10. Test data via fixtures, real test names, test count never down. Enforced by `tests/guards/test_tests.doge`.
+11. No top-level function without a reference in the source. Enforced by `tests/guards/test_dode_code.doge`.
+12. Docs match the code: this module index, paths and links, the Project map, btw-codes, collections and enums, line budgets, no history. Enforced by `tests/guards/test_docs.doge`.
 
-### 5.5 Config
+Ratchet guards accept a baseline in `tests/guards/baseline/<guard>/<path>.txt` that only goes down: lagen, omvang, commentaar, eigenaarschap, collecties, vangnet, tests, dode_code and docs. meldingen, routetabel and pariteit are strict.
 
-`.env` read once at boot → config Dict → passed down explicitly. `main.doge` loads `.env` itself (a small parser; real environment variables win, so `docker compose env_file`/exports override the file). App keys: `INTERN_TOKEN` (none of leeg → scheduler-pup niet gestart, `/internal/*` weigert alles), `MOLLIE_API_KEY`, `WISE_API_TOKEN` (read-only Wise API token voor de USD→EUR-koers; none → USD-sjablonen worden niet geboekt), `POORT`, `DATA_DIR`, `TOEGESTANE_HOSTS` (comma-separated `host[:port]` allow-list for the `Host` header; an entry without port matches any port; unset → loopback-only plus a startup warning), `BIND_HOST` (listener-bind; default `127.0.0.1`, in de container zet `docker-compose.yml` dit op `0.0.0.0` zodat de gepubliceerde poort/reverse-proxy hem bereikt — `main.doge` bindt `cfg["bind_host"]`). Compose consumes `PUBLISH_HOST` separately: default `127.0.0.1`; set the VM/LXC's LAN/VPN address for direct network access.
+### Common violations (wrong → right)
 
-### 5.6 Bijlagen — upload & download
+| Wrong | Right |
+| --- | --- |
+| `store.lees(collectie.JOURNAAL)` in `aangifte.doge` | `journaal.alle(store)` |
+| `"<p>" + tekst + "</p>"` in a handler | A `web/html.doge` builder or `weergave.fout` |
+| `bonk "Onbekende rekening"` | `bonk meldingen.onbekende_rekening(nr)` |
+| `"/journaal/" + id` | `paden.journaal_post(id)` |
+| `env.get("MOLLIE_API_KEY")` in a service | `cfg["mollie_key"]` from `config.laad` |
+| `bedrag * 21 / 100` outside `btw.doge` | `btw.btw_bedrag(ex, code)` |
+| `float(x)` or `nap.now()` in a service | `geld.bedrag(x)`; `store.vandaag()` |
+| `howl.request(...)` in `mollie.doge` | `extern_api.haal_json(...)` |
+| `oh no err!` that swallows everything | `if not fouten.is_domein(err): bonk err` |
+| `store.laad("journaal", [])` | `collectie.JOURNAAL` inside the owner |
 
-The upload form posts `multipart/form-data`; the body arrives as raw Bytes and `web/multipart.doge` extracts the file part(s). `app/services/bijlagen.doge` validates (`valideer`: a file must be chosen, extension allow-list, size-cap — domain constants, *not* `.env` — and magic bytes matching the extension: `%PDF-` within the first 1024 bytes, the PNG signature, JPEG `FF D8 FF`); a multi-file upload goes through `bewaar_alle`, which validates every part before saving any, so an error never leaves a partial batch; derives the mime from the trusted extension (never the client header), issues a `b-<n>` id, and writes the blob atomically via `store.bewaar_bestand` under `data/uploads/{jaar}/{id}.{ext}` (generated name; original filename is metadata only — Hard Rule 7). A bijlage with `journaalpost_id == none` that no post lists in `bijlage_ids` is an inbox item; `bijlagen.koppel` links it through `journaal.koppel_bijlage` (the single journaalpost writer, which enforces the tijdvak-lock), then commits the bijlage side. The post side is the source of truth (`bijlagen.koppelingen`): a half-done link is never linkable elsewhere and the next `koppel` completes it. The inbox page also lists the linked bijlagen with a link to their post (`/journaal/{id}`). **Download is a router route** (`GET /bijlagen/{id}`), never served from `/static/` (bijlagen live outside the static root): the handler looks up the metadata, reads the bytes with `store.laad_bestand`, and returns them with the stored mime + a sanitised `Content-Disposition` filename (RFC 6266: an ASCII fallback in `filename=`, plus `filename*=UTF-8''…` when the name is non-ASCII). Nothing is ever deleted (Hard Rule 3). The size-cap is checked after the full body is in memory (no streaming) — acceptable for a LAN/VPN single-user app.
+## 8. Maintenance
 
----
+Add only the line that says where a new piece lives and what it is for.
 
-## 6. Doge-specific Constraints That Shaped This Design
-
-Read this before proposing structural changes — these are language facts, not preferences:
-
-1. **Pups (threads) deep-copy everything and share no mutable state.** A shared in-memory store across threads is impossible by design → connection pups only do socket-I/O and hand requests to the single-threaded main loop over a bowl (§2); the scheduler uses loopback HTTP. Bowls are the only shared handles; a socket passed in `pack.zoom` args is moved (the sender's handle is closed). A pup *does* see the top-level snapshot (imported modules incl. `nap`/`howl`/`datum` are usable inside `scheduler_lus` — verified). `/internal/*` is gated on the token (`crypto.same`) + a loopback-peer-check (`howl.peer`).
-2. **Binary bodies use `recv_bytes`/`send_bytes`, not `recv`.** `recv` is Str-typed and errors on non-UTF-8, and its `Content-Length` framing counts characters not bytes — so multipart PDF-upload reads the body with `recv_bytes` (byte-accurate) and downloads reply with `send_bytes`. `recv` stays for ASCII urlencoded forms only.
-3. **Decimal/Float never mix** (`TypeError`) and `json.emit(Decimal)` → Float on re-parse → amounts serialize as strings (§4).
-4. **`nap` has stamps only, no date arithmetic** → `lib/datum.doge` owns YYYY-MM-DD math (kwartalen, maandlengtes, schrikkeljaren) in pure string/Int code.
-5. **Keyword args don't work on methods/stored functions** — pass positionally in handler tables.
-6. **Module files hold only definitions** — all boot/wiring lives in `main.doge`.
-7. **A `so` import resolves stdlib → dependency → sibling `.doge`.** Same-directory siblings import by **bare name** (`web/router.doge` uses `so http`); cross-directory modules by string path (`main.doge` uses `so "web/http.doge"`, a test uses `so "../web/http.doge"`). Verified in Phase 1. **There is no import alias, and two modules with the same basename collide** (`foo is already defined`) — so handler modules that `main.doge` imports next to a same-named service carry an `_h` suffix (`app/handlers/rekeningen_h.doge` next to `app/services/rekeningen.doge`). Verified in Phase 2a.
-8. **Dict keys must be Str** (an Int key is a `TypeError`) — a status-code map is `{"404": …}`, looked up via `str(code)`. A **literal `{`/`}` in a string is `\{`/`\}`** — an unescaped `{id}` is interpolation, so route patterns are written `"/journaal/\{id\}"`; and a **`{…}` interpolation can't contain a nested string literal** (`"{html.knop(\"x\")}"` fails — the interpolation "never closes"), so bind the call to a local first. Verified through Phase 2b.
-9. **Handlers reach boot state via `req["ctx"]`, not closures.** The router calls `handler(req)` positionally and handlers are top-level (registered before `start()` builds the store), so they cannot lexically capture it. `afhandel` sets `req["ctx"] = {store, config}` before dispatch; handlers read `req["ctx"]["store"]`. `afhandel` only splits `/static/*` (served directly) from everything else (routed) — there is no auth gate (§5.1).
-
----
-
-## 7. Goal Architecture — NOT instructions
-
-Ideas parked until explicitly asked for; do not implement on your own initiative:
-
-- Invoice ingestion beyond Mollie + the import-map: pull inkoop-PDF's from a supplier API (`howl.request`); e-mail (IMAP) ingestion.
-- ICP-opgaaf export view when 3b-omzet ever occurs.
-- Jaarafsluiting/IB-hulp: afschrijvingen, KIA, urenregistratie.
-- Multi-year archive compaction (audit stays append-only regardless).
+- New module, handler or service: add its §0 row (if it is a new concern) and its module-index row; `tests/guards/test_docs.doge` fails until it is there.
+- New layer, import rule or shared helper: update §3 and the guard that enforces it in the same change.
+- Entity, field, btw-code or enum change: [DATA-MODEL.md](./DATA-MODEL.md). Folder change: the Project map in [AGENTS.md](../AGENTS.md). Runbook change: [PRODUCTION.md](./PRODUCTION.md).
+- Lowering a baseline: the guard prints `Verlaag n naar m in <file>` or `Haal het uit de baseline`; edit or delete that file in the same change. Raising one needs the user's approval.

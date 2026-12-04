@@ -1,0 +1,62 @@
+so fetch
+so "../app/core/config.doge"
+so fixtures
+
+so NAAM = "config"
+
+such standaard_cfg much extra = {}:
+    such uit = {"poort": 8085, "data_dir": "data", "mollie_key": none, "intern_token": none, "wise_token": none, "bind_host": "127.0.0.1", "toegestane_hosts": []}
+    for k in extra:
+        uit[k] = extra[k]
+    return uit
+wow
+
+such schrijf_bestand much inhoud:
+    fixtures.schoon(NAAM)
+    fetch.make_dir(fixtures.map(NAAM))
+    such pad = fetch.join(fixtures.map(NAAM), "instellingen.txt")
+    fetch.write(pad, inhoud)
+    return pad
+wow
+
+such test_config_uit_waarden:
+    such gevallen = [
+        [{}, standaard_cfg()],
+        [{"POORT": "9000"}, standaard_cfg({"poort": 9000})],
+        [{"INTERN_TOKEN": ""}, standaard_cfg()],
+        [{"INTERN_TOKEN": "   "}, standaard_cfg()],
+        [{"INTERN_TOKEN": "abc"}, standaard_cfg({"intern_token": "abc"})],
+        [{"TOEGESTANE_HOSTS": "boekhond.lan,192.168.1.10:8085"}, standaard_cfg({"toegestane_hosts": ["boekhond.lan", "192.168.1.10:8085"]})],
+        [{"DATA_DIR": "/srv/data", "BIND_HOST": "0.0.0.0"}, standaard_cfg({"data_dir": "/srv/data", "bind_host": "0.0.0.0"})],
+        [{"MOLLIE_API_KEY": "test_x", "WISE_API_TOKEN": "w"}, standaard_cfg({"mollie_key": "test_x", "wise_token": "w"})],
+    ]
+    for g in gevallen:
+        amaze config.uit_waarden(g[0]) == g[1], g[0]
+wow
+
+such test_config_poort_is_int:
+    amaze config.uit_waarden({"POORT": "8090"})["poort"] + 1 == 8091
+    amaze config.uit_waarden({})["poort"] + 1 == 8086
+wow
+
+such test_config_dotenv:
+    such inhoud = "# commentaar\n\nPOORT=9000\n  DATA_DIR = \"/srv/data\"  \nINTERN_TOKEN='a=b=c'\nGEEN_IS_TEKEN\n#UIT=1\nTOEGESTANE_HOSTS=a.lan,b.lan\n"
+    such d = config.dotenv(schrijf_bestand(inhoud))
+    amaze d == {"POORT": "9000", "DATA_DIR": "/srv/data", "INTERN_TOKEN": "a=b=c", "TOEGESTANE_HOSTS": "a.lan,b.lan"}
+    fixtures.schoon(NAAM)
+wow
+
+such test_config_dotenv_zonder_bestand:
+    fixtures.schoon(NAAM)
+    amaze config.dotenv(fetch.join(fixtures.map(NAAM), "ontbreekt.txt")) == {}
+wow
+
+such test_config_waarschuwingen:
+    such beide = config.waarschuwingen(standaard_cfg())
+    amaze len(beide) == 2
+    amaze beide[0] == "geen TOEGESTANE_HOSTS: alleen loopback-hosts worden bediend"
+    amaze beide[1] == "geen INTERN_TOKEN: scheduler-pup niet gestart"
+    amaze len(config.waarschuwingen(standaard_cfg({"toegestane_hosts": [" ", ""], "intern_token": "x"}))) == 1
+    amaze config.waarschuwingen(standaard_cfg({"toegestane_hosts": ["a.lan"], "intern_token": "x"})) == []
+wow
+wow

@@ -1,19 +1,33 @@
 so fetch
 so strings
+so http
+so "../lib/teksten.doge"
 
-so CONTENT_TYPES = {"css": "text/css", "js": "text/javascript", "html": "text/html; charset=utf-8", "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "ico": "image/x-icon", "woff2": "font/woff2", "json": "application/json", "pdf": "application/pdf", "txt": "text/plain; charset=utf-8"}
+so CONTENT_TYPES = {
+    "css": "text/css",
+    "js": "text/javascript",
+    "html": http.HTML,
+    "svg": "image/svg+xml",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "ico": "image/x-icon",
+    "woff2": "font/woff2",
+    "json": http.JSON,
+    "pdf": "application/pdf",
+    "txt": http.PLAIN,
+}
 
 such content_type much pad:
-    such e = strings.smoll(fetch.ext(pad))
-    if len(e) > 0 and e[0] == ".":
-        very e = e[1:]
+    such e = teksten.extensie(pad)
     if CONTENT_TYPES.has(e):
         return CONTENT_TYPES[e]
-    return "application/octet-stream"
+    return http.OCTET
 wow
 
 such niet_gevonden:
-    return {"status": 404, "headers": {"Content-Type": "text/plain; charset=utf-8"}, "body": "niet gevonden"}
+    return http.tekst_response(404, "niet gevonden")
 wow
 
 # Traversal-check op de rauwe URL-segmenten, vóór we het filesystem raken.
@@ -26,7 +40,29 @@ such veilig much segmenten:
     return true
 wow
 
-such bedien much root, urlpad:
+# If-None-Match is een lijst ETags (of *); W/ telt niet mee: GET-revalidatie vergelijkt zwak.
+such etag_past much headers, etag:
+    if not headers.has("if-none-match"):
+        return false
+    for waarde in headers["if-none-match"]:
+        for kandidaat in strings.split(waarde, ","):
+            such t = strings.trim(kandidaat)
+            if t[0:2] == "W/":
+                very t = t[2:]
+            if t == "*" or t == etag:
+                return true
+    return false
+wow
+
+# Grootte en wijzigtijd volstaan: een 304 hoeft het bestand dan niet te lezen.
+such etag_van much st:
+    such grootte = st["size"]
+    such gewijzigd = int(st["modified"])
+    return "\"{grootte}-{gewijzigd}\""
+wow
+
+# headers zijn de request-headers (namen in kleine letters, waarden als lijst).
+such bedien much root, urlpad, headers = {}:
     such segmenten = strings.split(urlpad, "/")
     if not veilig(segmenten):
         return niet_gevonden()
@@ -45,6 +81,10 @@ such bedien much root, urlpad:
         return niet_gevonden()
     if fetch.stat(pad)["is_dir"]:
         return niet_gevonden()
-    return {"status": 200, "headers": {"Content-Type": content_type(pad)}, "body": fetch.read_bytes(pad)}
+    such etag = etag_van(fetch.stat(pad))
+    if etag_past(headers, etag):
+        return {"status": 304, "headers": {"Cache-Control": http.REVALIDEER, "ETag": etag}, "body": ""}
+    such kop = {"Content-Type": content_type(pad), "Cache-Control": http.REVALIDEER, "ETag": etag}
+    return {"status": 200, "headers": kop, "body": fetch.read_bytes(pad)}
 wow
 wow

@@ -1,153 +1,19 @@
-so env
-so fetch
-so strings
 so howl
 so pack
 so nap
 so "lib/datum.doge"
 so "web/http.doge"
-so "web/router.doge"
 so "web/static.doge"
 so "web/herkomst.doge"
+so "app/core/config.doge"
+so "app/core/paden.doge"
+so "app/core/meldingen.doge"
+so "app/routes.doge"
 so "app/store/store.doge"
 so "app/services/rekeningen.doge"
-so "app/services/overdracht.doge"
-so "app/handlers/rekeningen_h.doge"
-so "app/handlers/journaal_h.doge"
-so "app/handlers/dashboard_h.doge"
-so "app/handlers/bijlagen_h.doge"
-so "app/handlers/aangifte_h.doge"
-so "app/handlers/rapporten_h.doge"
-so "app/handlers/mollie_h.doge"
-so "app/handlers/terugkerend_h.doge"
-so "app/handlers/intern_h.doge"
-so "app/handlers/overdracht_h.doge"
 
 # Geen login: single-user achter LAN/VPN. State gaat via req["ctx"]: de router roept
 # handler(req) positioneel aan en closures bereiken de bootstate niet.
-
-so STATIC_ROOT = "static"
-so STATIC_PREFIX = "/static/"
-
-such ontquote much s:
-    if len(s) >= 2:
-        such eerste = s[0]
-        such laatste = s[len(s) - 1]
-        if eerste == laatste and (eerste == "\"" or eerste == "'"):
-            return s[1:len(s) - 1]
-    return s
-wow
-
-# Ontbreekt .env, dan leeg: docker compose injecteert dan via env_file.
-such dotenv:
-    such d = {}
-    if not fetch.exists(".env"):
-        return d
-    for regel in strings.split(fetch.read(".env"), "\n"):
-        such r = strings.trim(regel)
-        if r == "" or r[0] == "#" or not strings.contains(r, "="):
-            continue
-        such sleutel = strings.trim(strings.split(r, "=")[0])
-        such waarde = strings.trim(r[len(strings.split(r, "=")[0]) + 1:])
-        d[sleutel] = ontquote(waarde)
-    return d
-wow
-
-# Echte env-var wint van het .env-bestand, zodat exports en compose env_file altijd overriden.
-such haal much sleutel, envd:
-    such v = env.get(sleutel)
-    if v != none:
-        return v
-    if envd.has(sleutel):
-        return envd[sleutel]
-    return none
-wow
-
-such config:
-    such envd = dotenv()
-    such poort = haal("POORT", envd)
-    if poort == none:
-        very poort = "8085"
-    such data_dir = haal("DATA_DIR", envd)
-    if data_dir == none:
-        very data_dir = "data"
-    such mollie_key = haal("MOLLIE_API_KEY", envd)
-    such intern_token = haal("INTERN_TOKEN", envd)
-    # Leeg moet als ontbrekend gelden: crypto.same("", "") zou een request zonder token toelaten.
-    if intern_token != none and strings.trim(intern_token) == "":
-        very intern_token = none
-    such wise_token = haal("WISE_API_TOKEN", envd)
-    such bind_host = haal("BIND_HOST", envd)
-    if bind_host == none:
-        very bind_host = "127.0.0.1"
-    such hosts = haal("TOEGESTANE_HOSTS", envd)
-    such toegestane_hosts = []
-    if hosts != none:
-        very toegestane_hosts = strings.split(hosts, ",")
-    if strings.trim(strings.join(toegestane_hosts, "")) == "":
-        bark "geen TOEGESTANE_HOSTS: alleen loopback-hosts worden bediend"
-    return {"poort": int(poort), "data_dir": data_dir, "mollie_key": mollie_key, "intern_token": intern_token, "wise_token": wise_token, "bind_host": bind_host, "toegestane_hosts": toegestane_hosts}
-wow
-
-such health much req:
-    return http.tekst_response(200, "ok")
-wow
-
-such maak_router:
-    such r = router.Router()
-    r.voeg_toe("GET", "/health", health)
-    r.voeg_toe("GET", "/", dashboard_h.home)
-    r.voeg_toe("GET", "/rekeningen", rekeningen_h.lijst)
-    r.voeg_toe("POST", "/rekeningen", rekeningen_h.toevoegen)
-    r.voeg_toe("GET", "/rekeningen/\{nummer\}/deactiveer", rekeningen_h.deactiveer_bevestig)
-    r.voeg_toe("POST", "/rekeningen/\{nummer\}/deactiveer", rekeningen_h.deactiveer)
-    r.voeg_toe("POST", "/rekeningen/\{nummer\}/activeer", rekeningen_h.activeer)
-    r.voeg_toe("GET", "/journaal", journaal_h.lijst)
-    r.voeg_toe("GET", "/journaal/inkoop", journaal_h.inkoop_form)
-    r.voeg_toe("POST", "/journaal/inkoop", journaal_h.inkoop)
-    r.voeg_toe("GET", "/journaal/bank", journaal_h.bank_form)
-    r.voeg_toe("POST", "/journaal/bank", journaal_h.bank)
-    r.voeg_toe("GET", "/journaal/memoriaal", journaal_h.memoriaal_form)
-    r.voeg_toe("POST", "/journaal/memoriaal", journaal_h.memoriaal)
-    r.voeg_toe("GET", "/journaal/storno", journaal_h.storno_form)
-    r.voeg_toe("POST", "/journaal/storno", journaal_h.storno)
-    r.voeg_toe("GET", "/journaal/export.csv", journaal_h.export_csv)
-    r.voeg_toe("GET", "/journaal/\{id\}", journaal_h.detail)
-    r.voeg_toe("GET", "/aangifte", aangifte_h.overzicht)
-    r.voeg_toe("GET", "/aangifte/doen", aangifte_h.doen)
-    r.voeg_toe("POST", "/aangifte/privegebruik", aangifte_h.boek_privegebruik)
-    r.voeg_toe("GET", "/aangifte/dien-in", aangifte_h.dien_in_form)
-    r.voeg_toe("POST", "/aangifte/dien-in", aangifte_h.dien_in)
-    r.voeg_toe("GET", "/aangifte/export.csv", aangifte_h.export_csv)
-    r.voeg_toe("GET", "/aangifte/print", aangifte_h.print_view)
-    r.voeg_toe("GET", "/aangiften", aangifte_h.lijst)
-    r.voeg_toe("GET", "/rapporten/balans", rapporten_h.balans)
-    r.voeg_toe("GET", "/rapporten/balans.csv", rapporten_h.balans_csv)
-    r.voeg_toe("GET", "/rapporten/winst-verlies", rapporten_h.winst_verlies)
-    r.voeg_toe("GET", "/rapporten/winst-verlies.csv", rapporten_h.winst_verlies_csv)
-    r.voeg_toe("GET", "/rapporten/jaaroverzicht", rapporten_h.jaaroverzicht)
-    r.voeg_toe("GET", "/rapporten/jaaroverzicht.csv", rapporten_h.jaaroverzicht_csv)
-    r.voeg_toe("GET", "/mollie", mollie_h.overzicht)
-    r.voeg_toe("POST", "/mollie/sync", mollie_h.sync)
-    r.voeg_toe("POST", "/mollie/afgehandeld", mollie_h.markeer_afgehandeld)
-    r.voeg_toe("GET", "/terugkerend", terugkerend_h.lijst)
-    r.voeg_toe("POST", "/terugkerend", terugkerend_h.toevoegen)
-    r.voeg_toe("GET", "/terugkerend/\{id\}/deactiveer", terugkerend_h.deactiveer_bevestig)
-    r.voeg_toe("POST", "/terugkerend/\{id\}/deactiveer", terugkerend_h.deactiveer)
-    r.voeg_toe("POST", "/terugkerend/\{id\}/activeer", terugkerend_h.activeer)
-    r.voeg_toe("POST", "/terugkerend/genereer", terugkerend_h.genereer)
-    r.voeg_toe("POST", "/internal/run-recurring", intern_h.run_recurring)
-    r.voeg_toe("GET", "/upload", bijlagen_h.upload_form)
-    r.voeg_toe("POST", "/upload", bijlagen_h.upload)
-    r.voeg_toe("GET", "/inbox", bijlagen_h.inbox)
-    r.voeg_toe("POST", "/inbox/scan", bijlagen_h.scan)
-    r.voeg_toe("POST", "/koppel", bijlagen_h.koppel)
-    r.voeg_toe("GET", "/bijlagen/\{id\}", bijlagen_h.download)
-    r.voeg_toe("GET", "/overdracht", overdracht_h.pagina)
-    r.voeg_toe("GET", "/overdracht/export.json", overdracht_h.export_json)
-    r.voeg_toe("POST", "/overdracht/import", overdracht_h.importeer)
-    return r
-wow
 
 such begint_met much s, voorvoegsel:
     if len(s) < len(voorvoegsel):
@@ -165,15 +31,15 @@ such afhandel much req, r, winkel, cfg:
             return http.bouw_response(http.tekst_response(403, reden))
         such pad = req["path"]
         such resp = none
-        if begint_met(pad, STATIC_PREFIX):
-            very resp = static.bedien(STATIC_ROOT, pad[7:])
+        if begint_met(pad, paden.STATIC_PREFIX):
+            very resp = static.bedien(config.STATIC_MAP, pad[len(paden.STATIC_PREFIX):], req["headers"])
         else:
             req["ctx"] = {"store": winkel, "config": cfg}
             very resp = r.verwerk(req)
         return http.bouw_response(resp, req["method"] == "HEAD")
     oh no err!
         bark "verzoekfout: " + err.message
-        return http.bouw_response(http.tekst_response(500, "interne fout"))
+        return http.bouw_response(http.tekst_response(500, meldingen.INTERNE_FOUT))
 wow
 
 # Pups delen geen state: loopback-HTTP naar /internal/run-recurring is het enige kanaal.
@@ -182,10 +48,10 @@ such scheduler_lus much cfg:
     such poort = cfg["poort"]
     such token = cfg["intern_token"]
     while true:
-        nap.rest(datum.seconden_tot_uur(6))
+        nap.rest(datum.seconden_tot_uur(config.SCHEDULER_UUR))
         pls
-            such url = "http://127.0.0.1:{poort}/internal/run-recurring"
-            such opts = {"headers": {"X-Intern-Token": token}}
+            such url = "http://127.0.0.1:{poort}{paden.INTERN_RUN}"
+            such opts = {"headers": {config.INTERN_TOKEN_KOP: token}}
             such resp = howl.request("POST", url, opts)
             such st = resp["status"]
             bark "scheduler: run-recurring status {st}"
@@ -194,20 +60,20 @@ such scheduler_lus much cfg:
 wow
 
 such start:
-    such cfg = config()
-    such winkel = store.Store(cfg["data_dir"])
+    such cfg = config.laad()
+    for melding in config.waarschuwingen(cfg):
+        bark melding
+    such winkel = store.Store(cfg["data_dir"], datum.Klok())
     rekeningen.seed(winkel)
-    such r = maak_router()
+    such r = routes.maak_router()
     such host = cfg["bind_host"]
     such listener = howl.listen(host, cfg["poort"])
     such p = cfg["poort"]
     bark "boekhond luistert op {host}:{p}"
     if cfg["intern_token"] != none:
         pack.zoom(scheduler_lus, [cfg])
-    else:
-        bark "geen INTERN_TOKEN: scheduler-pup niet gestart"
     such verzoeken = pack.bowl()
-    pack.zoom(http.serveer, [listener, verzoeken, {"/overdracht/import": overdracht.MAX_IMPORT_BYTES}])
+    pack.zoom(http.serveer, [listener, verzoeken, routes.BODY_CAPS])
     while true:
         such item = pack.sniff(verzoeken)
         pack.drop(item[1], afhandel(item[0], r, winkel, cfg))

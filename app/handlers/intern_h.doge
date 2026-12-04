@@ -1,60 +1,60 @@
 so "../../web/http.doge"
+so "../services/dagtaak.doge"
 so "../services/mollie.doge"
-so "../services/terugkerend.doge"
-so "../services/bijlagen.doge"
 so "../services/wisselkoers.doge"
-so "../../lib/datum.doge"
+so "../core/config.doge"
+so "../core/meldingen.doge"
+so invoer_h
 so crypto
 so strings
 
-# Guard: INTERN_TOKEN via crypto.same (constant-time) plus loopback-peer. Elke stap loopt in
-# een eigen pls/oh no zodat één fout de rest niet stopt.
-such run_recurring much req:
-    such cfg = req["ctx"]["config"]
-    such store = req["ctx"]["store"]
+such toegang much req:
     such vanaf = req["peer_host"]
     if vanaf == none or not http.is_loopback(vanaf):
-        return http.tekst_response(403, "verboden")
-    such verwacht = cfg["intern_token"]
+        return false
+    such verwacht = invoer_h.config(req)["intern_token"]
     such kop = req["headers"]
-    such gekregen = ""
-    if kop.has("x-intern-token"):
-        very gekregen = kop["x-intern-token"][0]
-    if verwacht == none or verwacht == "" or not crypto.same(verwacht, gekregen):
+    such gekregen = kop[config.INTERN_TOKEN_KOP][0] if kop.has(config.INTERN_TOKEN_KOP) else ""
+    return verwacht != none and verwacht != "" and crypto.same(verwacht, gekregen)
+wow
+
+such mollie_regels much s:
+    such kop = "{dagtaak.MOLLIE} {s["geboekt"]} geboekt"
+    if s["geweigerd"] > 0:
+        very kop = kop + meldingen.en_geweigerd(s["geweigerd"])
+    such uit = [kop]
+    for m in s["meldingen"]:
+        uit.append("{dagtaak.MOLLIE}: {m[1]}")
+    return uit
+wow
+
+such stap_regels much s:
+    such naam = s["stap"]
+    if s["fout"] != none:
+        return ["{naam} fout: {s["fout"]}"]
+    such r = s["resultaat"]
+    if naam == dagtaak.MOLLIE:
+        return mollie_regels(r)
+    if naam == dagtaak.TERUGKEREND:
+        such uit = ["{naam} {r["geboekt"]} geboekt"]
+        for f in r["fouten"]:
+            uit.append("{naam} fout: {f["reden"]}")
+        return uit
+    return ["{naam} {r}"]
+wow
+
+# Een domeinfout in een stap staat in de tekst en geeft 200; alleen een interne fout geeft 500.
+such run_recurring much req:
+    if not toegang(req):
         return http.tekst_response(403, "verboden")
+    such cfg = invoer_h.config(req)
+    such bronnen = {"mollie": mollie.bron(cfg), "koers": wisselkoers.bron(cfg)}
+    such stappen = dagtaak.draai(invoer_h.store(req), bronnen)
     such regels = []
-    if cfg["mollie_key"] != none:
-        pls
-            such mr = mollie.sync(store, cfg["mollie_key"])
-            such mg = mr["geboekt"]
-            such mt = "mollie {mg} geboekt"
-            if len(mr["verschoven"]) > 0:
-                very mt = mt + ", verschoven: " + strings.join(mr["verschoven"], ", ")
-            if len(mr["vergrendeld"]) > 0:
-                very mt = mt + ", vergrendeld: " + strings.join(mr["vergrendeld"], ", ")
-            if len(mr["geweigerd"]) > 0:
-                very mt = mt + ", geweigerd (geen EUR): " + strings.join(mr["geweigerd"], ", ")
-            if len(mr["mislukt"]) > 0:
-                very mt = mt + ", mislukt: " + strings.join(mr["mislukt"], ", ")
-            regels.append(mt)
-        oh no err!
-            regels.append("mollie fout: {err.message}")
-    pls
-        such kb = none
-        if cfg.has("wise_token") and cfg["wise_token"] != none:
-            very kb = wisselkoers.Wise(cfg["wise_token"])
-        such tr = terugkerend.genereer(store, datum.vandaag(), kb)
-        such tg = tr["geboekt"]
-        regels.append("terugkerend {tg} geboekt")
-        for f in tr["fouten"]:
-            regels.append("terugkerend fout: {f}")
-    oh no err!
-        regels.append("terugkerend fout: {err.message}")
-    pls
-        such sr = bijlagen.scan_import(store)
-        regels.append("scan " + bijlagen.scan_samenvatting(sr))
-    oh no err!
-        regels.append("scan fout: {err.message}")
-    return http.tekst_response(200, strings.join(regels, "; "))
+    for s in stappen:
+        for r in stap_regels(s):
+            regels.append(r)
+    such status = 500 if dagtaak.interne_fout(stappen) else 200
+    return http.tekst_response(status, strings.join(regels, "; "))
 wow
 wow

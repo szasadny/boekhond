@@ -3,402 +3,319 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/journaal.doge"
-so "../services/rekeningen.doge"
-so "../services/btw.doge"
-so "../services/aangifte.doge"
-so "../services/bijlagen.doge"
-so "../../lib/datum.doge"
+so "../services/boekingen.doge"
 so "../../lib/geld.doge"
-so "../../lib/csv.doge"
+so "../../lib/datum.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
 so weergave
+so invoer_h
 
 so MEMO_RIJEN = 6
+so REGEL_VELDEN = ["regel_rekening", "regel_debet", "regel_credit", "regel_btw", "regel_btw_bedrag"]
+so KANT_OPTIES = [[journaal.KANT_STORTING, "storting (geld erin)"], [journaal.KANT_ONTTREKKING, "onttrekking (geld eruit)"]]
 
-such lijst_van much velden, sleutel:
-    if velden.has(sleutel):
-        return velden[sleutel]
-    return []
-wow
-
-such element much lst, i:
-    if i < len(lst):
-        return lst[i]
-    return ""
-wow
-
-such rekening_opties much store:
+such rekening_opties much reks:
     such o = [["", "(kies rekening)"]]
-    for r in rekeningen.alle(store):
-        if r["actief"]:
-            such nr = r["nummer"]
-            such naam = r["naam"]
-            o.append([nr, "{nr} {naam}"])
+    for r in reks:
+        such nr = r["nummer"]
+        such naam = r["naam"]
+        o.append([nr, "{nr} {naam}"])
     return o
 wow
 
-# ?tv=JJJJ-K, anders ?j=&kw=, anders het te-doen tijdvak (niet blind het huidige kwartaal).
-such gekozen_tijdvak much store, query:
-    such te = aangifte.te_doen_tijdvak(store, datum.vandaag())
-    such j = forms.geheel(query, "j", te[0])
-    such kw = forms.geheel(query, "kw", te[1])
-    such tv = forms.enkel(query, "tv", "")
-    if len(tv) == 6 and tv[4] == "-":
-        pls
-            very j = int(tv[0:4])
-            very kw = int(tv[5:6])
-        oh no err!
-            very j = te[0]
-            very kw = te[1]
-    if kw < 1 or kw > 4:
-        return te
-    return [j, kw]
+# Zonder geldige keuze het te-doen tijdvak, niet blind het huidige kwartaal.
+such gekozen_tijdvak much req:
+    return invoer_h.tijdvak_keuze(req, boekingen.standaard_tijdvak(invoer_h.store(req)))
 wow
 
-such tijdvak_keuze much store, j, kw:
+# Een ongeldig tijdvak is een kale 400 met de melding.
+such per_tijdvak much req, lees, antwoord:
+    such keuze = gekozen_tijdvak(req)
+    such lees_keuze:
+        return antwoord(lees(invoer_h.store(req), keuze))
+    wow
+    return weergave.kale_400(lees_keuze)
+wow
+
+such tijdvak_keuze much m:
     such opties = []
-    for t in aangifte.tijdvakken(store, datum.vandaag()):
+    for t in m["keuzes"]:
         such tj = t["jaar"]
         such tkw = t["kwartaal"]
-        such label = "Q{tkw}-{tj}"
-        if t["status"] == "ingediend":
+        such label = datum.kwartaal_label(tj, tkw)
+        if t["ingediend"]:
             very label = label + " (ingediend)"
         opties.append(["{tj}-{tkw}", label])
-    such sel = html.select("tv", opties, "{j}-{kw}")
+    such sel = html.select("tv", opties, "{m["jaar"]}-{m["kwartaal"]}")
     such kn = html.knop("Toon")
-    return "<form action=\"/journaal\" method=\"get\" class=\"inline\"><label>Tijdvak {sel}</label>{kn}</form>"
+    return "<form action=\"{paden.JOURNAAL}\" method=\"get\" class=\"inline\"><label>Tijdvak {sel}</label>{kn}</form>"
+wow
+
+such storno_status much s:
+    such ref = s["ref"]
+    such l = html.link(paden.journaal_post(ref), ref)
+    if s["soort"] == journaal.STATUS_STORNO_VAN:
+        return "Storno van {l}"
+    if s["soort"] == journaal.STATUS_GESTORNEERD:
+        return "Gestorneerd door {l}"
+    if s["soort"] == journaal.STATUS_TERUGBETAALD:
+        return "Terugbetaald via {l}"
+    if s["soort"] == journaal.STATUS_REFUND:
+        return "Mollie-refund"
+    return html.link(paden.journaal_storno(ref), "Storneer")
+wow
+
+such lijst_inhoud much m:
+    such j = m["jaar"]
+    such kw = m["kwartaal"]
+    such body = ""
+    for p in m["posten"]:
+        such d = html.escape(p["datum"])
+        such oms = html.link(paden.journaal_post(p["id"]), p["omschrijving"])
+        such bron = html.escape(p["bron"])
+        such bedrag = html.escape(geld.formatteer(p["totaal"]))
+        such slink = storno_status(p["status"])
+        very body = body + "<tr><td>{d}</td><td>{oms}</td><td>{bron}</td><td class=\"num\">{bedrag}</td><td>{slink}</td></tr>"
+    such tabel = "<table><thead><tr><th>Datum</th><th>Omschrijving</th><th>Bron</th><th class=\"num\">Bedrag</th><th>Actie</th></tr></thead><tbody>{body}</tbody></table>"
+    such l_ink = html.link(paden.JOURNAAL_INKOOP, "Inkoop boeken")
+    such l_bank = html.link(paden.JOURNAAL_BANK, "Bank/privé boeken")
+    such l_memo = html.link(paden.JOURNAAL_MEMORIAAL, "Memoriaalpost")
+    such l_csv = html.link(paden.met_tijdvak(paden.JOURNAAL_EXPORT, j, kw), "CSV")
+    such keuze = tijdvak_keuze(m) + weergave.kwartaal_nav(paden.JOURNAAL, m["navigatie"])
+    such status = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak" if m["ingediend"] else "open"
+    return "<h1>Journaal {datum.kwartaal_label(j, kw)}</h1>{keuze}<p>Status: {status}.</p><p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>{tabel}"
+wow
+
+such lijst_antwoord much m:
+    return http.html_response(weergave.render("Journaal", lijst_inhoud(m)))
 wow
 
 such lijst much req:
-    such store = req["ctx"]["store"]
-    such jk = gekozen_tijdvak(store, req["query"])
-    such j = jk[0]
-    such kw = jk[1]
-    such fout = weergave.tijdvak_fout(store, j, kw)
-    if fout != none:
-        return fout
-    such body = ""
-    such posten = store.laad("journaal", [])
-    such gestorneerd = journaal.storno_index(posten)
-    such terugbetaald = journaal.refund_index(posten)
-    for p in posten:
-        if not datum.in_kwartaal(p["datum"], j, kw):
-            continue
-        such totaal = dec("0")
-        for r in p["regels"]:
-            very totaal = totaal + geld.bedrag(r["debet"])
-        such d = html.escape(p["datum"])
-        such pid = p["id"]
-        such oms = html.link("/journaal/{pid}", p["omschrijving"])
-        such bron = html.escape(p["bron"])
-        such bedrag = html.escape(geld.formatteer(totaal))
-        such slink = storno_status(p, gestorneerd, terugbetaald)
-        very body = body + "<tr><td>{d}</td><td>{oms}</td><td>{bron}</td><td class=\"num\">{bedrag}</td><td>{slink}</td></tr>"
-    such tabel = "<table><thead><tr><th>Datum</th><th>Omschrijving</th><th>Bron</th><th class=\"num\">Bedrag</th><th>Actie</th></tr></thead><tbody>{body}</tbody></table>"
-    such l_ink = html.link("/journaal/inkoop", "Inkoop boeken")
-    such l_bank = html.link("/journaal/bank", "Bank/privé boeken")
-    such l_memo = html.link("/journaal/memoriaal", "Memoriaalpost")
-    such csvhref = "/journaal/export.csv?j={j}&kw={kw}"
-    such l_csv = html.link(csvhref, "CSV")
-    such acties = "<p>{l_ink} · {l_bank} · {l_memo} · {l_csv}</p>"
-    such keuze = tijdvak_keuze(store, j, kw) + weergave.kwartaal_nav(store, "/journaal", j, kw)
-    such status = "open"
-    if aangifte.is_ingediend(store.laad("aangiften", []), j, kw):
-        very status = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak"
-    such inhoud = "<h1>Journaal Q{kw}-{j}</h1>{keuze}<p>Status: {status}.</p>{acties}{tabel}"
-    return http.html_response(weergave.render("Journaal", inhoud))
+    return per_tijdvak(req, boekingen.lijst, lijst_antwoord)
 wow
 
-such bedrag_cel much rauw:
-    if rauw == "":
-        return ""
-    return geld.formatteer(geld.bedrag(rauw))
+such bedrag_cel much b:
+    return "" if b == none else geld.formatteer(b)
 wow
 
-such storno_status much p, gestorneerd, terugbetaald:
-    such pid = p["id"]
-    if p.has("storno_van") and p["storno_van"] != none:
-        such van = p["storno_van"]
-        such l = html.link("/journaal/{van}", van)
-        return "Storno van {l}"
-    if gestorneerd.has(pid):
-        such door = gestorneerd[pid]
-        such l = html.link("/journaal/{door}", door)
-        return "Gestorneerd door {l}"
-    if terugbetaald.has(pid):
-        such rid = terugbetaald[pid]
-        such l = html.link("/journaal/{rid}", rid)
-        return "Terugbetaald via {l}"
-    return html.link("/journaal/storno?id={pid}", "Storneer")
-wow
-
-such detail_inhoud much store, posten, p:
-    such pid = html.escape(p["id"])
-    such d = html.escape(p["datum"])
-    such oms = html.escape(p["omschrijving"])
-    such bron = html.escape(p["bron"])
+such detail_meta much m:
+    such d = html.escape(m["datum"])
+    such oms = html.escape(m["omschrijving"])
+    such bron = html.escape(m["bron"])
     such meta = "<dt>Datum</dt><dd>{d}</dd><dt>Omschrijving</dt><dd>{oms}</dd><dt>Bron</dt><dd>{bron}</dd>"
-    if p.has("relatie") and p["relatie"] != "":
-        such rel = html.escape(p["relatie"])
+    if m["relatie"] != "":
+        such rel = html.escape(m["relatie"])
         very meta = meta + "<dt>Relatie</dt><dd>{rel}</dd>"
-    if p.has("correctie_van_datum") and p["correctie_van_datum"] != none:
-        such cd = html.escape(p["correctie_van_datum"])
-        if p.has("correctie_van") and p["correctie_van"] != none:
-            such van = p["correctie_van"]
-            such l = html.link("/journaal/{van}", van)
-            very cd = "{l} ({cd})"
+    if m["correctie_van_datum"] != none:
+        such cd = html.escape(m["correctie_van_datum"])
+        such van = m["correctie_van"]
+        if van != none:
+            very cd = "{html.link(paden.journaal_post(van), van)} ({cd})"
         very meta = meta + "<dt>Correctie van</dt><dd>{cd}</dd>"
-    such status = storno_status(p, journaal.storno_index(posten), journaal.refund_index(posten))
-    very meta = meta + "<dt>Storno</dt><dd>{status}</dd>"
-    such rek_lijst = rekeningen.alle(store)
+    such status = storno_status(m["status"])
+    return meta + "<dt>Storno</dt><dd>{status}</dd>"
+wow
+
+such bijlagen_lijst much items:
+    if len(items) == 0:
+        return "<p>Geen bijlagen gekoppeld.</p>"
+    such li = ""
+    for b in items:
+        such l = html.link(paden.bijlage(b["id"]), b["naam"])
+        very li = li + "<li>{l}</li>"
+    return "<ul>{li}</ul>"
+wow
+
+such detail_inhoud much m:
     such rijen = []
-    for r in p["regels"]:
-        such nr = r["rekening"]
-        such rek = rekeningen.zoek(rek_lijst, nr)
-        such naam = "" if rek == none else rek["naam"]
-        such code = ""
-        if r.has("btw_code") and r["btw_code"] != none:
-            very code = r["btw_code"]
-        rijen.append(["{nr} {naam}", bedrag_cel(r["debet"]), bedrag_cel(r["credit"]), code])
+    for r in m["regels"]:
+        such code = "" if r["btw_code"] == none else r["btw_code"]
+        rijen.append(["{r["rekening"]} {r["naam"]}", bedrag_cel(r["debet"]), bedrag_cel(r["credit"]), code])
     such tabel = html.tabel(["Rekening", "Debet", "Credit", "Btw-code"], rijen, [1, 2])
-    such ids = p["bijlage_ids"] if p.has("bijlage_ids") else []
-    such bijl = "<p>Geen bijlagen gekoppeld.</p>"
-    if len(ids) > 0:
-        such alle = bijlagen.alle(store)
-        such items = ""
-        for bid in ids:
-            such b = bijlagen.zoek(alle, bid)
-            such tekst = bid if b == none else b["bestandsnaam_origineel"]
-            such l = html.link("/bijlagen/{bid}", tekst)
-            very items = items + "<li>{l}</li>"
-        very bijl = "<ul>{items}</ul>"
-    return "<h1>Journaalpost {pid}</h1><dl>{meta}</dl><h2>Regels</h2>{tabel}<h2>Bijlagen</h2>{bijl}"
+    such pid = html.escape(m["id"])
+    such bijl = bijlagen_lijst(m["bijlagen"])
+    return "<h1>Journaalpost {pid}</h1><dl>{detail_meta(m)}</dl><h2>Regels</h2>{tabel}<h2>Bijlagen</h2>{bijl}"
 wow
 
 such detail much req:
-    such store = req["ctx"]["store"]
-    such posten = store.laad("journaal", [])
-    such p = journaal.zoek_post(posten, req["params"]["id"])
-    if p == none:
-        return http.tekst_response(404, "journaalpost niet gevonden")
-    return http.html_response(weergave.render("Journaalpost", detail_inhoud(store, posten, p)))
+    such m = boekingen.detail(invoer_h.store(req), invoer_h.param(req, "id"))
+    if m == none:
+        return http.tekst_response(404, meldingen.JOURNAALPOST_NIET_GEVONDEN)
+    return http.html_response(weergave.render("Journaalpost", detail_inhoud(m)))
 wow
 
-such inkoop_inhoud much store, melding, invoer = {}:
-    such vd = html.veld("datum", "Datum", "date", forms.enkel(invoer, "datum", datum.vandaag()))
+# Een domeinfout toont het formulier opnieuw met de invoer en een foutbanner.
+such boek much req, titel, lees, boeker, inhoud:
+    such v = invoer_h.velden(req)
+    pls
+        such post = boeker(invoer_h.store(req), lees(v))
+        return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, post["datum"]))
+    oh no err!
+        return http.html_response(weergave.render(titel, inhoud(req, weergave.domeinfout(err), v)), 400)
+wow
+
+such datumveld much invoer, m:
+    return html.veld("datum", "Datum", "date", forms.enkel(invoer, "datum", m["datum"]))
+wow
+
+such inkoop_inhoud much req, melding, invoer = {}:
+    such m = boekingen.inkoop_formulier(invoer_h.store(req), invoer_h.vandaag(req))
+    such vd = datumveld(invoer, m)
     such vlev = html.veld("leverancier", "Leverancier", "text", forms.enkel(invoer, "leverancier", ""))
     such voms = html.veld("omschrijving", "Omschrijving", "text", forms.enkel(invoer, "omschrijving", ""))
     such vbedrag = html.veld("bedrag_ex", "Bedrag excl. btw (horeca en BUA: incl. btw)", "text", forms.enkel(invoer, "bedrag_ex", ""))
     such sbtw = html.select("btw_code", weergave.inkoop_btw_opties(true), forms.enkel(invoer, "btw_code", ""))
     such vbtw = "<label>Btw-code {sbtw}</label>"
-    such srek = html.select("kosten_rek", weergave.kostenrekening_opties(store, true), forms.enkel(invoer, "kosten_rek", ""))
+    such srek = html.select("kosten_rek", weergave.kostenrekening_opties(invoer_h.store(req), true), forms.enkel(invoer, "kosten_rek", ""))
     such vrek = "<label>Kostenrekening {srek}</label>"
-    such form = html.formulier("/journaal/inkoop", "post", [vd, vlev, voms, vbedrag, vbtw, vrek, html.knop("Boeken")])
+    such form = html.formulier(paden.JOURNAAL_INKOOP, "post", [vd, vlev, voms, vbedrag, vbtw, vrek, html.knop("Boeken")])
     such leg = weergave.btw_legenda("inkoop")
     return "{melding}<h1>Inkoop boeken</h1>{form}{leg}"
 wow
 
-such inkoop_form much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Inkoop", inkoop_inhoud(store, "")))
+such inkoop_formulier much req:
+    return http.html_response(weergave.render("Inkoop", inkoop_inhoud(req, "")))
+wow
+
+such inkoop_invoer much v:
+    such uit = {"bedrag_ex": invoer_h.bedrag(v, "bedrag_ex")}
+    for naam in ["datum", "leverancier", "omschrijving", "btw_code", "kosten_rek"]:
+        uit[naam] = forms.enkel(v, naam, "")
+    return uit
 wow
 
 such inkoop much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
-    pls
-        such ex = geld.parse(forms.enkel(v, "bedrag_ex", ""))
-        such rek = forms.enkel(v, "kosten_rek", "")
-        such code = journaal.inkoop_btw_code(rekeningen.alle(store), rek, forms.enkel(v, "btw_code", ""))
-        such post = journaal.inkoop_post(forms.enkel(v, "datum", ""), forms.enkel(v, "leverancier", ""), forms.enkel(v, "omschrijving", ""), ex, code, rek)
-        journaal.bewaar(store, post)
-        return http.redirect(weergave.tijdvak_href("/journaal", post["datum"]))
-    oh no err!
-        return http.html_response(weergave.render("Inkoop", inkoop_inhoud(store, weergave.domeinfout(err), v)), 400)
+    return boek(req, "Inkoop", inkoop_invoer, boekingen.boek_inkoop, inkoop_inhoud)
 wow
 
-such bank_inhoud much store, melding, invoer = {}:
-    such vd = html.veld("datum", "Datum", "date", forms.enkel(invoer, "datum", datum.vandaag()))
+such bank_inhoud much req, melding, invoer = {}:
+    such m = boekingen.bank_formulier(invoer_h.store(req), invoer_h.vandaag(req))
+    such vd = datumveld(invoer, m)
     such voms = html.veld("omschrijving", "Omschrijving", "text", forms.enkel(invoer, "omschrijving", ""))
-    such tegen = []
-    for o in rekening_opties(store):
-        if o[0] != rekeningen.REK_PRIVE:
-            tegen.append(o)
-    such srek = html.select("rekening", tegen, forms.enkel(invoer, "rekening", ""))
+    such srek = html.select("rekening", rekening_opties(m["rekeningen"]), forms.enkel(invoer, "rekening", ""))
     such vrek = "<label>Rekening {srek}</label>"
     such vbedrag = html.veld("bedrag", "Bedrag", "text", forms.enkel(invoer, "bedrag", ""))
-    such kant_opties = [["storting", "storting (geld erin)"], ["onttrekking", "onttrekking (geld eruit)"]]
-    such skant = html.select("kant", kant_opties, forms.enkel(invoer, "kant", "storting"))
+    such skant = html.select("kant", KANT_OPTIES, forms.enkel(invoer, "kant", m["kant"]))
     such vkant = "<label>Soort {skant}</label>"
-    such form = html.formulier("/journaal/bank", "post", [vd, voms, vrek, vbedrag, vkant, html.knop("Boeken")])
+    such form = html.formulier(paden.JOURNAAL_BANK, "post", [vd, voms, vrek, vbedrag, vkant, html.knop("Boeken")])
     return "{melding}<h1>Bank/privé boeken</h1>{form}"
 wow
 
-such bank_form much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Bank", bank_inhoud(store, "")))
+such bank_formulier much req:
+    return http.html_response(weergave.render("Bank", bank_inhoud(req, "")))
+wow
+
+such bank_invoer much v:
+    such datum_s = forms.enkel(v, "datum", "")
+    such oms = forms.enkel(v, "omschrijving", "")
+    such kant = forms.enkel(v, "kant", journaal.KANT_STORTING)
+    return {"datum": datum_s, "omschrijving": oms, "rekening": forms.enkel(v, "rekening", ""), "bedrag": invoer_h.bedrag(v, "bedrag"), "kant": kant}
 wow
 
 such bank much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
-    pls
-        such bedrag = geld.parse(forms.enkel(v, "bedrag", ""))
-        such post = journaal.prive_post(forms.enkel(v, "datum", ""), forms.enkel(v, "omschrijving", ""), forms.enkel(v, "rekening", ""), bedrag, forms.enkel(v, "kant", "storting"))
-        journaal.bewaar(store, post)
-        return http.redirect(weergave.tijdvak_href("/journaal", post["datum"]))
-    oh no err!
-        return http.html_response(weergave.render("Bank", bank_inhoud(store, weergave.domeinfout(err), v)), 400)
+    return boek(req, "Bank", bank_invoer, boekingen.boek_bank, bank_inhoud)
 wow
 
-such memoriaal_rij much store, rek = "", deb = "", cred = "", code = "", bb = "":
-    such rk = html.select("regel_rekening", rekening_opties(store), rek)
-    such db = "<input name=\"regel_debet\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(deb)}\">"
-    such cr = "<input name=\"regel_credit\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(cred)}\">"
-    such bt = html.select("regel_btw", weergave.btw_opties_leeg(), code)
-    such fb = "<input name=\"regel_btw_bedrag\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(bb)}\">"
+such memoriaal_rij much opties, rij:
+    such rk = html.select("regel_rekening", opties, forms.enkel(rij, "regel_rekening", ""))
+    such db = "<input name=\"regel_debet\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(forms.enkel(rij, "regel_debet", ""))}\">"
+    such cr = "<input name=\"regel_credit\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(forms.enkel(rij, "regel_credit", ""))}\">"
+    such bt = html.select("regel_btw", weergave.btw_opties_leeg(), forms.enkel(rij, "regel_btw", ""))
+    such fb = "<input name=\"regel_btw_bedrag\" type=\"text\" inputmode=\"decimal\" value=\"{html.escape(forms.enkel(rij, "regel_btw_bedrag", ""))}\">"
     return "<tr><td>{rk}</td><td>{db}</td><td>{cr}</td><td>{bt}</td><td>{fb}</td></tr>"
 wow
 
-such memoriaal_inhoud much store, melding, invoer = {}:
-    such vd = html.veld("datum", "Datum", "date", forms.enkel(invoer, "datum", datum.vandaag()))
+such memoriaal_inhoud much req, melding, invoer = {}:
+    such m = boekingen.memoriaal_formulier(invoer_h.store(req), invoer_h.vandaag(req))
+    such vd = datumveld(invoer, m)
     such voms = html.veld("omschrijving", "Omschrijving", "text", forms.enkel(invoer, "omschrijving", ""))
     such vrel = html.veld("relatie", "Relatie", "text", forms.enkel(invoer, "relatie", ""))
     such vcor = html.veld("correctie_van", "Correctie van post (id, optioneel)", "text", forms.enkel(invoer, "correctie_van", ""))
-    such reks = lijst_van(invoer, "regel_rekening")
-    such debs = lijst_van(invoer, "regel_debet")
-    such creds = lijst_van(invoer, "regel_credit")
-    such btws = lijst_van(invoer, "regel_btw")
-    such bbs = lijst_van(invoer, "regel_btw_bedrag")
+    such opties = rekening_opties(m["rekeningen"])
+    such ingevuld = invoer_h.rijen(invoer, REGEL_VELDEN)
     such rijen = ""
-    for i in range(len(reks) if len(reks) > MEMO_RIJEN else MEMO_RIJEN):
-        very rijen = rijen + memoriaal_rij(store, element(reks, i), element(debs, i), element(creds, i), element(btws, i), element(bbs, i))
+    for i in range(len(ingevuld) if len(ingevuld) > MEMO_RIJEN else MEMO_RIJEN):
+        very rijen = rijen + memoriaal_rij(opties, ingevuld[i] if i < len(ingevuld) else {})
     such tabel = "<table><thead><tr><th>Rekening</th><th>Debet</th><th>Credit</th><th>Btw-code</th><th>Factuur-btw (optioneel)</th></tr></thead><tbody>{rijen}</tbody></table>"
     such knop = html.knop("Boeken")
-    such form = "<form action=\"/journaal/memoriaal\" method=\"post\">{vd}{voms}{vrel}{vcor}{tabel}{knop}</form>"
+    such form = "<form action=\"{paden.JOURNAAL_MEMORIAAL}\" method=\"post\">{vd}{voms}{vrel}{vcor}{tabel}{knop}</form>"
     such leg = weergave.btw_legenda("alle")
     return "{melding}<h1>Memoriaalpost</h1>{form}{leg}"
 wow
 
-such memoriaal_form much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Memoriaal", memoriaal_inhoud(store, "")))
+such memoriaal_formulier much req:
+    return http.html_response(weergave.render("Memoriaal", memoriaal_inhoud(req, "")))
 wow
 
-such bouw_regels much v:
-    such reks = lijst_van(v, "regel_rekening")
-    such debs = lijst_van(v, "regel_debet")
-    such creds = lijst_van(v, "regel_credit")
-    such btws = lijst_van(v, "regel_btw")
-    such bbs = lijst_van(v, "regel_btw_bedrag")
-    such regels = []
-    such i = 0
-    while i < len(reks):
-        such deb = weergave.bedrag_str(element(debs, i))
-        such cred = weergave.bedrag_str(element(creds, i))
-        if deb != "" or cred != "":
-            such rek = element(reks, i)
-            if rek == "":
-                bonk "regel met bedrag mist een rekening"
-            such code = element(btws, i)
-            such bc = none
-            if code != "":
-                very bc = code
-            such r = {"rekening": rek, "debet": deb, "credit": cred, "btw_code": bc}
-            such bb = weergave.bedrag_str(element(bbs, i))
-            if bb != "":
-                r["btw_bedrag"] = bb
-            regels.append(r)
-        very i = i + 1
-    return regels
+# Een lege regel wordt niet geboekt, dus ook niet op zijn factuur-btw gecontroleerd.
+such memoriaal_regel much rij:
+    such deb = invoer_h.bedrag_of_none(rij, "regel_debet")
+    such cred = invoer_h.bedrag_of_none(rij, "regel_credit")
+    such bb = none if deb == none and cred == none else invoer_h.bedrag_of_none(rij, "regel_btw_bedrag")
+    return {"rekening": forms.enkel(rij, "regel_rekening", ""), "debet": deb, "credit": cred, "btw_code": forms.enkel(rij, "regel_btw", ""), "btw_bedrag": bb}
+wow
+
+such memoriaal_invoer much v:
+    such uit = {"correctie_van": strings.trim(forms.enkel(v, "correctie_van", "")), "regels": []}
+    for naam in ["datum", "omschrijving", "relatie"]:
+        uit[naam] = forms.enkel(v, naam, "")
+    for rij in invoer_h.rijen(v, REGEL_VELDEN):
+        uit["regels"].append(memoriaal_regel(rij))
+    return uit
 wow
 
 such memoriaal much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
-    pls
-        such regels = bouw_regels(v)
-        such post = journaal.memoriaal_post(forms.enkel(v, "datum", ""), forms.enkel(v, "omschrijving", ""), forms.enkel(v, "relatie", ""), regels)
-        such van = strings.trim(forms.enkel(v, "correctie_van", ""))
-        if van != "":
-            journaal.markeer_correctie(store, post, van)
-        journaal.bewaar(store, post)
-        return http.redirect(weergave.tijdvak_href("/journaal", post["datum"]))
-    oh no err!
-        return http.html_response(weergave.render("Memoriaal", memoriaal_inhoud(store, weergave.domeinfout(err), v)), 400)
+    return boek(req, "Memoriaal", memoriaal_invoer, boekingen.boek_memoriaal, memoriaal_inhoud)
 wow
 
-such storno_inhoud much store, post_id, melding:
-    such posten = store.laad("journaal", [])
-    such orig = journaal.zoek_post(posten, post_id)
-    if orig == none:
-        such e = html.escape(post_id)
-        return "{melding}<p>Onbekende post: {e}</p>"
-    such d = html.escape(orig["datum"])
-    such oms = html.escape(orig["omschrijving"])
+such storno_inhoud much m, post_id, melding:
+    if m == none:
+        return "{melding}<p>{meldingen.onbekende_post(html.escape(post_id))}</p>"
+    such d = html.escape(m["datum"])
+    such oms = html.escape(m["omschrijving"])
     such pid = html.escape(post_id)
     such info = "<p>Storno van {pid}: {d}, {oms}</p>"
-    such reden = journaal.storno_weigering(posten, orig)
-    if reden != "":
-        such r = html.escape(reden)
+    if m["weigering"] != none:
+        such r = html.escape(journaal.weigering_melding(post_id, m["weigering"]))
         such uitleg = "<p>{r}</p>" if melding == "" else melding
         return "{uitleg}<h1>Storno</h1>{info}"
     such vid = "<input type=\"hidden\" name=\"id\" value=\"{pid}\">"
-    such vd = html.veld("datum", "Datum storno", "date", datum.vandaag())
+    such vd = html.veld("datum", "Datum storno", "date", m["storno_datum"])
     such kn = html.knop("Storneer")
-    such form = "<form action=\"/journaal/storno\" method=\"post\">{vid}{vd}{kn}</form>"
+    such form = "<form action=\"{paden.JOURNAAL_STORNO}\" method=\"post\">{vid}{vd}{kn}</form>"
     return "{melding}<h1>Storno</h1>{info}{form}"
 wow
 
-such storno_form much req:
-    such store = req["ctx"]["store"]
+such storno_pagina much m, post_id, melding, status:
+    return http.html_response(weergave.render("Storno", storno_inhoud(m, post_id, melding)), status)
+wow
+
+such storno_formulier much req:
     such id = forms.enkel(req["query"], "id", "")
-    such status = 404 if journaal.zoek_post(store.laad("journaal", []), id) == none else 200
-    return http.html_response(weergave.render("Storno", storno_inhoud(store, id, "")), status)
+    such m = boekingen.storno_formulier(invoer_h.store(req), id, invoer_h.vandaag(req))
+    return storno_pagina(m, id, "", 404 if m == none else 200)
 wow
 
 such storno much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such v = invoer_h.velden(req)
     such id = forms.enkel(v, "id", "")
-    if journaal.zoek_post(store.laad("journaal", []), id) == none:
-        return http.html_response(weergave.render("Storno", storno_inhoud(store, id, "")), 404)
+    such m = boekingen.storno_formulier(store, id, invoer_h.vandaag(req))
+    if m == none:
+        return storno_pagina(m, id, "", 404)
     pls
-        such sp = journaal.storneer(store, id, forms.enkel(v, "datum", datum.vandaag()))
-        return http.redirect(weergave.tijdvak_href("/journaal", sp["datum"]))
+        such sp = journaal.storneer(store, id, forms.enkel(v, "datum", m["storno_datum"]))
+        return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, sp["datum"]))
     oh no err!
-        return http.html_response(weergave.render("Storno", storno_inhoud(store, id, weergave.domeinfout(err))), 400)
+        return storno_pagina(m, id, weergave.domeinfout(err), 400)
+wow
+
+such export_antwoord much e:
+    return http.csv_response(e["naam"], e["tekst"])
 wow
 
 such export_csv much req:
-    such store = req["ctx"]["store"]
-    such jk = gekozen_tijdvak(store, req["query"])
-    such j = jk[0]
-    such kw = jk[1]
-    such fout = weergave.tijdvak_fout(store, j, kw)
-    if fout != none:
-        return fout
-    such rijen = []
-    for p in store.laad("journaal", []):
-        if not datum.in_kwartaal(p["datum"], j, kw):
-            continue
-        such pid = p["id"]
-        such pd = p["datum"]
-        such poms = p["omschrijving"]
-        such pbron = p["bron"]
-        for r in p["regels"]:
-            such deb = ""
-            if r["debet"] != "":
-                very deb = geld.formatteer(geld.bedrag(r["debet"]))
-            such cred = ""
-            if r["credit"] != "":
-                very cred = geld.formatteer(geld.bedrag(r["credit"]))
-            such code = ""
-            if r.has("btw_code") and r["btw_code"] != none:
-                very code = r["btw_code"]
-            rijen.append([pd, pid, poms, r["rekening"], deb, cred, code, pbron])
-    such koppen = ["datum", "post", "omschrijving", "rekening", "debet", "credit", "btw_code", "bron"]
-    such body = csv.bouw(koppen, rijen)
-    such naam = "journaal-Q{kw}-{j}.csv"
-    return http.csv_response(naam, body)
+    return per_tijdvak(req, boekingen.export, export_antwoord)
 wow
 wow

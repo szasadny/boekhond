@@ -1,0 +1,292 @@
+so "../app/services/tijdvak.doge"
+so "../app/services/aangifte.doge"
+so "../app/services/journaal.doge"
+so fixtures
+so voorbeeld_journaal
+
+# Handmatig geijkt tegen de Belastingdienst-bron.
+such test_deadline_per_kwartaal:
+    amaze tijdvak.deadline(2026, 1) == "2026-04-30"
+    amaze tijdvak.deadline(2026, 2) == "2026-07-31"
+    amaze tijdvak.deadline(2026, 3) == "2026-10-31"
+    amaze tijdvak.deadline(2026, 4) == "2027-01-31"
+wow
+
+# Ook zonder boekingen moet het vorige kwartaal worden aangegeven: op 19 juli 2026 dus Q2.
+such test_te_doen_tijdvak_leeg:
+    such s = fixtures.verse_store("tijdvak")
+    such tv = tijdvak.te_doen(s, "2026-07-19", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 2
+    fixtures.schoon("tijdvak")
+wow
+
+such test_te_doen_tijdvak_leeg_jaargrens:
+    such s = fixtures.verse_store("tijdvak")
+    such tv = tijdvak.te_doen(s, "2026-01-15", journaal.vroegste(s))
+    amaze tv[0] == 2025
+    amaze tv[1] == 4
+    fixtures.schoon("tijdvak")
+wow
+
+such test_te_doen_tijdvak_met_posten:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
+    such tv = tijdvak.te_doen(s, "2026-07-19", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 2
+    fixtures.schoon("tijdvak")
+wow
+
+# Een post in het lopende Q3 maakt het afgeronde Q2 niet overbodig.
+such test_te_doen_tijdvak_post_in_lopend_kwartaal:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-10"))
+    such tv = tijdvak.te_doen(s, "2026-07-25", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 2
+    fixtures.schoon("tijdvak")
+wow
+
+# Lege kwartalen na de eerste post worden niet overgeslagen: Q1 is te-doen, Q2 staat ook open.
+such test_te_doen_tijdvak_leeg_tussenruimte:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-10"))
+    such tv = tijdvak.te_doen(s, "2026-07-19", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 1
+    such open = tijdvak.openstaande(s, "2026-07-19", journaal.vroegste(s))
+    amaze len(open) == 2
+    amaze open[1]["kwartaal"] == 2
+    fixtures.schoon("tijdvak")
+wow
+
+# Lege kwartalen vóór de eerste post staan niet open.
+such test_te_doen_tijdvak_na_indienen:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
+    aangifte.dien_in(s, 2026, 2)
+    such tv = tijdvak.te_doen(s, "2026-07-19", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 3
+    fixtures.schoon("tijdvak")
+wow
+
+such test_te_doen_tijdvak_eerder_met_posten:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-10"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
+    aangifte.dien_in(s, 2026, 2)
+    such tv = tijdvak.te_doen(s, "2026-07-19", journaal.vroegste(s))
+    amaze tv[0] == 2026
+    amaze tv[1] == 1
+    fixtures.schoon("tijdvak")
+wow
+
+# Posten sinds Q2-2025, alleen Q3-2026 ingediend: Q2-2025 t/m Q2-2026 open en te laat.
+such test_openstaande_tijdvakken_achterstallig:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2025-05-15"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-08-15"))
+    aangifte.dien_in(s, 2026, 3)
+    such verwacht = [[2025, 2, "2025-07-31"], [2025, 3, "2025-10-31"], [2025, 4, "2026-01-31"], [2026, 1, "2026-04-30"], [2026, 2, "2026-07-31"]]
+    such open = tijdvak.openstaande(s, "2026-10-26", journaal.vroegste(s))
+    amaze len(open) == len(verwacht)
+    such i = 0
+    for v in verwacht:
+        amaze open[i]["jaar"] == v[0]
+        amaze open[i]["kwartaal"] == v[1]
+        amaze open[i]["deadline"] == v[2]
+        amaze open[i]["te_laat"]
+        very i = i + 1
+    such tv = tijdvak.te_doen(s, "2026-10-26", journaal.vroegste(s))
+    amaze tv[0] == 2025 and tv[1] == 2
+    fixtures.schoon("tijdvak")
+wow
+
+such test_openstaande_tijdvakken_voor_deadline:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-08-15"))
+    such open = tijdvak.openstaande(s, "2026-10-26", journaal.vroegste(s))
+    amaze len(open) == 1
+    amaze open[0]["jaar"] == 2026 and open[0]["kwartaal"] == 3
+    amaze open[0]["deadline"] == "2026-10-31"
+    amaze not open[0]["te_laat"]
+    fixtures.schoon("tijdvak")
+wow
+
+# De deadline-dag zelf is nog op tijd.
+such test_te_laat_grenzen:
+    such gevallen = [[2026, 3, "2026-10-31", false], [2026, 3, "2026-11-01", true], [2025, 4, "2026-01-31", false], [2025, 4, "2026-02-01", true], [2026, 1, "2026-03-31", false]]
+    for g in gevallen:
+        amaze tijdvak.te_laat(g[0], g[1], g[2]) == g[3]
+wow
+
+# Zonder posten alleen het vorige kwartaal (nihil-aangifte), niet te laat.
+such test_openstaande_tijdvakken_zonder_posten:
+    such s = fixtures.verse_store("tijdvak")
+    such open = tijdvak.openstaande(s, "2026-10-26", journaal.vroegste(s))
+    amaze len(open) == 1
+    amaze open[0]["jaar"] == 2026 and open[0]["kwartaal"] == 3
+    amaze not open[0]["te_laat"]
+    fixtures.schoon("tijdvak")
+wow
+
+such test_openstaande_tijdvakken_alles_ingediend:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-08-15"))
+    aangifte.dien_in(s, 2026, 3)
+    amaze len(tijdvak.openstaande(s, "2026-10-26", journaal.vroegste(s))) == 0
+    such tv = tijdvak.te_doen(s, "2026-10-26", journaal.vroegste(s))
+    amaze tv[0] == 2026 and tv[1] == 4
+    fixtures.schoon("tijdvak")
+wow
+
+# Van het oudste tijdvak met posten t/m het huidige kwartaal, nieuwste eerst.
+such test_tijdvakken_lijst:
+    such s = fixtures.verse_store("tijdvak")
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-08-10"))
+    aangifte.dien_in(s, 2026, 2)
+    such tv = tijdvak.lijst(s, "2026-10-24", journaal.vroegste(s), journaal.laatste(s))
+    amaze len(tv) == 3
+    amaze tv[0]["jaar"] == 2026 and tv[0]["kwartaal"] == 4 and tv[0]["status"] == "open"
+    amaze tv[1]["kwartaal"] == 3 and tv[1]["status"] == "open"
+    amaze tv[2]["kwartaal"] == 2 and tv[2]["status"] == "ingediend"
+    fixtures.schoon("tijdvak")
+wow
+
+such test_tijdvakken_leeg_jaargrens:
+    such s = fixtures.verse_store("tijdvak")
+    such tv = tijdvak.lijst(s, "2026-01-15", journaal.vroegste(s), journaal.laatste(s))
+    amaze len(tv) == 2
+    amaze tv[0]["jaar"] == 2026 and tv[0]["kwartaal"] == 1
+    amaze tv[1]["jaar"] == 2025 and tv[1]["kwartaal"] == 4
+    fixtures.schoon("tijdvak")
+wow
+
+such tijdvak_ok much j, kw, vandaag, vroegste:
+    such controleer:
+        tijdvak.controleer(j, kw, vandaag, vroegste)
+    wow
+    return fixtures.fout_van(controleer) == none
+wow
+
+such test_controleer_tijdvak_zonder_posten:
+    such v = "2026-10-26"
+    amaze tijdvak_ok(2026, 1, v, none)
+    amaze tijdvak_ok(2026, 4, v, none)
+    amaze not tijdvak_ok(2026, 0, v, none)
+    amaze not tijdvak_ok(2026, 5, v, none)
+    amaze not tijdvak_ok(2026, -1, v, none)
+    amaze tijdvak_ok(2025, 1, v, none)
+    amaze not tijdvak_ok(2024, 4, v, none)
+    amaze tijdvak_ok(2027, 4, v, none)
+    amaze not tijdvak_ok(2028, 1, v, none)
+    amaze not tijdvak_ok(1, 1, v, none)
+    amaze not tijdvak_ok(0, 1, v, none)
+wow
+
+such test_controleer_tijdvak_vloer_uit_vroegste_post:
+    such v = "2026-10-26"
+    such s = fixtures.verse_store("tijdvak")
+    for d in ["2024-03-10", "2017-05-02", "2026-02-01"]:
+        journaal.bewaar(s, voorbeeld_journaal.verkoop21(d))
+    such vroegste = journaal.vroegste(s)
+    amaze vroegste == "2017-05-02"
+    amaze tijdvak_ok(2017, 1, v, vroegste)
+    amaze tijdvak_ok(2018, 3, v, vroegste)
+    amaze not tijdvak_ok(2016, 4, v, vroegste)
+    amaze not tijdvak_ok(1, 1, v, vroegste)
+    amaze not tijdvak_ok(0, 1, v, vroegste)
+    amaze tijdvak_ok(2027, 1, v, vroegste)
+    fixtures.schoon("tijdvak")
+wow
+
+such test_controleer_tijdvak_recente_post_houdt_vorig_jaar:
+    such vroegste = "2026-08-01"
+    amaze tijdvak_ok(2025, 1, "2026-10-26", vroegste)
+    amaze not tijdvak_ok(2024, 4, "2026-10-26", vroegste)
+wow
+
+such test_jaar_bereik:
+    amaze tijdvak.jaar_bereik("2026-10-26", none) == [2025, 2027]
+    amaze tijdvak.jaar_bereik("2026-10-26", "2017-05-02") == [2017, 2027]
+    amaze tijdvak.jaar_bereik("2026-01-01", "2026-08-01") == [2025, 2027]
+wow
+
+such jaar_ok much j, vandaag, vroegste:
+    such controleer_j:
+        tijdvak.controleer_jaar(j, vandaag, vroegste)
+    wow
+    return fixtures.fout_van(controleer_j)
+wow
+
+such test_controleer_jaar:
+    amaze jaar_ok(2025, "2026-10-26", none) == none
+    amaze jaar_ok(2027, "2026-10-26", none) == none
+    amaze jaar_ok(2024, "2026-10-26", none) == "ongeldig jaar 2024, kies 2025 t/m 2027"
+    amaze jaar_ok(2028, "2026-10-26", none) == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    amaze jaar_ok(2017, "2026-10-26", "2017-05-02") == none
+    amaze jaar_ok(2016, "2026-10-26", "2017-05-02") == "ongeldig jaar 2016, kies 2017 t/m 2027"
+wow
+
+# Bereik 2025 t/m 2027 op 2026-10-26: Q1-2025 heeft geen vorige, Q4-2027 geen volgende.
+such test_buren:
+    such midden = tijdvak.buren(2026, 1, "2026-10-26", none)
+    amaze midden == {"vorig": [2025, 4], "volgend": [2026, 2]}
+    such onder = tijdvak.buren(2025, 1, "2026-10-26", none)
+    amaze onder["vorig"] == none and onder["volgend"] == [2025, 2]
+    such boven = tijdvak.buren(2027, 4, "2026-10-26", none)
+    amaze boven["vorig"] == [2027, 3] and boven["volgend"] == none
+    amaze tijdvak.buren(2017, 1, "2026-10-26", "2017-05-02")["vorig"] == none
+    amaze tijdvak.buren(2017, 2, "2026-10-26", "2017-05-02")["vorig"] == [2017, 1]
+wow
+
+# Testdata zonder id, snapshot of ingediend_op, zoals oudere tests die direct wegschrijven.
+such test_is_ingediend_en_is_open_op_kale_records:
+    such aangiften = [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}, {"jaar": 2026, "tijdvak": "Q2", "status": "open"}]
+    amaze tijdvak.is_ingediend(aangiften, 2026, 3)
+    amaze not tijdvak.is_ingediend(aangiften, 2026, 2)
+    amaze not tijdvak.is_ingediend(aangiften, 2025, 3)
+    amaze not tijdvak.is_open(aangiften, "2026-08-15")
+    amaze tijdvak.is_open(aangiften, "2026-05-15")
+    amaze tijdvak.is_open(aangiften, "2026-10-01")
+    amaze tijdvak.is_open([], "2026-08-15")
+wow
+
+such test_controleer_open:
+    such aangiften = [{"jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}]
+    such open_q4:
+        tijdvak.controleer_open(aangiften, "2026-10-01")
+    wow
+    such dicht_q3:
+        tijdvak.controleer_open(aangiften, "2026-07-01")
+    wow
+    amaze fixtures.fout_van(open_q4) == none
+    amaze fixtures.vang(dicht_q3).type == "Bonk"
+    amaze fixtures.fout_van(dicht_q3) == "tijdvak Q3-2026 is ingediend en vergrendeld"
+wow
+
+such test_leg_vast_record_en_audit:
+    such s = fixtures.verse_store("tijdvak")
+    such snap = {"rubrieken": {"1a": {"bedrag": 1000, "btw": 210}}, "5a": 210, "5b": 0, "saldo": 210}
+    such rec = tijdvak.leg_vast(s, 2026, 2, snap)
+    amaze rec["id"] == "a-1" and rec["jaar"] == 2026 and rec["tijdvak"] == "Q2"
+    amaze rec["status"] == "ingediend" and rec["saldo"] == 210 and rec["rubrieken"] == snap["rubrieken"]
+    amaze tijdvak.alle(s) == [rec]
+    such regels = fixtures.audit_regels(s, "a-1")
+    amaze len(regels) == 1 and "ingediend" in regels[0] and "aangifte" in regels[0]
+    fixtures.schoon("tijdvak")
+wow
+
+such test_journaal_vroegste_en_laatste:
+    such s = fixtures.verse_store("tijdvak")
+    amaze journaal.vroegste(s) == none and journaal.laatste(s) == none
+    for d in ["2026-05-15", "2025-11-02", "2026-08-10"]:
+        journaal.bewaar(s, voorbeeld_journaal.verkoop21(d))
+    amaze journaal.vroegste(s) == "2025-11-02"
+    amaze journaal.laatste(s) == "2026-08-10"
+    fixtures.schoon("tijdvak")
+wow
+wow

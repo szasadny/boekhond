@@ -1,0 +1,203 @@
+so fetch
+so hunt
+so strings
+so broncode
+so "../fixtures.doge"
+
+so TMP = fixtures.map("broncode")
+
+such maak_tmp much bestanden:
+    fetch.make_dir(TMP)
+    for b in bestanden:
+        fetch.make_dir(TMP + "/" + b[0])
+        fetch.write(TMP + "/" + b[0] + "/" + b[1], "wow\n")
+wow
+
+such ruim_tmp_op much bestanden:
+    for b in bestanden:
+        fetch.delete(TMP + "/" + b[0] + "/" + b[1])
+        fetch.remove_dir(TMP + "/" + b[0])
+    fetch.remove_dir(TMP)
+wow
+
+such test_zonder_commentaar:
+    such gevallen = [["such x = 1 # uitleg", "such x = 1 "], ["such s = \"a#b\" # c", "such s = \"a#b\" "], ["such s = \"\\\"#\"", "such s = \"\\\"#\""]]
+    gevallen.append(["such s = \"\{d[\"#\"]}\" # x", "such s = \"\{d[\"#\"]}\" "])
+    gevallen.append(["such s = \"\\\{#\"", "such s = \"\\\{#\""])
+    gevallen.append(["# alleen", ""])
+    gevallen.append(["such d = \{\"k\": 1} # x", "such d = \{\"k\": 1} "])
+    for g in gevallen:
+        amaze broncode.zonder_commentaar(g[0]) == g[1], g[0]
+wow
+
+such test_zonder_strings:
+    such gevallen = [["such x = f(1)", "such x = f(1)"], ["such s = \"abc\" + g()", "such s = \"\" + g()"], ["such s = \"a\\\"b\"", "such s = \"\""]]
+    gevallen.append(["such s = \"x \{mod.f(\"y\")} z\"", "such s = \"\{mod.f(\"\")}\""])
+    gevallen.append(["such s = \"\\\{f}\"", "such s = \"\""])
+    gevallen.append(["such d = \{\"k\": v}", "such d = \{\"\": v}"])
+    for g in gevallen:
+        amaze broncode.zonder_strings(g[0]) == g[1], g[0]
+wow
+
+such test_code_regels:
+    such rs = ["so fetch", "", "# kop", "    # ingesprongen", "such x = \"#\" # staart", "wow"]
+    amaze broncode.code_regels(rs) == [[1, "so fetch"], [5, "such x = \"#\""], [6, "wow"]]
+wow
+
+such test_strings_van:
+    such r = broncode.strings_van("such s = \"a\{f(\"<b>\", \{\"k\": 1})}c\" + \"\\\"x\\\{\" # \"/c\"")
+    amaze r["literals"] == ["a\{}c", "<b>", "k", "\\\"x\\\{", "/c"]
+    amaze r["code"] == "such s = \"\{f(\"\", \{\"\": 1})}\" + \"\" # \"\""
+    amaze broncode.strings_van("x = 1") == {"code": "x = 1", "literals": []}
+wow
+
+such test_functies_geneste_en_methods:
+    such rs = ["such a much x, y = \"#\":", "    such b:", "        return 1", "    wow", "    return b()", "wow", ""]
+    rs = rs + ["many Dier much Basis:", "    such init much naam:", "        self.naam = naam", "    wow", "    such x = \{\"a\": 1}", "wow", "", "wow"]
+    such fs = broncode.functies_van(rs)
+    such kort = []
+    for f in fs:
+        kort.append([f["naam"], f["soort"], f["start"], f["eind"], f["lengte"], f["indent"], f["top"], f["klasse"]])
+    amaze kort[0] == ["a", "such", 1, 6, 6, 0, true, none]
+    amaze kort[1] == ["b", "such", 2, 4, 3, 4, false, none]
+    amaze kort[2] == ["Dier", "many", 8, 13, 6, 0, true, none]
+    amaze kort[3] == ["init", "such", 9, 11, 3, 4, false, "Dier"]
+    amaze len(kort) == 4
+wow
+
+such test_functies_onafgesloten_loopt_tot_eind:
+    such fs = broncode.functies_van(["such a:", "    such b:", "        return 1", "    wow"])
+    amaze fs[0]["eind"] == 4 and fs[1]["eind"] == 4
+wow
+
+such test_normaliseer:
+    such gevallen = [["app/handlers/../../web/http.doge", "web/http.doge"], ["./a/./b.doge", "a/b.doge"], ["../x.doge", "../x.doge"], ["a//b", "a/b"]]
+    for g in gevallen:
+        amaze broncode.normaliseer(g[0]) == g[1], g[0]
+wow
+
+such test_imports_van:
+    such pad = "app/handlers/a_h.doge"
+    such rs = ["so strings", "so \"../../web/http.doge\"", "so \"../services/btw.doge\" # x", "so \"./b.doge\"", "so MAX = 3", "    so binnen", "so strings"]
+    such verwacht = ["stdlib:strings", "web/http.doge", "app/services/btw.doge", "app/handlers/b.doge"]
+    amaze broncode.imports_van(rs, pad) == verwacht
+wow
+
+such test_imports_kale_naam_naar_buurbestand:
+    such bs = [["sub", "buur.doge"]]
+    maak_tmp(bs)
+    such r = broncode.imports_van(["so buur", "so nap", "so \"../sub/buur.doge\""], TMP + "/sub/a.doge")
+    ruim_tmp_op(bs)
+    amaze r == [TMP + "/sub/buur.doge", "stdlib:nap"]
+wow
+
+such test_commentaarblokken:
+    such rs = ["# a", "  # b", "x = 1", "# c", "", "# d"]
+    such bl = broncode.commentaarblokken_van(rs, "#")
+    amaze bl == [{"start": 1, "regels": ["# a", "# b"]}, {"start": 4, "regels": ["# c"]}, {"start": 6, "regels": ["# d"]}]
+    such djs = broncode.commentaarblokken_van(["shh een", "shh", "shhx = 1", "  shh twee"], "shh")
+    amaze djs == [{"start": 1, "regels": ["shh een", "shh"]}, {"start": 4, "regels": ["shh twee"]}]
+wow
+
+such test_baseline_pad:
+    amaze broncode.baseline_pad("lagen", "app/handlers/journaal_h.doge") == "tests/guards/baseline/lagen/app.handlers.journaal_h.doge.txt"
+    amaze broncode.baseline_pad("lagen", "main.doge") == "tests/guards/baseline/lagen/main.doge.txt"
+wow
+
+such test_ratchet_set_beide_richtingen:
+    such basis = {"main.doge": ["import a", "import b"]}
+    amaze broncode.ratchet_set("x", {"main.doge": ["import a", "import b", "import a"]}, basis) == []
+    such nieuw = broncode.ratchet_set("x", {"main.doge": ["import a", "import b", "import c"]}, basis)
+    amaze nieuw == ["Nieuw: main.doge: import c — fix dit."]
+    such lager = broncode.ratchet_set("x", {"main.doge": ["import a"]}, basis)
+    amaze lager == ["Haal het uit de baseline: main.doge: import b (in tests/guards/baseline/x/main.doge.txt)"]
+    such leeg = broncode.ratchet_set("x", {}, basis)
+    amaze len(leeg) == 2
+wow
+
+such test_ratchet_set_verdwenen_bron:
+    such r = broncode.ratchet_set("x", {}, {"{TMP}/weg.doge": ["import a"]})
+    such bp = "tests/guards/baseline/x/{TMP}.weg.doge.txt"
+    amaze r == ["Haal het uit de baseline: verwijder {bp}; bronbestand {TMP}/weg.doge bestaat niet meer."]
+wow
+
+such test_ratchet_aantal:
+    such basis = {"main.doge": ["regels=10", "fetch=2"]}
+    amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10, "fetch": 2}}, basis) == []
+    such bp = "tests/guards/baseline/x/main.doge.txt"
+    amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 11, "fetch": 2}}, basis) == ["Te veel: main.doge regels 11 > 10."]
+    amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 9, "fetch": 2}}, basis) == ["Verlaag 10 naar 9 in {bp} (regels)."]
+    amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10}}, basis) == ["Haal het uit de baseline: main.doge: fetch=2 (in {bp})"]
+    amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10, "fetch": 2, "nap": 1}}, basis) == ["Nieuw: main.doge: nap=1 — fix dit."]
+    such verdwenen = broncode.ratchet_aantal("x", {}, {"{TMP}/weg.doge": ["regels=3"]})
+    amaze len(verdwenen) == 1 and strings.contains(verdwenen[0], "bestaat niet meer")
+    such fout = broncode.ratchet_aantal("x", {}, {"main.doge": ["kapot"]})
+    amaze fout == ["Ongeldige regel in {bp}: kapot (verwacht sleutel=n)."]
+wow
+
+such test_baseline_leest_map_en_reconstrueert_bronpad:
+    such map = "tests/guards/baseline/{TMP}"
+    fetch.make_dir(map)
+    fetch.write(map + "/lib.geld.doge.txt", "import b\n\nimport a\n")
+    fetch.write(map + "/app.weg.doge.txt", "import c\n")
+    such b = broncode.baseline(TMP)
+    such fouten = broncode.ratchet_set(TMP, {"lib/geld.doge": ["import a"]})
+    fetch.delete(map + "/lib.geld.doge.txt")
+    fetch.delete(map + "/app.weg.doge.txt")
+    fetch.remove_dir(map)
+    amaze b == {"app.weg.doge": ["import c"], "lib/geld.doge": ["import b", "import a"]}
+    amaze len(fouten) == 2
+    amaze strings.contains(fouten[0], "verwijder {map}/app.weg.doge.txt")
+    amaze strings.contains(fouten[1], "lib/geld.doge: import b")
+wow
+
+such test_baseline_zonder_map_is_leeg:
+    amaze broncode.baseline("bestaat_niet") == {}
+wow
+
+such test_bestanden:
+    such bs = broncode.bestanden()
+    amaze bs.contains("main.doge") and bs.contains("tests/guards/broncode.doge")
+    for pad in bs:
+        amaze not broncode.begint(pad, ".agents/"), pad
+        amaze not hunt.test("(^|/)\\.env(\\.|$)", pad), pad
+    amaze broncode.doge_bronnen().contains("web/http.doge")
+    amaze not broncode.doge_bronnen().contains("tests/guards/broncode.doge")
+    amaze broncode.doge_tests().contains("tests/guards/test_broncode.doge")
+wow
+
+such test_getrackt_met_agents:
+    such alle = broncode.getrackt()
+    amaze alle.contains(".agents/skills/writing-doge/SKILL.md") and alle.contains("main.doge")
+    for pad in alle:
+        amaze not hunt.test("(^|/)\\.env(\\.|$)", pad), pad
+wow
+
+such test_markdown_proza_en_spans:
+    such rs = ["a `x` b", "```text", "`y`", "```", "c `z` `open"]
+    amaze broncode.proza_regels(rs) == [[1, "a `x` b"], [5, "c `z` `open"]]
+    amaze broncode.code_spans("c `z` `open") == ["z"]
+    amaze broncode.links("[a](b.md) en [c](../d.md#x), (e)") == ["b.md", "../d.md#x"]
+    amaze broncode.cellen("| `a` | b c |") == ["`a`", "b c"]
+    amaze broncode.cellen("tekst") == []
+wow
+
+such test_markdown_sectie_en_codeblok:
+    such rs = ["# T", "## 1. Een", "x", "### 1.1 Sub", "```sh", "# geen kop", "```", "## 2. Twee", "y"]
+    amaze broncode.sectie(rs, "## 1.") == ["x", "### 1.1 Sub", "```sh", "# geen kop", "```"]
+    amaze broncode.sectie(rs, "## 2.") == ["y"]
+    amaze broncode.sectie(rs, "## 3.") == []
+    amaze broncode.codeblok(broncode.sectie(rs, "## 1.")) == ["# geen kop"]
+wow
+
+such test_rapport:
+    broncode.rapport([])
+    such melding = ""
+    pls
+        broncode.rapport(["een", "twee"])
+    oh no e!
+        melding = e.message
+    amaze strings.contains(melding, "een\ntwee")
+wow
+
+wow

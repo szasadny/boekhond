@@ -2,11 +2,14 @@ so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/terugkerend.doge"
+so "../services/activering.doge"
 so "../services/btw.doge"
 so "../services/wisselkoers.doge"
-so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../core/paden.doge"
 so weergave
+so invoer_h
+so "../core/meldingen.doge"
 
 such valuta_opties:
     such o = []
@@ -15,26 +18,19 @@ such valuta_opties:
     return o
 wow
 
-# Zonder WISE_API_TOKEN none; de service meldt dat.
-such koersbron_van much cfg:
-    if cfg.has("wise_token") and cfg["wise_token"] != none:
-        return wisselkoers.Wise(cfg["wise_token"])
-    return none
-wow
-
-such toevoeg_formulier much store, invoer = {}:
+such toevoeg_formulier much req, invoer = {}:
     such vlev = html.veld("leverancier", "Leverancier", "text", forms.enkel(invoer, "leverancier", ""))
     such voms = html.veld("omschrijving", "Omschrijving", "text", forms.enkel(invoer, "omschrijving", ""))
     such vbedrag = html.veld("bedrag_ex", "Bedrag excl. btw (in gekozen valuta)", "text", forms.enkel(invoer, "bedrag_ex", ""))
     such sval = html.select("valuta", valuta_opties(), forms.enkel(invoer, "valuta", "EUR"))
     such vval = "<label>Valuta {sval}</label>"
-    such srek = html.select("kosten_rek", weergave.kostenrekening_opties(store, true), forms.enkel(invoer, "kosten_rek", ""))
+    such srek = html.select("kosten_rek", weergave.kostenrekening_opties(invoer_h.store(req), true), forms.enkel(invoer, "kosten_rek", ""))
     such vrek = "<label>Kostenrekening {srek}</label>"
     such sbtw = html.select("btw_code", weergave.inkoop_btw_opties(true), forms.enkel(invoer, "btw_code", ""))
     such vbtw = "<label>Btw-code {sbtw}</label>"
-    such vdag = html.veld("dag", "Dag van de maand (1-28)", "number", forms.enkel(invoer, "dag", "1"))
-    such vvanaf = html.veld("vanaf", "Vanaf (maand)", "month", forms.enkel(invoer, "vanaf", datum.vandaag()[0:7]))
-    return html.formulier("/terugkerend", "post", [vlev, voms, vbedrag, vval, vrek, vbtw, vdag, vvanaf, html.knop("Toevoegen")])
+    such vdag = html.veld("dag", "Dag van de maand (1-{terugkerend.MAX_DAG})", "number", forms.enkel(invoer, "dag", "1"))
+    such vvanaf = html.veld("vanaf", "Vanaf (maand)", "month", forms.enkel(invoer, "vanaf", invoer_h.vandaag(req)[0:7]))
+    return html.formulier(paden.TERUGKEREND, "post", [vlev, voms, vbedrag, vval, vrek, vbtw, vdag, vvanaf, html.knop("Toevoegen")])
 wow
 
 such rij much s:
@@ -51,43 +47,50 @@ such rij much s:
     such actie = ""
     if s["actief"]:
         such knop = html.knop("Deactiveren")
-        very actie = "<form action=\"/terugkerend/{id}/deactiveer\" method=\"get\" class=\"inline\">{knop}</form>"
+        very actie = "<form action=\"{paden.terugkerend_deactiveer(id)}\" method=\"get\" class=\"inline\">{knop}</form>"
     else:
         such knop2 = html.knop("Activeren")
-        very actie = "inactief <form action=\"/terugkerend/{id}/activeer\" method=\"post\" class=\"inline\">{knop2}</form>"
+        very actie = "inactief <form action=\"{paden.terugkerend_activeer(id)}\" method=\"post\" class=\"inline\">{knop2}</form>"
     return "<tr><td>{lev}</td><td>{oms}</td><td class=\"num\">{bedrag}</td><td>{rek}</td><td>{code}</td><td class=\"num\">{dag}</td><td>{vanaf}</td><td>{actie}</td></tr>"
 wow
 
-such inhoud_van much store, melding, invoer = {}:
+such inhoud_van much req, melding, invoer = {}:
     such body = ""
-    for s in terugkerend.alle(store):
+    for s in terugkerend.alle(invoer_h.store(req)):
         very body = body + rij(s)
     such tabel = "<table><thead><tr><th>Leverancier</th><th>Omschrijving</th><th class=\"num\">Bedrag ex</th><th>Rekening</th><th>Btw-code</th><th class=\"num\">Dag</th><th>Vanaf</th><th>Actie</th></tr></thead><tbody>{body}</tbody></table>"
     such gk = html.knop("Genereer nu")
-    such genform = "<form action=\"/terugkerend/genereer\" method=\"post\">{gk}</form>"
-    such form = toevoeg_formulier(store, invoer)
+    such genform = "<form action=\"{paden.TERUGKEREND_GENEREER}\" method=\"post\">{gk}</form>"
+    such form = toevoeg_formulier(req, invoer)
     such leg = weergave.btw_legenda("inkoop")
     such hint = "<p>Dollarbedragen worden bij het boeken omgerekend met de actuele Wise-koers. Koers en dollarbedrag worden bij de journaalpost bewaard.</p>"
     return "{melding}<h1>Terugkerende kosten</h1>{tabel}{genform}<h2>Nieuw sjabloon</h2>{hint}{form}{leg}"
 wow
 
 such lijst much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Kosten", inhoud_van(store, "")))
+    return http.html_response(weergave.render("Kosten", inhoud_van(req, "")))
 wow
 
 such toevoegen much req:
-    such store = req["ctx"]["store"]
-    such v = forms.decode(req["body"])
+    such v = invoer_h.velden(req)
     pls
         such dag = forms.geheel(v, "dag", none)
         if dag == none:
-            bonk "dag van de maand moet een geheel getal tussen 1 en 28 zijn"
-        such sjabloon = {"leverancier": forms.enkel(v, "leverancier", ""), "omschrijving": forms.enkel(v, "omschrijving", ""), "kosten_rek": forms.enkel(v, "kosten_rek", ""), "btw_code": forms.enkel(v, "btw_code", ""), "bedrag_ex": weergave.bedrag_str(forms.enkel(v, "bedrag_ex", "")), "valuta": forms.enkel(v, "valuta", "EUR"), "dag": dag, "vanaf": forms.enkel(v, "vanaf", "")}
-        terugkerend.voeg_toe(store, sjabloon)
-        return http.redirect("/terugkerend")
+            bonk meldingen.dag_buiten_bereik(terugkerend.MAX_DAG)
+        such sjabloon = {
+            "leverancier": forms.enkel(v, "leverancier", ""),
+            "omschrijving": forms.enkel(v, "omschrijving", ""),
+            "kosten_rek": forms.enkel(v, "kosten_rek", ""),
+            "btw_code": forms.enkel(v, "btw_code", ""),
+            "bedrag_ex": invoer_h.bedrag(v, "bedrag_ex"),
+            "valuta": forms.enkel(v, "valuta", "EUR"),
+            "dag": dag,
+            "vanaf": forms.enkel(v, "vanaf", ""),
+        }
+        terugkerend.voeg_toe(invoer_h.store(req), sjabloon)
+        return http.redirect(paden.TERUGKEREND)
     oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, weergave.domeinfout(err), v)), 400)
+        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err), v)), 400)
 wow
 
 such bevestig_inhoud much s:
@@ -96,52 +99,51 @@ such bevestig_inhoud much s:
     such oms = html.escape(s["omschrijving"])
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such knop = html.knop("Sjabloon deactiveren")
-    such terug = html.link("/terugkerend", "Annuleren")
-    such form = "<form action=\"/terugkerend/{id}/deactiveer\" method=\"post\">{vb}{knop}</form>"
+    such terug = html.link(paden.TERUGKEREND, "Annuleren")
+    such form = "<form action=\"{paden.terugkerend_deactiveer(id)}\" method=\"post\">{vb}{knop}</form>"
     return "<h1>Kostensjabloon deactiveren</h1><p>Sjabloon {lev}: {oms} deactiveren? Er worden dan geen nieuwe maandposten meer geboekt. Bestaande posten blijven staan, en je kunt het sjabloon later weer activeren.</p>{form}<p>{terug}</p>"
 wow
 
 such deactiveer_bevestig much req:
-    such store = req["ctx"]["store"]
-    such s = terugkerend.zoek(terugkerend.alle(store), req["params"]["id"])
+    such s = activering.bevestiging(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
     if s == none:
-        return http.tekst_response(404, "onbekend kostensjabloon")
+        return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
     return http.html_response(weergave.render("Kosten", bevestig_inhoud(s)))
 wow
 
 such deactiveer much req:
-    such store = req["ctx"]["store"]
-    such id = req["params"]["id"]
-    if forms.enkel(forms.decode(req["body"]), "bevestig", "") != "ja":
+    if not invoer_h.bevestigd(req):
         return deactiveer_bevestig(req)
-    pls
-        terugkerend.deactiveer(store, id)
-    oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/terugkerend")
+    return zet_actief(req, activering.deactiveer)
 wow
 
 such activeer much req:
-    such store = req["ctx"]["store"]
-    pls
-        terugkerend.activeer(store, req["params"]["id"])
-    oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/terugkerend")
+    return zet_actief(req, activering.activeer)
 wow
 
-such genereer much req:
-    such store = req["ctx"]["store"]
-    such kb = koersbron_van(req["ctx"]["config"])
+such zet_actief much req, actie:
+    such s = none
     pls
-        such res = terugkerend.genereer(store, datum.vandaag(), kb)
-        such samenvatting = html.escape(weergave.boek_samenvatting(res["geboekt"], len(res["fouten"])))
-        such meldingen = "<p>{samenvatting}</p>"
-        for f in res["fouten"]:
-            very meldingen = meldingen + weergave.fout(f)
-        such status = 400 if len(res["fouten"]) > 0 else 200
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, meldingen)), status)
+        very s = actie(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
     oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(store, weergave.domeinfout(err))), 400)
+        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
+    if s == none:
+        return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
+    return http.redirect(paden.TERUGKEREND)
+wow
+
+# Gedeeltelijk geboekt is geslaagd (200 met de mislukte sjablonen eronder); alleen niets geboekt
+# terwijl er fouten zijn is een 400.
+such genereer much req:
+    pls
+        such res = terugkerend.genereer(invoer_h.store(req), wisselkoers.bron(invoer_h.config(req)))
+        such samenvatting = html.escape(weergave.boek_samenvatting(res["geboekt"], len(res["fouten"])))
+        such uitvoer = "<p>{samenvatting}</p>"
+        for f in res["fouten"]:
+            very uitvoer = uitvoer + weergave.fout(f["reden"])
+        such status = 400 if res["geboekt"] == 0 and len(res["fouten"]) > 0 else 200
+        return http.html_response(weergave.render("Kosten", inhoud_van(req, uitvoer)), status)
+    oh no err!
+        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
 wow
 wow

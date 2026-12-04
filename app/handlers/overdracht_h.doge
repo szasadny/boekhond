@@ -1,23 +1,25 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
-so "../../web/multipart.doge"
 so "../services/overdracht.doge"
-so "../../lib/datum.doge"
 so weergave
+so invoer_h
+so "../core/meldingen.doge"
+so "../core/paden.doge"
 
 # Het uploadveld heet bewust niet "bestand": boekhond.js checkt dat veld op de
 # bijlagen-allow-list en zou een .json weigeren.
 
 so TITEL = "Export en import"
 so JSON = "application/json"
+so MAX_IMPORT_BYTES = overdracht.MAX_IMPORT_BYTES
 
 such import_formulier:
     such veld = html.bestand("export", "Exportbestand (.json)", ".json,application/json", true)
-    return html.formulier("/overdracht/import", "post", [veld, html.knop("Export importeren")], "multipart/form-data")
+    return html.formulier(paden.OVERDRACHT_IMPORT, "post", [veld, html.knop("Export importeren")], "multipart/form-data")
 wow
 
 such inhoud_van much store, melding:
-    such link = html.link("/overdracht/export.json", "Export downloaden")
+    such link = html.link(paden.OVERDRACHT_EXPORT, "Export downloaden")
     such exp = "<h2>Exporteren</h2><p>Eén bestand met de volledige administratie: journaal, rekeningschema, instellingen, kostensjablonen, aangiften, bijlagen en het audit-log. Importeer het op een andere instance.</p><p>{link}</p>"
     such imp = "<h2>Importeren</h2>"
     if overdracht.is_leeg(store):
@@ -28,15 +30,12 @@ such inhoud_van much store, melding:
 wow
 
 such pagina much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render(TITEL, inhoud_van(store, "")))
+    return http.html_response(weergave.render(TITEL, inhoud_van(invoer_h.store(req), "")))
 wow
 
 such export_json much req:
-    such store = req["ctx"]["store"]
-    such naam = "boekhond-export-{datum.vandaag()}.json"
-    such disp = "attachment; filename=\"{naam}\""
-    return {"status": 200, "headers": {"Content-Type": JSON, "Content-Disposition": disp}, "body": overdracht.exporteer(store)}
+    such naam = "boekhond-export-{invoer_h.vandaag(req)}.json"
+    return http.download_response(naam, JSON, overdracht.exporteer(invoer_h.store(req)))
 wow
 
 such import_melding much aantallen:
@@ -44,24 +43,23 @@ such import_melding much aantallen:
     such b = aantallen["bijlagen"]
     such t = aantallen["terugkerend"]
     such a = aantallen["aangiften"]
-    return "<p>Import geslaagd: {j} journaalposten, {b} bijlagen, {t} kostensjablonen, {a} aangiften.</p>"
+    return "<p>{meldingen.import_geslaagd(j, b, t, a)}</p>"
 wow
 
 such importeer much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such melding = ""
     pls
-        if not req["headers"].has("content-type") or len(req["body"]) == 0:
-            bonk "geen exportbestand geüpload"
-        such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
-        such p = multipart.parse(req["body"], grens)
-        if len(p["bestanden"]) == 0:
-            bonk "geen exportbestand geüpload"
+        such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_EXPORTBESTAND, meldingen.GEEN_EXPORTBESTAND)
+        if len(bestanden) == 0:
+            bonk meldingen.GEEN_EXPORTBESTAND
         such tekst = ""
         pls
-            very tekst = p["bestanden"][0]["data"].decode()
+            very tekst = bestanden[0]["data"].decode()
         oh no err!
-            bonk "geen geldige export: geen tekstbestand"
+            if err.type != "ValueError":
+                bonk err
+            bonk meldingen.EXPORT_GEEN_TEKSTBESTAND
         very melding = import_melding(overdracht.importeer(store, tekst))
     oh no err!
         return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.domeinfout(err))), 400)

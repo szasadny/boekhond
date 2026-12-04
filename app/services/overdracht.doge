@@ -1,9 +1,12 @@
 so json
 so dson
-so nap
 so strings
 so bijlagen
 so journaal
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
 # Import alleen op een instance zonder administratie: nooit iets overschrijven, en een tweede
 # import van dezelfde bundel boekt niets dubbel.
@@ -13,11 +16,13 @@ so VERSIE = 1
 
 # Schrijfvolgorde bij import. Zolang de laatste vier (de administratie) niet geschreven zijn,
 # blijft een afgebroken import herhaalbaar.
-so COLLECTIES = ["tellers", "instellingen", "rekeningen", "terugkerend", "aangiften", "journaal", "bijlagen"]
-so ADMINISTRATIE = ["terugkerend", "aangiften", "journaal", "bijlagen"]
+so COLLECTIES = collectie.ALLE
+so ADMINISTRATIE = collectie.ADMINISTRATIE
 
 # Eigen bodycap: de bundel draagt alle bijlagen als base64.
 so MAX_IMPORT_BYTES = 268435456
+# Wat een misvormde bundel bij het lezen oplevert; elke andere fout is geen invoerfout.
+so STRUCTUURFOUTEN = ["TypeError", "KeyError", "AttrError", "ValueError", "IndexOutOfBounds"]
 
 such is_leeg much store:
     for naam in ADMINISTRATIE:
@@ -31,55 +36,86 @@ such exporteer much store:
     for naam in COLLECTIES:
         collecties[naam] = store.laad(naam, none)
     such bestanden = {}
-    for b in store.laad("bijlagen", []):
+    for b in store.laad(collectie.BIJLAGEN, []):
         bestanden[b["id"]] = store.laad_bestand(b["pad"]).b64()
-    such bundel = {"formaat": FORMAAT, "versie": VERSIE, "gemaakt_op": nap.stamp(nap.now()), "collecties": collecties, "bestanden": bestanden, "audit": store.laad_audit()}
+    such bundel = {
+        "formaat": FORMAAT,
+        "versie": VERSIE,
+        "gemaakt_op": store.stempel(),
+        "collecties": collecties,
+        "bestanden": bestanden,
+        "audit": store.laad_audit(),
+    }
     return json.emit(bundel)
 wow
 
-# Valideert alles vóór er iets geschreven wordt.
-such lees much tekst:
+such parse_bundel much tekst:
     such bundel = none
     pls
         very bundel = json.parse(tekst)
     oh no err!
-        bonk "geen geldige export: geen JSON"
-    such formaat = none
+        if err.type != "ValueError":
+            bonk err
+        bonk meldingen.EXPORT_GEEN_JSON
+    return bundel
+wow
+
+# Een JSON-lijst, -tekst of -getal is geen bundel: dan ontbreekt het formaat.
+such formaat_van much bundel:
     pls
-        very formaat = bundel["formaat"]
+        return bundel["formaat"]
     oh no err!
-        very formaat = none
-    if formaat != FORMAAT:
-        bonk "geen Boekhond-export"
-    if bundel["versie"] != VERSIE:
-        such v = bundel["versie"]
-        bonk "onbekende exportversie: {v}"
-    such collecties = bundel["collecties"]
+        if err.type != "KeyError" and err.type != "TypeError":
+            bonk err
+    return none
+wow
+
+such controleer_collecties much collecties:
     for naam in collecties.keys():
         if not COLLECTIES.contains(naam):
-            bonk "onbekende collectie in export: {naam}"
-    for post in leeg_als_none(collecties, "journaal"):
+            bonk meldingen.onbekende_collectie_in_export(naam)
+    for post in leeg_als_none(collecties, collectie.JOURNAAL):
         if not journaal.balans_klopt(post["regels"]):
             such pid = post["id"]
-            bonk "journaalpost {pid} balanceert niet"
+            bonk meldingen.export_post_balanceert_niet(pid)
+wow
+
+such lees_bestanden much bundel, collecties:
     such bestanden = {}
-    for b in leeg_als_none(collecties, "bijlagen"):
+    for b in leeg_als_none(collecties, collectie.BIJLAGEN):
         such bid = b["id"]
         if not bijlagen.geldig_pad(bid, b["pad"]):
-            bonk "ongeldig bijlage-pad bij {bid}"
+            bonk meldingen.ongeldig_bijlage_pad(bid)
         if not bundel["bestanden"].has(bid):
-            bonk "bestand ontbreekt voor bijlage {bid}"
+            bonk meldingen.bijlagebestand_ontbreekt(bid)
         such data = bundel["bestanden"][bid].from_b64()
         if len(data) != b["grootte_bytes"] or len(data) > bijlagen.MAX_BYTES:
-            bonk "bestand van bijlage {bid} heeft niet de verwachte grootte"
+            bonk meldingen.bijlagebestand_verkeerde_grootte(bid)
         bestanden[bid] = data
-    such audit = bundel["audit"]
+    return bestanden
+wow
+
+such lees_audit much audit:
     for regel in strings.split(audit, "\n"):
         if strings.trim(regel) != "":
             dson.parse(regel)
     if audit != "" and audit[len(audit) - 1] != "\n":
-        very audit = audit + "\n"
-    return {"collecties": collecties, "bestanden": bestanden, "audit": audit, "gemaakt_op": bundel["gemaakt_op"]}
+        return audit + "\n"
+    return audit
+wow
+
+# Valideert alles vóór er iets geschreven wordt.
+such lees much tekst:
+    such bundel = parse_bundel(tekst)
+    if formaat_van(bundel) != FORMAAT:
+        bonk meldingen.GEEN_BOEKHOND_EXPORT
+    if bundel["versie"] != VERSIE:
+        such v = bundel["versie"]
+        bonk meldingen.onbekende_exportversie(v)
+    such collecties = bundel["collecties"]
+    controleer_collecties(collecties)
+    such bestanden = lees_bestanden(bundel, collecties)
+    return {"collecties": collecties, "bestanden": bestanden, "audit": lees_audit(bundel["audit"]), "gemaakt_op": bundel["gemaakt_op"]}
 wow
 
 such leeg_als_none much collecties, naam:
@@ -91,21 +127,23 @@ wow
 # Rekeningschema en instellingen van deze instance worden vervangen door die uit de bundel.
 such importeer much store, tekst:
     if not is_leeg(store):
-        bonk "deze instance heeft al een administratie; importeren kan alleen op een lege instance"
+        bonk meldingen.INSTANCE_NIET_LEEG
     such b = none
     pls
         very b = lees(tekst)
     oh no err!
-        if err.type == "Bonk":
-            bonk "export ongeldig: {err.message}"
-        bonk "export ongeldig: onverwachte structuur"
+        if fouten.is_domein(err):
+            bonk meldingen.export_ongeldig(err.message)
+        if not STRUCTUURFOUTEN.contains(err.type):
+            bonk err
+        bonk meldingen.EXPORT_ONVERWACHTE_STRUCTUUR
     such collecties = b["collecties"]
     such aantallen = {}
     for naam in ADMINISTRATIE:
         aantallen[naam] = len(leeg_als_none(collecties, naam))
     store.audit_aanvullen(b["audit"])
-    store.audit("geimporteerd", "export", "*", {"gemaakt_op": b["gemaakt_op"], "aantallen": aantallen})
-    for bijlage in leeg_als_none(collecties, "bijlagen"):
+    store.audit(auditacties.GEIMPORTEERD, "export", "*", {"gemaakt_op": b["gemaakt_op"], "aantallen": aantallen})
+    for bijlage in leeg_als_none(collecties, collectie.BIJLAGEN):
         store.bewaar_bestand(bijlage["pad"], b["bestanden"][bijlage["id"]])
     for naam in COLLECTIES:
         if collecties.has(naam) and collecties[naam] != none:

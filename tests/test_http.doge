@@ -1,22 +1,12 @@
 so howl
 so pack
 so strings
+so "../lib/teksten.doge"
 so "../web/http.doge"
-
-so CRLF = "\r\n"
 
 # Stuurt een rauwe request over loopback en geeft de geparste request terug.
 such rond much req_txt:
-    such server = howl.listen("127.0.0.1", 0)
-    such poort = howl.port(server)
-    such client = howl.connect("127.0.0.1", poort)
-    howl.send(client, req_txt)
-    such conn = howl.accept(server)
-    such req = http.parse_request(conn)
-    howl.close(conn)
-    howl.close(client)
-    howl.close(server)
-    return req
+    return rond_bytes(bytes(req_txt))
 wow
 
 such rond_bytes much raw:
@@ -36,7 +26,7 @@ such afgewezen_status much req:
 wow
 
 such test_parse_post_body:
-    such req = rond("POST /p?x=1&y=2 HTTP/1.1{CRLF}Host: local{CRLF}Content-Type: application/x-www-form-urlencoded{CRLF}Content-Length: 3{CRLF}{CRLF}abc")
+    such req = rond("POST /p?x=1&y=2 HTTP/1.1{teksten.CRLF}Host: local{teksten.CRLF}Content-Type: application/x-www-form-urlencoded{teksten.CRLF}Content-Length: 3{teksten.CRLF}{teksten.CRLF}abc")
     amaze req["method"] == "POST"
     amaze req["path"] == "/p"
     amaze req["query"]["x"][0] == "1"
@@ -46,18 +36,18 @@ wow
 
 such test_parse_body_byte_accuraat:
     # "€" is 1 char maar 3 bytes; Content-Length telt bytes.
-    such req = rond("POST /p HTTP/1.1{CRLF}Content-Type: application/x-www-form-urlencoded{CRLF}Content-Length: 3{CRLF}{CRLF}€")
+    such req = rond("POST /p HTTP/1.1{teksten.CRLF}Content-Type: application/x-www-form-urlencoded{teksten.CRLF}Content-Length: 3{teksten.CRLF}{teksten.CRLF}€")
     amaze req["body"] == "€"
 wow
 
-such test_parse_cookies:
-    such req = rond("GET / HTTP/1.1{CRLF}Cookie: sid=abc123; theme=dark{CRLF}{CRLF}")
-    amaze req["cookies"]["sid"] == "abc123"
-    amaze req["cookies"]["theme"] == "dark"
+such test_cookie_blijft_gewone_header:
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}Cookie: sid=abc123; theme=dark{teksten.CRLF}{teksten.CRLF}")
+    amaze req["headers"]["cookie"] == ["sid=abc123; theme=dark"]
+    amaze not req.has("cookies")
 wow
 
 such test_parse_headers_lowercased:
-    such req = rond("GET / HTTP/1.1{CRLF}Host: Localhost:8085{CRLF}{CRLF}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}Host: Localhost:8085{teksten.CRLF}{teksten.CRLF}")
     amaze req["headers"]["host"][0] == "Localhost:8085"
 wow
 
@@ -72,10 +62,33 @@ wow
 such test_veiligheidskoppen_op_elke_response:
     for resp in [http.html_response("x"), http.redirect("/"), http.csv_response("a.csv", "x"), {"status": 200, "headers": {"Content-Type": "image/png"}, "body": bytes("")}]:
         such txt = http.bouw_response(resp).decode()
-        amaze strings.contains(txt, "Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'{CRLF}")
-        amaze strings.contains(txt, "X-Frame-Options: DENY{CRLF}")
-        amaze strings.contains(txt, "X-Content-Type-Options: nosniff{CRLF}")
-        amaze strings.contains(txt, "Referrer-Policy: same-origin{CRLF}")
+        such csp = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
+        amaze strings.contains(txt, "Content-Security-Policy: {csp}require-trusted-types-for 'script'; trusted-types 'none'{teksten.CRLF}")
+        amaze strings.contains(txt, "X-Frame-Options: DENY{teksten.CRLF}")
+        amaze strings.contains(txt, "X-Content-Type-Options: nosniff{teksten.CRLF}")
+        amaze strings.contains(txt, "Referrer-Policy: same-origin{teksten.CRLF}")
+        amaze strings.contains(txt, "Permissions-Policy: camera=(), microphone=(), geolocation=(){teksten.CRLF}")
+        amaze strings.contains(txt, "Cross-Origin-Opener-Policy: same-origin{teksten.CRLF}")
+        amaze strings.contains(txt, "Cross-Origin-Resource-Policy: same-origin{teksten.CRLF}")
+wow
+
+such test_cache_control:
+    for resp in [http.html_response("x"), http.redirect("/"), http.tekst_response(404, "weg")]:
+        amaze strings.contains(http.bouw_response(resp).decode(), "Cache-Control: no-cache{teksten.CRLF}")
+    for resp in [http.csv_response("a.csv", "x"), http.download_response("a.json", http.JSON, "\{}")]:
+        such txt = http.bouw_response(resp).decode()
+        amaze strings.contains(txt, "Cache-Control: no-store{teksten.CRLF}")
+        amaze not strings.contains(txt, "no-cache")
+wow
+
+such test_niet_gewijzigd_zonder_body:
+    such resp = {"status": 304, "headers": {"ETag": "\"abc\""}, "body": ""}
+    such txt = http.bouw_response(resp).decode()
+    amaze strings.contains(txt, "HTTP/1.1 304 Not Modified{teksten.CRLF}")
+    amaze strings.contains(txt, "ETag: \"abc\"{teksten.CRLF}")
+    amaze not strings.contains(txt, "Content-Length")
+    amaze not strings.contains(txt, "{teksten.CRLF}Content-Type:")
+    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
 wow
 
 such test_csp_staat_geen_inline_toe:
@@ -94,13 +107,14 @@ such test_tekst_response:
     such txt = http.bouw_response(http.tekst_response(404, "weg")).decode()
     amaze strings.contains(txt, "404 Not Found")
     amaze strings.contains(txt, "Content-Type: text/plain")
-    amaze strings.contains(txt, "{CRLF}{CRLF}weg")
+    amaze strings.contains(txt, "{teksten.CRLF}{teksten.CRLF}weg")
 wow
 
 such test_is_loopback:
     amaze http.is_loopback("127.0.0.1")
     amaze http.is_loopback("::1")
     amaze http.is_loopback("localhost")
+    amaze http.is_loopback("[::1]")
     amaze not http.is_loopback("10.0.0.5")
     amaze not http.is_loopback("192.168.1.9")
     amaze not http.is_loopback("example.com")
@@ -126,63 +140,63 @@ such test_header_crlf_gestript:
 wow
 
 such test_oversize_body_geweigerd:
-    such req = rond("POST /p HTTP/1.1{CRLF}Content-Length: 99999999{CRLF}{CRLF}")
+    such req = rond("POST /p HTTP/1.1{teksten.CRLF}Content-Length: 99999999{teksten.CRLF}{teksten.CRLF}")
     amaze afgewezen_status(req) == 413
 wow
 
 such test_niet_utf8_tekstbody_geeft_400:
-    such kop = "POST /p HTTP/1.1{CRLF}Content-Type: application/x-www-form-urlencoded{CRLF}Content-Length: 3{CRLF}{CRLF}"
+    such kop = "POST /p HTTP/1.1{teksten.CRLF}Content-Type: application/x-www-form-urlencoded{teksten.CRLF}Content-Length: 3{teksten.CRLF}{teksten.CRLF}"
     such req = rond_bytes(bytes(kop) + bytes("a=") + "ff".from_hex())
     amaze afgewezen_status(req) == 400
 wow
 
 such test_niet_utf8_header_geeft_400:
-    such req = rond_bytes(bytes("GET / HTTP/1.1{CRLF}X-Kapot: ") + "ff".from_hex() + bytes("{CRLF}{CRLF}"))
+    such req = rond_bytes(bytes("GET / HTTP/1.1{teksten.CRLF}X-Kapot: ") + "ff".from_hex() + bytes("{teksten.CRLF}{teksten.CRLF}"))
     amaze afgewezen_status(req) == 400
 wow
 
 such test_niet_utf8_request_line_geeft_400:
-    such req = rond_bytes(bytes("GET /") + "ff".from_hex() + bytes(" HTTP/1.1{CRLF}{CRLF}"))
+    such req = rond_bytes(bytes("GET /") + "ff".from_hex() + bytes(" HTTP/1.1{teksten.CRLF}{teksten.CRLF}"))
     amaze afgewezen_status(req) == 400
 wow
 
 such test_chunked_body_geweigerd:
-    such req = rond("POST /p HTTP/1.1{CRLF}Transfer-Encoding: chunked{CRLF}{CRLF}3{CRLF}abc{CRLF}0{CRLF}{CRLF}")
+    such req = rond("POST /p HTTP/1.1{teksten.CRLF}Transfer-Encoding: chunked{teksten.CRLF}{teksten.CRLF}3{teksten.CRLF}abc{teksten.CRLF}0{teksten.CRLF}{teksten.CRLF}")
     amaze afgewezen_status(req) == 411
 wow
 
 such test_headers_boven_cap_geven_431:
     such lang = "a" * http.MAX_KOPPEN
-    such req = rond("GET / HTTP/1.1{CRLF}X-Lang: {lang}{CRLF}{CRLF}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {lang}{teksten.CRLF}{teksten.CRLF}")
     amaze afgewezen_status(req) == 431
 wow
 
 such test_headers_onder_cap_toegestaan:
     such lang = "a" * (http.MAX_KOPPEN - 20)
-    such req = rond("GET / HTTP/1.1{CRLF}X-Lang: {lang}{CRLF}{CRLF}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {lang}{teksten.CRLF}{teksten.CRLF}")
     amaze not req.has("afgewezen")
     amaze len(req["headers"]["x-lang"][0]) == http.MAX_KOPPEN - 20
 wow
 
 # "X-Lang: " + n bytes + CRLF telt n + 10 bytes.
 such test_headers_precies_op_cap:
-    such req = rond("GET / HTTP/1.1{CRLF}X-Lang: {"a" * (http.MAX_KOPPEN - 10)}{CRLF}{CRLF}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {"a" * (http.MAX_KOPPEN - 10)}{teksten.CRLF}{teksten.CRLF}")
     amaze not req.has("afgewezen")
-    such te_lang = rond("GET / HTTP/1.1{CRLF}X-Lang: {"a" * (http.MAX_KOPPEN - 9)}{CRLF}{CRLF}")
+    such te_lang = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {"a" * (http.MAX_KOPPEN - 9)}{teksten.CRLF}{teksten.CRLF}")
     amaze afgewezen_status(te_lang) == 431
 wow
 
 # "€" is 3 bytes: 5458 keer is 16374 + 10 bytes, precies op de cap.
 such test_headers_cap_telt_bytes:
-    such req = rond("GET / HTTP/1.1{CRLF}X-Lang: {"€" * 5458}{CRLF}{CRLF}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {"€" * 5458}{teksten.CRLF}{teksten.CRLF}")
     amaze not req.has("afgewezen")
-    such te_lang = rond("GET / HTTP/1.1{CRLF}X-Lang: {"€" * 5459}{CRLF}{CRLF}")
+    such te_lang = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {"€" * 5459}{teksten.CRLF}{teksten.CRLF}")
     amaze afgewezen_status(te_lang) == 431
 wow
 
 # Zonder regeleinde en met de client nog open zou een onbegrensde regel-read blijven wachten.
 such test_header_zonder_regeleinde_stopt_bij_cap:
-    such req = rond("GET / HTTP/1.1{CRLF}X-Lang: {"a" * (2 * http.MAX_KOPPEN)}")
+    such req = rond("GET / HTTP/1.1{teksten.CRLF}X-Lang: {"a" * (2 * http.MAX_KOPPEN)}")
     amaze afgewezen_status(req) == 431
 wow
 
@@ -199,8 +213,8 @@ wow
 
 such test_head_response_zonder_body:
     such txt = http.bouw_response(http.html_response("€"), true).decode()
-    amaze strings.contains(txt, "Content-Length: 3{CRLF}")
-    amaze txt[-4:] == "{CRLF}{CRLF}"
+    amaze strings.contains(txt, "Content-Length: 3{teksten.CRLF}")
+    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
     amaze not strings.contains(txt, "€")
 wow
 
@@ -211,9 +225,9 @@ such test_serveer_trage_client_blokkeert_niet:
     pack.zoom(http.serveer, [server, verzoeken])
     such idle = howl.connect("127.0.0.1", poort)
     such traag = howl.connect("127.0.0.1", poort)
-    howl.send(traag, "POST /p HTTP/1.1{CRLF}Content-Length: 10{CRLF}{CRLF}abc")
+    howl.send(traag, "POST /p HTTP/1.1{teksten.CRLF}Content-Length: 10{teksten.CRLF}{teksten.CRLF}abc")
     such client = howl.connect("127.0.0.1", poort)
-    howl.send(client, "GET /health HTTP/1.1{CRLF}{CRLF}")
+    howl.send(client, "GET /health HTTP/1.1{teksten.CRLF}{teksten.CRLF}")
     such item = pack.sniff(verzoeken)
     amaze item[0]["path"] == "/health"
     amaze item[0]["peer_host"] == "127.0.0.1"
@@ -252,10 +266,23 @@ such test_serveer_sluit_stille_client_na_timeout:
 wow
 
 such test_halve_header_gesloten_na_timeout:
-    amaze stille_verbinding("GET / HTTP/1.1{CRLF}Host: loc")
+    amaze stille_verbinding("GET / HTTP/1.1{teksten.CRLF}Host: loc")
 wow
 
 such test_halve_body_gesloten_na_timeout:
-    amaze stille_verbinding("POST /p HTTP/1.1{CRLF}Content-Length: 10{CRLF}{CRLF}abc")
+    amaze stille_verbinding("POST /p HTTP/1.1{teksten.CRLF}Content-Length: 10{teksten.CRLF}{teksten.CRLF}abc")
+wow
+such test_content_disposition:
+    amaze http.content_disposition("factuur.pdf") == "attachment; filename=\"factuur.pdf\""
+    amaze http.content_disposition("a\"b.pdf") == "attachment; filename=\"ab.pdf\""
+    amaze http.content_disposition("bon café 1.pdf") == "attachment; filename=\"bon caf_ 1.pdf\"; filename*=UTF-8''bon%20caf%C3%A9%201.pdf"
+    amaze http.content_disposition("€.png") == "attachment; filename=\"_.png\"; filename*=UTF-8''%E2%82%AC.png"
+wow
+such test_download_response:
+    such resp = http.download_response("bon café.pdf", "application/pdf", bytes("x"))
+    amaze resp["status"] == 200
+    such verwacht = {"Content-Type": "application/pdf", "Content-Disposition": http.content_disposition("bon café.pdf"), "Cache-Control": "no-store"}
+    amaze resp["headers"] == verwacht
+    amaze http.csv_response("journaal-Q1-2026.csv", "x")["headers"]["Content-Disposition"] == "attachment; filename=\"journaal-Q1-2026.csv\""
 wow
 wow

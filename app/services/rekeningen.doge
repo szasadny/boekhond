@@ -1,6 +1,16 @@
 so btw
 so hunt
 so strings
+so "../store/collectie.doge"
+so "../core/auditacties.doge"
+so "../core/meldingen.doge"
+so "../../lib/lijsten.doge"
+
+so TYPE_ACTIVA = "activa"
+so TYPE_PASSIVA = "passiva"
+so TYPE_EIGEN_VERMOGEN = "eigen_vermogen"
+so TYPE_OMZET = "omzet"
+so TYPE_KOSTEN = "kosten"
 
 so REK_PRIVE = "0900"
 so REK_BANK = "1100"
@@ -16,38 +26,48 @@ so SYSTEEM = [REK_PRIVE, REK_BANK, REK_AF_TE_DRAGEN, REK_VOORBELASTING, REK_CRED
 
 # nummer is uniek en onwijzigbaar.
 so STANDAARD = [
-    {"nummer": "0100", "naam": "Inventaris", "type": "activa", "btw_code": none, "actief": true},
-    {"nummer": "0800", "naam": "Eigen vermogen", "type": "eigen_vermogen", "btw_code": none, "actief": true},
-    {"nummer": "0900", "naam": "Prive-opnamen en -stortingen", "type": "eigen_vermogen", "btw_code": none, "actief": true},
-    {"nummer": "1100", "naam": "Bank", "type": "activa", "btw_code": none, "actief": true},
-    {"nummer": "1300", "naam": "Debiteuren", "type": "activa", "btw_code": none, "actief": true},
-    {"nummer": "1510", "naam": "Af te dragen omzetbelasting", "type": "passiva", "btw_code": none, "actief": true},
-    {"nummer": "1520", "naam": "Te vorderen voorbelasting", "type": "activa", "btw_code": none, "actief": true},
-    {"nummer": "1600", "naam": "Crediteuren", "type": "passiva", "btw_code": none, "actief": true},
-    {"nummer": "4000", "naam": "Software en abonnementen", "type": "kosten", "btw_code": "import_buiten_eu", "actief": true},
-    {"nummer": "4100", "naam": "Hosting", "type": "kosten", "btw_code": "import_buiten_eu", "actief": true},
-    {"nummer": "4200", "naam": "Kantoorkosten", "type": "kosten", "btw_code": "voorbelasting_hoog", "actief": true},
-    {"nummer": "4300", "naam": "Verzekeringen", "type": "kosten", "btw_code": "geen_btw", "actief": true},
-    {"nummer": "4400", "naam": "Bankkosten", "type": "kosten", "btw_code": "geen_btw", "actief": true},
-    {"nummer": "4500", "naam": "Overige algemene kosten", "type": "kosten", "btw_code": "voorbelasting_hoog", "actief": true},
-    {"nummer": "8000", "naam": "Omzet 21%", "type": "omzet", "btw_code": "hoog_21", "actief": true},
-    {"nummer": "8100", "naam": "Omzet overig", "type": "omzet", "btw_code": none, "actief": true},
-    {"nummer": "8900", "naam": "Afrondingsverschillen", "type": "kosten", "btw_code": none, "actief": true},
+    {"nummer": "0100", "naam": "Inventaris", "type": TYPE_ACTIVA, "btw_code": none, "actief": true},
+    {"nummer": "0800", "naam": "Eigen vermogen", "type": TYPE_EIGEN_VERMOGEN, "btw_code": none, "actief": true},
+    {"nummer": REK_PRIVE, "naam": "Prive-opnamen en -stortingen", "type": TYPE_EIGEN_VERMOGEN, "btw_code": none, "actief": true},
+    {"nummer": REK_BANK, "naam": "Bank", "type": TYPE_ACTIVA, "btw_code": none, "actief": true},
+    {"nummer": "1300", "naam": "Debiteuren", "type": TYPE_ACTIVA, "btw_code": none, "actief": true},
+    {"nummer": REK_AF_TE_DRAGEN, "naam": "Af te dragen omzetbelasting", "type": TYPE_PASSIVA, "btw_code": none, "actief": true},
+    {"nummer": REK_VOORBELASTING, "naam": "Te vorderen voorbelasting", "type": TYPE_ACTIVA, "btw_code": none, "actief": true},
+    {"nummer": REK_CREDITEUREN, "naam": "Crediteuren", "type": TYPE_PASSIVA, "btw_code": none, "actief": true},
+    {"nummer": "4000", "naam": "Software en abonnementen", "type": TYPE_KOSTEN, "btw_code": btw.IMPORT_BUITEN_EU, "actief": true},
+    {"nummer": "4100", "naam": "Hosting", "type": TYPE_KOSTEN, "btw_code": btw.IMPORT_BUITEN_EU, "actief": true},
+    {"nummer": "4200", "naam": "Kantoorkosten", "type": TYPE_KOSTEN, "btw_code": btw.VOORBELASTING_HOOG, "actief": true},
+    {"nummer": "4300", "naam": "Verzekeringen", "type": TYPE_KOSTEN, "btw_code": btw.GEEN_BTW, "actief": true},
+    {"nummer": "4400", "naam": "Bankkosten", "type": TYPE_KOSTEN, "btw_code": btw.GEEN_BTW, "actief": true},
+    {"nummer": "4500", "naam": "Overige algemene kosten", "type": TYPE_KOSTEN, "btw_code": btw.VOORBELASTING_HOOG, "actief": true},
+    {"nummer": REK_OMZET_HOOG, "naam": "Omzet 21%", "type": TYPE_OMZET, "btw_code": btw.HOOG_21, "actief": true},
+    {"nummer": "8100", "naam": "Omzet overig", "type": TYPE_OMZET, "btw_code": none, "actief": true},
+    {"nummer": REK_AFRONDING, "naam": "Afrondingsverschillen", "type": TYPE_KOSTEN, "btw_code": none, "actief": true},
 ]
 
 # Alleen deze types kent de balans/W&V; een ander type valt uit de rapporten.
-so TYPES = ["activa", "passiva", "eigen_vermogen", "omzet", "kosten"]
+so TYPES = [TYPE_ACTIVA, TYPE_PASSIVA, TYPE_EIGEN_VERMOGEN, TYPE_OMZET, TYPE_KOSTEN]
 
 such seed much store:
-    such huidig = store.laad("rekeningen", [])
+    such huidig = store.laad(collectie.REKENINGEN, [])
     if len(huidig) > 0:
         return huidig
-    store.commit("rekeningen", STANDAARD, "geseed", "rekeningen", "*", {"aantal": len(STANDAARD)})
-    return STANDAARD
+    such lijst = lijsten.kopie_rijen(STANDAARD)
+    store.commit(collectie.REKENINGEN, lijst, auditacties.GESEED, "rekeningen", "*", {"aantal": len(lijst)})
+    return lijst
 wow
 
+# Een niet-geseede store leest als het standaardschema, altijd als verse kopie.
 such alle much store:
-    return store.laad("rekeningen", STANDAARD)
+    such lijst = store.laad(collectie.REKENINGEN, none)
+    return lijsten.kopie_rijen(STANDAARD) if lijst == none else lijst
+wow
+
+such per_nummer much store:
+    such m = {}
+    for r in alle(store):
+        m[r["nummer"]] = r
+    return m
 wow
 
 such zoek much lijst, nummer:
@@ -60,61 +80,59 @@ wow
 such kostenrekening much lijst, nummer:
     such rek = zoek(lijst, nummer)
     if rek == none:
-        bonk "onbekende kostenrekening: {nummer}"
+        bonk meldingen.onbekende_kostenrekening(nummer)
     if not rek["actief"]:
-        bonk "kostenrekening is inactief: {nummer}"
-    if rek["type"] != "kosten":
-        bonk "rekening {nummer} is geen kostenrekening"
+        bonk meldingen.kostenrekening_inactief(nummer)
+    if rek["type"] != TYPE_KOSTEN:
+        bonk meldingen.geen_kostenrekening(nummer)
     return rek
 wow
 
 such voeg_toe much store, invoer:
-    such rekening = {"nummer": strings.trim(invoer["nummer"]), "naam": strings.trim(invoer["naam"]), "type": invoer["type"], "btw_code": invoer["btw_code"], "actief": true}
+    such rekening = {
+        "nummer": strings.trim(invoer["nummer"]),
+        "naam": strings.trim(invoer["naam"]),
+        "type": invoer["type"],
+        "btw_code": invoer["btw_code"],
+        "actief": true,
+    }
     if rekening["nummer"] == "":
-        bonk "rekeningnummer is verplicht"
+        bonk meldingen.REKENINGNUMMER_VERPLICHT
     # Het nummer staat in URL-paden (/rekeningen/{nummer}/deactiveer).
     if not hunt.test("^[0-9]+$", rekening["nummer"]):
-        bonk "rekeningnummer mag alleen cijfers bevatten"
+        bonk meldingen.REKENINGNUMMER_ALLEEN_CIJFERS
     if rekening["naam"] == "":
-        bonk "rekeningnaam is verplicht"
+        bonk meldingen.REKENINGNAAM_VERPLICHT
     if not TYPES.contains(rekening["type"]):
         such t = rekening["type"]
-        bonk "onbekend rekeningtype: {t}"
-    such lijst = store.laad("rekeningen", [])
+        bonk meldingen.onbekend_rekeningtype(t)
+    such lijst = alle(store)
     if zoek(lijst, rekening["nummer"]) != none:
         such n = rekening["nummer"]
-        bonk "rekeningnummer bestaat al: {n}"
-    if rekening["btw_code"] != none and not btw.bestaat(rekening["btw_code"]):
-        such c = rekening["btw_code"]
-        bonk "onbekende btw-code: {c}"
+        bonk meldingen.rekeningnummer_bestaat(n)
+    if rekening["btw_code"] != none:
+        btw.controleer_code(rekening["btw_code"])
     lijst.append(rekening)
-    store.commit("rekeningen", lijst, "aangemaakt", "rekening", rekening["nummer"], rekening)
+    store.commit(collectie.REKENINGEN, lijst, auditacties.AANGEMAAKT, "rekening", rekening["nummer"], rekening)
     return rekening
 wow
 
-# Nooit verwijderen: deactiveren bewaart de historie.
+# Nooit verwijderen: deactiveren bewaart de historie. Weigerregels in activering; none = onbekend nummer.
 such deactiveer much store, nummer:
-    such lijst = store.laad("rekeningen", [])
-    such r = zoek(lijst, nummer)
-    if r == none:
-        bonk "onbekende rekening: {nummer}"
-    if SYSTEEM.contains(nummer):
-        bonk "rekening {nummer} kan niet gedeactiveerd worden: de app boekt hier zelf op"
-    # Via de store, niet via terugkerend: dat importeert rekeningen al.
-    for s in store.laad("terugkerend", []):
-        if s["actief"] and s["kosten_rek"] == nummer:
-            such oms = s["omschrijving"]
-            bonk "rekening {nummer} wordt nog gebruikt door kostensjabloon {oms}, deactiveer dat sjabloon eerst"
-    r["actief"] = false
-    store.commit("rekeningen", lijst, "gedeactiveerd", "rekening", nummer, r)
+    return zet_actief(store, nummer, false, auditacties.GEDEACTIVEERD)
 wow
 
 such activeer much store, nummer:
-    such lijst = store.laad("rekeningen", [])
+    return zet_actief(store, nummer, true, auditacties.GEACTIVEERD)
+wow
+
+such zet_actief much store, nummer, actief, actie:
+    such lijst = alle(store)
     such r = zoek(lijst, nummer)
     if r == none:
-        bonk "onbekende rekening: {nummer}"
-    r["actief"] = true
-    store.commit("rekeningen", lijst, "geactiveerd", "rekening", nummer, r)
+        return none
+    r["actief"] = actief
+    store.commit(collectie.REKENINGEN, lijst, actie, "rekening", nummer, r)
+    return r
 wow
 wow

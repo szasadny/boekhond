@@ -4,13 +4,45 @@ so "../../web/http.doge"
 so "../services/btw.doge"
 so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
-so "../services/aangifte.doge"
 so "../../lib/datum.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so "../core/fouten.doge"
 
-so LINKS = [["/", "Overzicht"], ["/journaal", "Journaal"], ["/terugkerend", "Kosten"], ["/mollie", "Inkomsten"], ["/aangifte", "Aangifte"], ["/rapporten/balans", "Rapporten"], ["/rekeningen", "Rekeningen"], ["/inbox", "Inbox"], ["/overdracht", "Export/import"]]
+so ASSETS = {"css": paden.CSS, "js": paden.JS, "icoon": paden.ICOON}
+so LINKS = [
+    [paden.HOME, "Overzicht"],
+    [paden.JOURNAAL, "Journaal"],
+    [paden.TERUGKEREND, "Kosten"],
+    [paden.MOLLIE, "Inkomsten"],
+    [paden.AANGIFTE, "Aangifte"],
+    [paden.RAPPORT_BALANS, "Rapporten"],
+    [paden.REKENINGEN, "Rekeningen"],
+    [paden.INBOX, "Inbox"],
+    [paden.OVERDRACHT, "Export/import"],
+]
 
 # Titels zonder entry (printversies, onbekende pagina's) krijgen geen actieve nav-link.
-so SECTIE = {"Overzicht": "/", "Journaal": "/journaal", "Inkoop": "/journaal", "Bank": "/journaal", "Memoriaal": "/journaal", "Storno": "/journaal", "Kosten": "/terugkerend", "Inkomsten": "/mollie", "Aangifte": "/aangifte", "Aangifte doen": "/aangifte", "Aangiften": "/aangifte", "Rekeningen": "/rekeningen", "Uploaden": "/inbox", "Inbox": "/inbox", "Balans": "/rapporten/balans", "Winst en verlies": "/rapporten/balans", "Jaaroverzicht": "/rapporten/balans", "Export en import": "/overdracht"}
+so SECTIE = {
+    "Overzicht": paden.HOME,
+    "Journaal": paden.JOURNAAL,
+    "Inkoop": paden.JOURNAAL,
+    "Bank": paden.JOURNAAL,
+    "Memoriaal": paden.JOURNAAL,
+    "Storno": paden.JOURNAAL,
+    "Kosten": paden.TERUGKEREND,
+    "Inkomsten": paden.MOLLIE,
+    "Aangifte": paden.AANGIFTE,
+    "Aangifte doen": paden.AANGIFTE,
+    "Aangiften": paden.AANGIFTE,
+    "Rekeningen": paden.REKENINGEN,
+    "Uploaden": paden.INBOX,
+    "Inbox": paden.INBOX,
+    "Balans": paden.RAPPORT_BALANS,
+    "Winst en verlies": paden.RAPPORT_BALANS,
+    "Jaaroverzicht": paden.RAPPORT_BALANS,
+    "Export en import": paden.OVERDRACHT,
+}
 
 such nav much actief:
     such items = ""
@@ -24,7 +56,7 @@ such render much titel, inhoud, klasse = "":
     such actief = ""
     if SECTIE.has(titel):
         very actief = SECTIE[titel]
-    return html.layout(titel, nav(actief), inhoud, klasse)
+    return html.layout(titel, nav(actief), inhoud, ASSETS, klasse)
 wow
 
 such fout much bericht:
@@ -33,42 +65,37 @@ wow
 
 # Alleen een bonk is een melding voor de gebruiker; elke andere fout hoort in de 500 van de request-loop.
 such domeinfout much err:
-    if err.type != "Bonk":
+    if not fouten.is_domein(err):
         bonk err
     return fout(err.message)
 wow
 
-such tijdvak_fout much store, j, kw:
+# Een domeinfout wordt een kale 400 met de melding; elke andere fout gaat naar de 500 van de request-loop.
+such kale_400 much werk:
     pls
-        aangifte.controleer_tijdvak(j, kw, datum.vandaag(), store.laad("journaal", []))
+        return werk()
     oh no err!
+        if not fouten.is_domein(err):
+            bonk err
         return http.tekst_response(400, err.message)
-    return none
 wow
 
 such termijn_markering much te_laat:
     return " <strong class=\"fout\">Termijn verstreken.</strong>" if te_laat else ""
 wow
 
-such termijn_status much status, j, kw, vandaag:
-    return termijn_markering(status != "ingediend" and aangifte.te_laat(j, kw, vandaag))
-wow
-
 such tijdvak_href much pad, d:
-    such j = datum.jaar(d)
-    such kw = datum.kwartaal(d)
-    return "{pad}?j={j}&kw={kw}"
+    return paden.met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
 wow
 
-such kwartaal_nav much store, pad, j, kw:
-    such bereik = aangifte.jaar_bereik(datum.vandaag(), store.laad("journaal", []))
+such kwartaal_nav much pad, buren:
     such delen = []
-    such v = datum.vorig_kwartaal(j, kw)
-    if v[0] >= bereik[0]:
-        delen.append(html.link("{pad}?j={v[0]}&kw={v[1]}", "← Q{v[1]}-{v[0]}"))
-    such n = datum.volgend_kwartaal(j, kw)
-    if n[0] <= bereik[1]:
-        delen.append(html.link("{pad}?j={n[0]}&kw={n[1]}", "Q{n[1]}-{n[0]} →"))
+    such v = buren["vorig"]
+    if v != none:
+        delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← " + datum.kwartaal_label(v[0], v[1])))
+    such n = buren["volgend"]
+    if n != none:
+        delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), datum.kwartaal_label(n[0], n[1]) + " →"))
     if len(delen) == 0:
         return ""
     such links = strings.join(delen, " · ")
@@ -76,8 +103,8 @@ such kwartaal_nav much store, pad, j, kw:
 wow
 
 such kaal much titel, inhoud:
-    such body = "<main>\n{inhoud}\n</main>"
-    return html.pagina(titel, body)
+    such body = "<main id=\"inhoud\">\n{inhoud}\n</main>"
+    return html.pagina(titel, body, ASSETS)
 wow
 
 such btw_legenda much soort:
@@ -91,11 +118,11 @@ wow
 such kostenrekening_opties much store, met_btw = false:
     such o = [["", "(kies kostenrekening)"]]
     for r in rekeningen.alle(store):
-        if r["actief"] and r["type"] == "kosten":
+        if r["actief"] and r["type"] == rekeningen.TYPE_KOSTEN:
             such nr = r["nummer"]
             such naam = r["naam"]
             such label = "{nr} {naam}"
-            if met_btw and r.has("btw_code") and r["btw_code"]:
+            if met_btw and btw.heeft_code(r):
                 very label = label + " (standaard: " + btw.label(r["btw_code"]) + ")"
             o.append([nr, label])
     return o
@@ -106,41 +133,17 @@ such inkoop_btw_opties much met_standaard = false:
     such o = []
     if met_standaard:
         o.append(["", "standaard van de kostenrekening"])
-    for c in btw.CODES:
-        if btw.CODES[c]["soort"] == "inkoop":
-            o.append([c, btw.label(c)])
-    return o
+    return o + btw.opties("inkoop")
 wow
 
 such btw_opties_leeg:
-    such o = [["", "(geen)"]]
-    for c in btw.CODES:
-        o.append([c, btw.label(c)])
-    return o
-wow
-
-such bedrag_str much rauw:
-    if rauw == "":
-        return ""
-    return str(geld.rond2(geld.parse(rauw)))
+    return [["", "(geen)"]] + btw.opties("alle")
 wow
 
 such boek_samenvatting much geboekt, geweigerd:
-    such uit = "1 post geboekt" if geboekt == 1 else "{geboekt} posten geboekt"
+    such uit = meldingen.EEN_POST_GEBOEKT if geboekt == 1 else meldingen.posten_geboekt(geboekt)
     if geweigerd > 0:
-        very uit = uit + ", {geweigerd} geweigerd"
+        very uit = uit + meldingen.en_geweigerd(geweigerd)
     return uit + "."
-wow
-
-such post_datum much p:
-    return p["datum"]
-wow
-
-# Stabiel oplopend en dan omgekeerd: bij gelijke datum gaat de laatst ingevoegde post voor.
-such nieuwste_eerst much posten:
-    such uit = posten[:]
-    uit.sort(post_datum)
-    uit.reverse()
-    return uit
 wow
 wow

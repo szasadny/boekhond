@@ -1,5 +1,8 @@
 so "../app/services/btw.doge"
 
+# [incl, ex, btw]: ex = afgerond(incl / 1,21), btw = incl - ex (factuur-btw).
+so SPLITS_21 = [["100.00", "82.64", "17.36"], ["12.10", "10.00", "2.10"], ["0.01", "0.01", "0.00"], ["59.99", "49.58", "10.41"], ["9.99", "8.26", "1.73"], ["1000.00", "826.45", "173.55"], ["0.05", "0.04", "0.01"]]
+
 # Grondslag op de natuurlijke kant: omzet op credit, kosten/inkoop op debet.
 such maak much d, code, ex:
     such c = btw.info(code)
@@ -79,9 +82,6 @@ such test_post_effect:
     amaze btw.post_effect(maak("2026-01-01", "voorbelasting_hoog", "100")) == dec("-21")
     amaze btw.post_effect(maak("2026-01-01", "import_buiten_eu", "100")) == dec("0")
 wow
-
-# [incl, ex, btw]: ex = afgerond(incl / 1,21), btw = incl - ex (factuur-btw).
-so SPLITS_21 = [["100.00", "82.64", "17.36"], ["12.10", "10.00", "2.10"], ["0.01", "0.01", "0.00"], ["59.99", "49.58", "10.41"], ["9.99", "8.26", "1.73"], ["1000.00", "826.45", "173.55"], ["0.05", "0.04", "0.01"]]
 
 such test_splits_incl:
     for rij in SPLITS_21:
@@ -166,5 +166,158 @@ such test_factuur_btw_geldig:
     amaze not btw.factuur_btw_geldig(dec("82.64"), "hoog_21", dec("17.38"))
     amaze not btw.factuur_btw_geldig(dec("82.64"), "hoog_21", dec("-17.36"))
     amaze not btw.factuur_btw_geldig(dec("82.64"), "geen_btw", dec("0"))
+wow
+
+# Alleen een niet-lege code telt; een onbekende code telt wel als code.
+such test_heeft_code:
+    such gevallen = [[{"btw_code": btw.HOOG_21}, true], [{"btw_code": "bestaat_niet"}, true], [{"btw_code": none}, false], [{"btw_code": ""}, false], [{}, false]]
+    for g in gevallen:
+        amaze btw.heeft_code(g[0]) == g[1], str(g[0])
+wow
+
+# [code, soort, melding]: hoog_21 is verkoop, horeca is inkoop; none als soort laat elke soort toe.
+such test_controleer_code:
+    such gevallen = [
+        [btw.HOOG_21, none, none],
+        [btw.HOOG_21, "verkoop", none],
+        [btw.HORECA, "inkoop", none],
+        [btw.HOOG_21, "inkoop", "btw-code hoog_21 hoort bij verkoop, deze boeking vraagt een inkoop-code"],
+        ["bestaat_niet", none, "onbekende btw-code: bestaat_niet"],
+    ]
+    for g in gevallen:
+        such melding = none
+        pls
+            btw.controleer_code(g[0], g[1])
+        oh no err!
+            very melding = err.message
+        amaze melding == g[2], g[0]
+wow
+
+# 8 inkoop- en 8 verkoopcodes; de volgorde volgt CODES.
+such test_opties:
+    such ink = btw.opties("inkoop")
+    such alle = btw.opties("alle")
+    amaze len(ink) == 8
+    amaze ink[0] == [btw.VOORBELASTING_HOOG, "Inkoop 21% (btw terugvragen)"]
+    amaze len(alle) == 16
+    amaze alle[0] == [btw.HOOG_21, "Omzet 21%"]
+wow
+
+# [incl, ex, btw] tegen 21%: 121,00 / 1,21 = 100,00 rest 21,00; 59,99 / 1,21 = 49,58 rest 10,41.
+such test_verkoop_splits:
+    such gevallen = [["121.00", "100.00", "21.00"], ["59.99", "49.58", "10.41"], ["0.01", "0.01", "0.00"]]
+    for g in gevallen:
+        such code, ex, vat = btw.verkoop_splits(dec(g[0]))
+        amaze code == btw.HOOG_21
+        amaze ex == dec(g[1]), g[0]
+        amaze vat == dec(g[2]), g[0]
+wow
+
+such bedrag_of_none much s:
+    return none if s == none else dec(s)
+wow
+
+# [code, voorbelasting, crediteur, af te dragen] bij ex 100: aftrek 21% → crediteur 121; verlegd → crediteur 100 en 21 beide kanten.
+such test_inkoop_bedragen:
+    such gevallen = [
+        [btw.VOORBELASTING_HOOG, "21", "121", none],
+        [btw.VOORBELASTING_LAAG, "9", "109", none],
+        [btw.IMPORT_BUITEN_EU, "21", "100", "21"],
+        [btw.VERLEGD_NAAR_MIJ, "21", "100", "21"],
+        [btw.HORECA, none, "100", none],
+        [btw.GEEN_BTW, none, "100", none],
+    ]
+    for g in gevallen:
+        such b = btw.inkoop_bedragen(dec("100"), g[0])
+        amaze b["voorbelasting"] == bedrag_of_none(g[1]), g[0]
+        amaze b["crediteur"] == dec(g[2]), g[0]
+        amaze b["af_te_dragen"] == bedrag_of_none(g[3]), g[0]
+wow
+
+# [code, grondslag, btw, verschuldigd, voorbelasting]: 1000 × 21% = 210 in 5a; inkoop 100 → 21 in 5b; verlegd 100 → 21 in 5a én 5b.
+such test_regel_effecten:
+    such r_omzet = {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": btw.HOOG_21}
+    such r_inkoop = {"rekening": "4200", "debet": "100", "credit": "", "btw_code": btw.VOORBELASTING_HOOG}
+    such r_verlegd = {"rekening": "4000", "debet": "100", "credit": "", "btw_code": btw.IMPORT_BUITEN_EU}
+    such r_bank = {"rekening": "1100", "debet": "", "credit": "1100", "btw_code": none}
+    such r_onbekend = {"rekening": "4500", "debet": "1", "credit": "", "btw_code": "bestaat_niet"}
+    such post = {"regels": [r_omzet, r_inkoop, r_verlegd, r_bank, r_onbekend]}
+    such verwacht = [[btw.HOOG_21, "1000", "210", "210", "0"], [btw.VOORBELASTING_HOOG, "100", "21", "0", "21"], [btw.IMPORT_BUITEN_EU, "100", "21", "21", "21"]]
+    such effecten = btw.regel_effecten(post)
+    amaze len(effecten) == len(verwacht)
+    for i in range(len(verwacht)):
+        such e = effecten[i]
+        such v = verwacht[i]
+        amaze e["code"] == v[0]
+        amaze e["grondslag"] == dec(v[1]), v[0]
+        amaze e["btw"] == dec(v[2]), v[0]
+        amaze e["verschuldigd"] == dec(v[3]), v[0]
+        amaze e["voorbelasting"] == dec(v[4]), v[0]
+    amaze btw.onbekende_code(post)
+    amaze not btw.onbekende_code({"regels": [r_omzet, r_bank]})
+wow
+
+such test_nul_per_rubriek:
+    such n = btw.nul_per_rubriek()
+    amaze n.keys() == btw.RUBRIEKEN
+    for r in btw.RUBRIEKEN:
+        amaze n[r] == dec("0")
+wow
+
+# [netto per tijdvak, bedrag, verplicht]: |-600| + 500 = 1100 > 1000; precies 1000 is nog niet verplicht.
+such test_suppletie:
+    such gevallen = [
+        [{"2026-Q1": "-600", "2026-Q2": "500"}, "1100", true],
+        [{"2026-Q1": "1000"}, "1000", false],
+        [{"2026-Q1": "-1000.01"}, "1000.01", true],
+        [{}, "0", false],
+    ]
+    for g in gevallen:
+        such netto = {}
+        for tv in g[0].keys():
+            netto[tv] = dec(g[0][tv])
+        such s = btw.suppletie(netto)
+        amaze s["bedrag"] == dec(g[1]), g[1]
+        amaze s["verplicht"] == g[2], g[1]
+wow
+
+# Vrijgesteld 2026: 300 + 200 = 500 (2025 apart); levering EU Q3: 500 - 500 storno = 0, Q4: 250, jaar: 250.
+such test_grondslag_per_periode:
+    such posten = [
+        maak("2026-01-15", btw.VRIJGESTELD, "300"),
+        maak("2026-12-31", btw.VRIJGESTELD, "200"),
+        maak("2025-12-31", btw.VRIJGESTELD, "999"),
+        maak("2026-07-01", btw.LEVERING_EU, "500"),
+        maak("2026-09-30", btw.LEVERING_EU, "-500"),
+        maak("2026-10-01", btw.LEVERING_EU, "250"),
+    ]
+    such gevallen = [
+        [{"code": btw.VRIJGESTELD, "jaar": 2026}, "500"],
+        [{"code": btw.VRIJGESTELD, "jaar": 2025}, "999"],
+        [{"code": btw.VRIJGESTELD, "jaar": 2026, "kwartaal": 1}, "300"],
+        [{"code": btw.LEVERING_EU, "jaar": 2026, "kwartaal": 3}, "0"],
+        [{"code": btw.LEVERING_EU, "jaar": 2026, "kwartaal": 4}, "250"],
+        [{"code": btw.LEVERING_EU, "jaar": 2026}, "250"],
+    ]
+    for g in gevallen:
+        amaze btw.grondslag(posten, g[0]) == dec(g[1]), str(g[0])
+    amaze btw.vrijgestelde_omzet(posten, 2026) == dec("500")
+    amaze not btw.icp_vereist(posten, 2026, 3)
+    amaze btw.icp_vereist(posten, 2026, 4)
+wow
+
+# [rubriek, bedrag, btw]: 5c = 276 - 63 = 213; 1e heeft geen btw-kolom; 1c en 5d berekent Boekhond niet en staan op 0.
+such test_portaal_rijen:
+    such rub = {"1a": {"bedrag": 1000, "btw": 210}, "1e": {"bedrag": 50, "btw": 0}}
+    such ov = {"rubrieken": rub, btw.VERSCHULDIGD: 276, btw.VOORBELASTING: 63, btw.SALDO: 213}
+    such rijen = btw.portaal_rijen(ov)
+    such per = {}
+    for r in rijen:
+        per[r[0]] = r
+    amaze len(rijen) == 15
+    such gevallen = [["1a", "1.000", "210"], ["1c", "0", "0"], ["1e", "50", ""], ["5a", "", "276"], ["5b", "", "63"], ["5c", "", "213"], ["5d", "", "0"]]
+    for g in gevallen:
+        amaze per[g[0]][2] == g[1], g[0]
+        amaze per[g[0]][3] == g[2], g[0]
 wow
 wow

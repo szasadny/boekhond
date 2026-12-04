@@ -1,4 +1,5 @@
 so "../lib/geld.doge"
+so fixtures
 
 such test_parse:
     amaze geld.parse("1.234,56") == dec("1234.56")
@@ -62,11 +63,10 @@ such test_rond2_tekstvorm:
         amaze str(geld.rond2(dec(g[0]))) == g[1], g[0]
 wow
 such melding_van much f, invoer:
-    pls
+    such roep:
         f(invoer)
-    oh no err!
-        return err.message
-    return ""
+    wow
+    return fixtures.fout_van(roep)
 wow
 
 such test_parse_meldingen:
@@ -105,6 +105,27 @@ such test_parse_bovengrens:
     amaze melding_van(geld.parse, "1.000.000.000,00") == "bedrag te groot (maximaal 999.999.999,99): 1.000.000.000,00"
     amaze melding_van(geld.parse, "-1000000000") == "bedrag te groot (maximaal 999.999.999,99): -1000000000"
     amaze melding_van(geld.parse, "99999999999999999999999,99") == "bedrag te groot (maximaal 999.999.999,99): 99999999999999999999999,99"
+wow
+
+such test_eur:
+    amaze geld.EUR == "EUR"
+wow
+
+such test_netto:
+    such gevallen = [["12.50", "", "12.50", "-12.50"], ["", "12.50", "-12.50", "12.50"], ["", "", "0", "0"], [none, "3.00", "-3.00", "3.00"], ["10.00", "2.50", "7.50", "-7.50"]]
+    for g in gevallen:
+        such r = {"debet": g[0], "credit": g[1]}
+        amaze geld.netto(r) == dec(g[2]), "{g[0]}/{g[1]}"
+        amaze geld.netto(r, credit_positief = true) == dec(g[3]), "{g[0]}/{g[1]}"
+    amaze str(geld.netto({"debet": "12.50", "credit": ""})) == "12.50"
+    amaze str(geld.netto({"debet": "", "credit": "12.50"}, true)) == "12.50"
+wow
+
+such test_formatteer_euro:
+    such gevallen = [[0, "0"], [7, "7"], [999, "999"], [1000, "1.000"], [-1000, "-1.000"], [1234567, "1.234.567"], [-42, "-42"], [100000, "100.000"], [dec("12.00"), "12"]]
+    for g in gevallen:
+        amaze geld.formatteer_euro(g[0]) == g[1], g[1]
+    amaze melding_van(geld.formatteer_euro, dec("12.50")) == "geen heel aantal euro's"
 wow
 
 wow

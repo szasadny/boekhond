@@ -1,55 +1,32 @@
 so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
-so "../../web/multipart.doge"
 so "../services/bijlagen.doge"
-so "../services/journaal.doge"
+so "../services/koppeling.doge"
+so "../core/paden.doge"
 so weergave
-so strings
+so invoer_h
+so "../core/meldingen.doge"
 
 # Download via een router-route, nooit /static/: bijlagen liggen buiten de static-root.
 
-# RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
-so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-
-such upload_formulier:
+such upload_velden:
     such veld = html.bestand("bestand", "Inkoopbewijs (pdf/png/jpg)", ".pdf,.png,.jpg,.jpeg")
-    such form = html.formulier("/upload", "post", [veld, html.knop("Uploaden")], "multipart/form-data")
+    such form = html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], "multipart/form-data")
     return "<h1>Bewijs uploaden</h1>{form}"
 wow
 
-such upload_form much req:
-    return http.html_response(weergave.render("Uploaden", upload_formulier()))
+such upload_formulier much req:
+    return http.html_response(weergave.render("Uploaden", upload_velden()))
 wow
 
 such upload much req:
-    such store = req["ctx"]["store"]
     pls
-        if not req["headers"].has("content-type"):
-            bonk "geen multipart-upload"
-        if len(req["body"]) == 0:
-            bonk "kies een bestand"
-        such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
-        such p = multipart.parse(req["body"], grens)
-        bijlagen.bewaar_alle(store, p["bestanden"], "upload")
+        such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_MULTIPART_UPLOAD, meldingen.KIES_BESTAND)
+        bijlagen.bewaar_alle(invoer_h.store(req), bestanden, "upload")
     oh no err!
-        such fh = weergave.domeinfout(err) + upload_formulier()
-        return http.html_response(weergave.render("Uploaden", fh), 400)
-    return http.redirect("/inbox")
-wow
-
-# Posten in een ingediend tijdvak krijgen geen bijlage meer.
-such post_opties much store:
-    such posten = store.laad("journaal", [])
-    such aangiften = store.laad("aangiften", [])
-    such o = []
-    for p in weergave.nieuwste_eerst(posten):
-        if not journaal.tijdvak_open(aangiften, p["datum"]):
-            continue
-        such pd = p["datum"]
-        such po = p["omschrijving"]
-        o.append([p["id"], "{pd} {po}"])
-    return o
+        return http.html_response(weergave.render("Uploaden", weergave.domeinfout(err) + upload_velden()), 400)
+    return http.redirect(paden.INBOX)
 wow
 
 such posten_datalist much opties:
@@ -61,39 +38,36 @@ wow
 
 such inbox_rij much b:
     such bid = b["id"]
-    such link = html.link("/bijlagen/{bid}", b["bestandsnaam_origineel"])
+    such link = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such keuze = "<input name=\"post_id\" list=\"koppelbare-posten\" required placeholder=\"Zoek op datum of omschrijving\" aria-label=\"Journaalpost\">"
     such hidbid = html.escape(bid)
     such hid = "<input type=\"hidden\" name=\"bijlage_id\" value=\"{hidbid}\">"
     such knop = html.knop("Koppelen")
-    such form = "<form action=\"/koppel\" method=\"post\" class=\"inline\">{hid}{keuze}{knop}</form>"
+    such form = "<form action=\"{paden.KOPPEL}\" method=\"post\" class=\"inline\">{hid}{keuze}{knop}</form>"
     return "<tr><td>{link}</td><td>{form}</td></tr>"
 wow
 
 such gekoppeld_rij much b, post:
     such bid = b["id"]
-    such bestand = html.link("/bijlagen/{bid}", b["bestandsnaam_origineel"])
+    such bestand = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such pid = post["id"]
     such pd = post["datum"]
     such po = post["omschrijving"]
-    such naar = html.link("/journaal/{pid}", "{pid} {pd} {po}")
+    such naar = html.link(paden.journaal_post(pid), "{pid} {pd} {po}")
     return "<tr><td>{bestand}</td><td>{naar}</td></tr>"
 wow
 
 such gekoppeld_inhoud much store:
-    such posten = store.laad("journaal", [])
     such body = ""
-    for paar in bijlagen.gekoppeld(store):
-        such post = journaal.zoek_post(posten, paar[1])
-        if post != none:
-            very body = body + gekoppeld_rij(paar[0], post)
+    for paar in koppeling.gekoppeld(store):
+        very body = body + gekoppeld_rij(paar[0], paar[1])
     if body == "":
         return ""
     return "<h2>Gekoppelde bijlagen</h2><table><thead><tr><th>Bestand</th><th>Journaalpost</th></tr></thead><tbody>{body}</tbody></table>"
 wow
 
 such inbox_inhoud much store, melding:
-    such items = bijlagen.inbox(store)
+    such items = koppeling.inbox(store)
     such body = ""
     for b in items:
         very body = body + inbox_rij(b)
@@ -101,10 +75,10 @@ such inbox_inhoud much store, melding:
     if len(items) == 0:
         very leeg = "<p>De inbox is leeg.</p>"
     such tabel = "<table><thead><tr><th>Bestand</th><th>Koppelen aan post</th></tr></thead><tbody>{body}</tbody></table>"
-    such up = html.link("/upload", "Bewijs uploaden")
+    such up = html.link(paden.UPLOAD, "Bewijs uploaden")
     such scanknop = html.knop("Scan importmap")
-    such scan_form = "<form action=\"/inbox/scan\" method=\"post\" class=\"inline\">{scanknop}</form>"
-    such lijst = posten_datalist(post_opties(store)) if len(items) > 0 else ""
+    such scan_form = "<form action=\"{paden.INBOX_SCAN}\" method=\"post\" class=\"inline\">{scanknop}</form>"
+    such lijst = posten_datalist(koppeling.post_opties(store)) if len(items) > 0 else ""
     such gekoppeld = gekoppeld_inhoud(store)
     return "{melding}<h1>Import-inbox</h1><p>{up} {scan_form}</p>{leeg}{tabel}{lijst}{gekoppeld}"
 wow
@@ -113,19 +87,19 @@ such scan_melding much res:
     such n = res["geimporteerd"]
     such over = res["overgeslagen"]
     such k = len(over)
-    such m = "{n} geïmporteerd"
+    such m = meldingen.aantal_geimporteerd(n)
     if k > 0:
         such regels = ""
         for o in over:
             such nm = html.escape(o["naam"])
             such rd = html.escape(o["reden"])
             very regels = regels + "<li>{nm}: {rd}</li>"
-        very m = m + ", {k} overgeslagen<ul>{regels}</ul>"
+        very m = m + meldingen.en_overgeslagen(k) + "<ul>{regels}</ul>"
     return "<p>{m}</p>"
 wow
 
 such scan much req:
-    such store = req["ctx"]["store"]
+    such store = invoer_h.store(req)
     such melding = ""
     pls
         such res = bijlagen.scan_import(store)
@@ -135,58 +109,26 @@ such scan much req:
     return http.html_response(weergave.render("Inbox", inbox_inhoud(store, melding)))
 wow
 
-such inbox much req:
-    such store = req["ctx"]["store"]
-    return http.html_response(weergave.render("Inbox", inbox_inhoud(store, "")))
+such inbox_pagina much req:
+    return http.html_response(weergave.render("Inbox", inbox_inhoud(invoer_h.store(req), "")))
 wow
 
 such koppel much req:
-    such store = req["ctx"]["store"]
-    such velden = forms.decode(req["body"])
+    such store = invoer_h.store(req)
+    such velden = invoer_h.velden(req)
     such bijlage_id = forms.enkel(velden, "bijlage_id", "")
     such post_id = forms.enkel(velden, "post_id", "")
     pls
-        bijlagen.koppel(store, bijlage_id, post_id)
+        koppeling.koppel(store, bijlage_id, post_id)
     oh no err!
         return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.domeinfout(err))), 400)
-    return http.redirect("/inbox")
-wow
-
-# Strip tekens die een header of quoted-string breken.
-such veilige_naam much naam:
-    such r = strings.replace(naam, "\"", "")
-    very r = strings.replace(r, "\\", "")
-    very r = strings.replace(r, "\r", "")
-    very r = strings.replace(r, "\n", "")
-    return r
-wow
-
-# RFC 6266: ASCII-fallback in filename=, de echte naam als RFC 5987 filename* (alleen bij non-ASCII).
-such content_disposition much naam:
-    such schoon = veilige_naam(naam)
-    such ascii = ""
-    such enc = ""
-    for c in schoon:
-        such b = bytes(c)
-        very ascii = ascii + (c if len(b) == 1 else "_")
-        if strings.contains(ATTR_CHARS, c):
-            very enc = enc + c
-        else:
-            for i in range(len(b)):
-                very enc = enc + "%" + strings.beeg(bytes([b[i]]).hex())
-    if ascii == schoon:
-        return "attachment; filename=\"{schoon}\""
-    return "attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}"
+    return http.redirect(paden.INBOX)
 wow
 
 such download much req:
-    such store = req["ctx"]["store"]
-    such id = req["params"]["id"]
-    such b = bijlagen.zoek(bijlagen.alle(store), id)
+    such b = bijlagen.bestand(invoer_h.store(req), invoer_h.param(req, "id"))
     if b == none:
-        return http.tekst_response(404, "bijlage niet gevonden")
-    such data = store.laad_bestand(b["pad"])
-    such disp = content_disposition(b["bestandsnaam_origineel"])
-    return {"status": 200, "headers": {"Content-Type": b["mime"], "Content-Disposition": disp}, "body": data}
+        return http.tekst_response(404, meldingen.BIJLAGE_NIET_GEVONDEN)
+    return http.download_response(b["naam"], b["mime"], b["data"])
 wow
 wow

@@ -1,0 +1,8 @@
+title = "Boekhond"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Algoritmenamen in voorbeeldcode van de vendored web-guidance"
+paths = ['''(^|/)\.agents/skills/modern-web-guidance/''']
