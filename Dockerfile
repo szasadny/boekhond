@@ -25,7 +25,7 @@ COPY web/ web/
 COPY app/ app/
 RUN doge build
 
-FROM node:22-slim AS assets
+FROM node:25-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
