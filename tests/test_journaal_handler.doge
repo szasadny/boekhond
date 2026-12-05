@@ -106,7 +106,7 @@ such test_memoriaal_fout_behoudt_alle_regels:
     such resp = journaal_h.memoriaal(fixtures.post(s, "/journaal/memoriaal", body))
     amaze resp["status"] == 400
     such h = resp["body"]
-    amaze fixtures.aantal(h, "name=\"regel_rekening\"") == 7
+    amaze h.count("name=\"regel_rekening\"") == 7
     amaze "name=\"omschrijving\" type=\"text\" value=\"A&lt;&quot;&amp;B\"" in h
     amaze "value=\"10,00\"" in h
     amaze "value=\"9,00\"" in h
@@ -120,8 +120,8 @@ wow
 
 such test_memoriaal_leeg_formulier_ongewijzigd:
     such h = journaal_h.memoriaal_inhoud(fixtures.get(fixtures.verse_store(NAAM), "/journaal/memoriaal"), "")
-    amaze fixtures.aantal(h, "name=\"regel_rekening\"") == journaal_h.MEMO_RIJEN
-    amaze fixtures.aantal(h, " selected>") == fixtures.aantal(h, "<option value=\"\" selected>")
+    amaze h.count("name=\"regel_rekening\"") == journaal_h.MEMO_RIJEN
+    amaze h.count(" selected>") == h.count("<option value=\"\" selected>")
     fixtures.schoon(NAAM)
 wow
 

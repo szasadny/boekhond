@@ -179,8 +179,6 @@ wow
 
 # Een alias maakt de stam onvindbaar voor de guards die op modulenaam zoeken.
 such alias_fouten much pad, regels, gevonden:
-    if laag(pad) == "tests":
-        return none
     for naam in broncode.aliassen_van(regels):
         voeg_toe(gevonden, pad, "alias " + naam)
 wow
@@ -205,7 +203,7 @@ such test_lagen_alias:
     such gevonden = {}
     alias_fouten("lib/x.doge", ["so nerd aka n", "so \"../web/html.doge\" aka h", "so fetch"], gevonden)
     alias_fouten("tests/test_x.doge", ["so nerd aka n"], gevonden)
-    amaze gevonden == {"lib/x.doge": ["alias n", "alias h"]}
+    amaze gevonden == {"lib/x.doge": ["alias n", "alias h"], "tests/test_x.doge": ["alias n"]}
 wow
 
 wow

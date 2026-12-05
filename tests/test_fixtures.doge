@@ -148,9 +148,7 @@ such test_fout_van_en_vang:
     amaze fixtures.waarde_of_fout(bonkt) == "kapot"
 wow
 
-such test_aantal_en_audit_regels:
-    amaze fixtures.aantal("a-b-a-c-a", "a") == 3
-    amaze fixtures.aantal("abc", "x") == 0
+such test_audit_regels:
     such s = fixtures.kale_store(NAAM)
     amaze fixtures.audit_regels(s) == []
     s.audit("een", "x", "1", {})

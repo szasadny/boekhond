@@ -421,7 +421,7 @@ such test_bewaar_alle_nummert_en_audit_per_post:
     amaze len(lijst) == 3
     amaze lijst[2]["regels"][0]["debet"] == "30"
     such audit = s.laad_audit()
-    amaze fixtures.aantal(audit, "journaalpost") == 3
+    amaze audit.count("journaalpost") == 3
     amaze journaal.bewaar_alle(s, []) == []
     fixtures.schoon("journaal")
 wow

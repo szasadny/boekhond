@@ -162,7 +162,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `datum` | Dates, kwartalen, timezone, `Klok` |
 | `geld` | `parse`, `bedrag`, `waarde`, `rond2`, `formatteer`, `netto` |
 | `csv` | `bouw`, `rij` |
-| `lijsten` | `zoek`, `met`, `kopie_rijen`, `ondiep`, `aflopend_op` |
+| `lijsten` | `zoek`, `met`, `kopie_rijen`, `aflopend_op` |
 | `teksten` | `CRLF`, `ontquote`, `extensie` |
 
 ### Cross-cutting helpers: reuse first
@@ -177,7 +177,7 @@ Extend these before writing a new helper; three equal lines are the trigger to e
 ## 4. Persistence
 
 - **DSON, one file per collection** in `data/`: `data/<naam>.dson`, names in `collectie.ALLE`, read through the store on every call (no in-memory cache); entities and fields in [DATA-MODEL.md](./DATA-MODEL.md).
-- **Atomic writes:** `store.bewaar` writes `<naam>.dson.tmp` and renames it over the file; `bewaar_bestand` does the same for upload bytes.
+- **Atomic writes:** `store.bewaar` and `bewaar_bestand` write through `fetch.write`/`write_bytes`: a temp file in the same directory, flushed, then renamed over the target.
 - **Audit:** `store.commit` appends one `{ts, actie, entiteit, id, data}` line to `audit.dsonl` before the save; `commit_alle` writes one line per event and saves once. The log is append-only, never rotated.
 - **`app/store/collectie.doge`:** collection names, `leeg` (Dict for `tellers`/`instellingen`, else List), `ALLE` in overdracht write order, `ADMINISTRATIE` (the collections that make an instance non-empty). Ids come from `store.nieuw_id(prefix)` and are never reused.
 - **Files:** bijlagen under `data/uploads/`; the import inbox `data/import/` with `overgeslagen/` for refused files; the store never deletes a stored bijlage.

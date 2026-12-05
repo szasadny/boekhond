@@ -130,10 +130,6 @@ such waarde_of_fout much f:
         return err.message
 wow
 
-such aantal much tekst, deel:
-    return tekst.count(deel)
-wow
-
 such audit_regels much s, filter = "":
     such uit = []
     for r in s.laad_audit().split("\n"):
