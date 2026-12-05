@@ -10,6 +10,7 @@ so "../../lib/fouten.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
+so antwoord_h
 so "../core/meldingen.doge"
 
 such valuta_opties:
@@ -91,7 +92,7 @@ such toevoegen much req:
         terugkerend.voeg_toe(invoer_h.store(req), sjabloon)
         return http.redirect(paden.TERUGKEREND)
     oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err), v)), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Kosten", inhoud_van(req, weergave.fout(fout.message), v)))
 wow
 
 such bevestig_inhoud much s:
@@ -107,8 +108,6 @@ wow
 
 such deactiveer_bevestig much req:
     such s = activering.bevestiging(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
-    if s == none:
-        return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
     return http.html_response(weergave.render("Kosten", bevestig_inhoud(s)))
 wow
 
@@ -123,13 +122,10 @@ such activeer much req:
 wow
 
 such zet_actief much req, actie:
-    such s = none
     pls
-        very s = actie(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
+        actie(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
     oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
-    if s == none:
-        return http.tekst_response(404, meldingen.ONBEKEND_KOSTENSJABLOON)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Kosten", inhoud_van(req, weergave.fout(fout.message))))
     return http.redirect(paden.TERUGKEREND)
 wow
 
@@ -145,6 +141,6 @@ such genereer much req:
         such status = 400 if res["geboekt"] == 0 and len(res["fouten"]) > 0 else 200
         return http.html_response(weergave.render("Kosten", inhoud_van(req, uitvoer)), status)
     oh no err!
-        return http.html_response(weergave.render("Kosten", inhoud_van(req, weergave.domeinfout(err))), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Kosten", inhoud_van(req, weergave.fout(fout.message))))
 wow
 wow

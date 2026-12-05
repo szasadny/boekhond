@@ -3,6 +3,7 @@ so hunt
 so "../app/store/store.doge"
 so "../app/services/rekeningen.doge"
 so "../web/forms.doge"
+so "../app/handlers/antwoord_h.doge"
 
 so MAP_VOORVOEGSEL = "tmp_test_"
 so CTX = "ctx"
@@ -114,6 +115,17 @@ such vang much f:
     oh no err!
         return err
     return none
+wow
+
+# Zoals de request-loop: een Fout wordt het antwoord van antwoord_h.fout_antwoord, elke andere fout gaat door.
+such bedien much handler, r:
+    pls
+        return handler(r)
+    oh no err!
+        such resp = antwoord_h.fout_antwoord(err)
+        if resp == none:
+            bonk err
+        return resp
 wow
 
 such fout_van much f:

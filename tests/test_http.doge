@@ -109,6 +109,12 @@ such test_tekst_response:
     amaze ("{teksten.CRLF}{teksten.CRLF}weg" in txt)
 wow
 
+such test_statusregel:
+    for geval in [[404, "404 Not Found"], [409, "409 Conflict"], [502, "502 Bad Gateway"], [500, "500 Internal Server Error"], [418, "418 "]]:
+        such txt = http.bouw_response(http.tekst_response(geval[0], "x")).decode()
+        amaze txt.starts_with("HTTP/1.1 {geval[1]}{teksten.CRLF}")
+wow
+
 such test_is_loopback:
     amaze http.is_loopback("127.0.0.1")
     amaze http.is_loopback("::1")

@@ -21,7 +21,7 @@ so REGELS = [
     {"naam": "store-call", "bron": "code", "patroon": r"\bstore\.\w+\(", "verboden": ["app/handlers/", "app/views/"]},
     {"naam": "store-naam", "bron": "code", "patroon": r"\bstore\b", "verboden": ["app/views/"]},
     {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
-    {"naam": "bonk-vorm", "bron": "bonk", "mag": []},
+    {"naam": "bonk-vorm", "bron": "bonk", "mag": ["app/handlers/antwoord_h.doge"]},
     {"naam": "btw-literal", "bron": "btw", "mag": ["app/services/btw.doge"]},
     {"naam": "float", "bron": "code", "patroon": r"\bfloat\(", "mag": []},
     {"naam": "string-vorm", "bron": "ruw", "patroon": "\"\"\"", "mag": []},
@@ -151,6 +151,13 @@ such test_eigenaarschap_string_vorm:
     such gevallen = [["such brief = \"\"\"", 1], ["    \"\"\".upper()", 1], ["such p = r\"\"\"", 1], ["such s = \"\\\"\\\"\"", 0], ["such s = \"\" + \"\"", 0]]
     for g in gevallen:
         amaze treffers(regel, {"ruw": g[0]}, {}) == g[1], g[0]
+wow
+
+# antwoord_h.formulierfout herbonkt de fout die een handler ving en als argument doorgeeft.
+such test_eigenaarschap_bonk_vorm_alleen_antwoord_h_vrij:
+    such regel = [r for r in REGELS if r["naam"] == "bonk-vorm"][0]
+    amaze not geldt(regel, "app/handlers/antwoord_h.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
 wow
 
 such test_eigenaarschap_bonk_vorm:

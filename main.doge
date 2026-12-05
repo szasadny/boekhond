@@ -8,6 +8,7 @@ so "app/core/config.doge"
 so "app/core/paden.doge"
 so "app/core/meldingen.doge"
 so "app/routes.doge"
+so "app/handlers/antwoord_h.doge"
 so "app/store/store.doge"
 so "app/services/rekeningen.doge"
 
@@ -39,6 +40,7 @@ such start:
     such afh = afhandeling.Afhandeling(
         router = routes.maak_router(), ctx = ctx, hosts = cfg["toegestane_hosts"],
         static_prefix = paden.STATIC_PREFIX, static_map = config.STATIC_MAP, interne_fout = meldingen.INTERNE_FOUT,
+        fout_antwoord = antwoord_h.fout_antwoord,
     )
     such host = cfg["bind_host"]
     such listener = howl.listen(host, cfg["poort"])

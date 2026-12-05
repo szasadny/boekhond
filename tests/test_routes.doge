@@ -9,7 +9,7 @@ so NAAM = "routes"
 so AFWIJKEND = {paden.JOURNAAL_STORNO: 404, paden.AANGIFTE_DIEN_IN: 400}
 
 such verwerk much s, methode, pad, extra = {}:
-    return routes.maak_router().verwerk(fixtures.req(s, methode, pad, extra))
+    return fixtures.bedien(routes.maak_router().verwerk, fixtures.req(s, methode, pad, extra))
 wow
 
 such met_token much extra = {}:

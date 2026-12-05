@@ -7,7 +7,7 @@ so "../services/btw.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
-so "../core/meldingen.doge"
+so antwoord_h
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
 
@@ -76,7 +76,7 @@ such toevoegen much req:
     pls
         rekeningen.voeg_toe(store, rek)
     oh no err!
-        return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err), velden)), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Rekeningen", inhoud_van(store, weergave.fout(fout.message), velden)))
     return http.redirect(paden.REKENINGEN)
 wow
 
@@ -93,8 +93,6 @@ wow
 
 such deactiveer_bevestig much req:
     such r = activering.bevestiging(invoer_h.store(req), activering.REKENING, invoer_h.param(req, "nummer"))
-    if r == none:
-        return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
     return http.html_response(weergave.render("Rekeningen", bevestig_inhoud(r)))
 wow
 
@@ -110,13 +108,10 @@ wow
 
 such zet_actief much req, actie:
     such store = invoer_h.store(req)
-    such r = none
     pls
-        very r = actie(store, activering.REKENING, invoer_h.param(req, "nummer"))
+        actie(store, activering.REKENING, invoer_h.param(req, "nummer"))
     oh no err!
-        return http.html_response(weergave.render("Rekeningen", inhoud_van(store, weergave.domeinfout(err))), 400)
-    if r == none:
-        return http.tekst_response(404, meldingen.ONBEKENDE_REKENING)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Rekeningen", inhoud_van(store, weergave.fout(fout.message))))
     return http.redirect(paden.REKENINGEN)
 wow
 wow

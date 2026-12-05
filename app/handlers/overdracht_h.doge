@@ -3,6 +3,7 @@ so "../../web/html.doge"
 so "../services/overdracht.doge"
 so weergave
 so invoer_h
+so antwoord_h
 so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 so "../core/paden.doge"
@@ -63,7 +64,7 @@ such importeer much req:
             bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_TEKSTBESTAND)
         very melding = import_melding(overdracht.importeer(store, tekst))
     oh no err!
-        return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.domeinfout(err))), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render(TITEL, inhoud_van(store, weergave.fout(fout.message))))
     return http.html_response(weergave.render(TITEL, inhoud_van(store, melding)))
 wow
 wow

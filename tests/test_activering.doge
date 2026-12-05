@@ -1,6 +1,7 @@
 so "../app/services/activering.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/terugkerend.doge"
+so "../lib/fouten.doge"
 so fixtures
 so voorbeeld_terugkerend
 
@@ -33,12 +34,12 @@ such test_rekening_deactiveren_en_activeren_met_audit:
     fixtures.schoon(NAAM)
 wow
 
-such test_onbekend_id_geeft_none:
+such test_onbekend_id_is_niet_gevonden:
     such s = fixtures.verse_store(NAAM)
-    for soort in [activering.REKENING, activering.KOSTENSJABLOON]:
-        amaze activering.bevestiging(s, soort, "9999") == none, soort
-        amaze activering.deactiveer(s, soort, "9999") == none, soort
-        amaze activering.activeer(s, soort, "9999") == none, soort
+    for g in [[activering.REKENING, "onbekende rekening"], [activering.KOSTENSJABLOON, "onbekend kostensjabloon"]]:
+        for actie in [activering.bevestiging, activering.deactiveer, activering.activeer]:
+            such err = fixtures.vang(much: actie(s, g[0], "9999"))
+            amaze isa(err, fouten.NietGevonden) and err.message == g[1], g[0]
     amaze len(rekeningen.alle(s)) == len(rekeningen.STANDAARD)
     amaze terugkerend.alle(s) == []
     fixtures.schoon(NAAM)

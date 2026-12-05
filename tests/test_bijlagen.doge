@@ -207,10 +207,10 @@ such test_upload_handler_slaat_op:
     fixtures.schoon("bijlagen")
 wow
 
-such test_koppel_handler_onbekende_bijlage_geeft_400:
+such test_koppel_handler_onbekende_bijlage_geeft_404:
     such s = fixtures.verse_store("bijlagen")
     such resp = bijlagen_h.koppel(fixtures.post(s, "/koppel", "bijlage_id=b-9&post_id=j-1"))
-    amaze resp["status"] == 400
+    amaze resp["status"] == 404
     amaze ("onbekende bijlage: b-9" in resp["body"])
     fixtures.schoon("bijlagen")
 wow
@@ -312,7 +312,8 @@ such test_bestand_levert_naam_mime_en_inhoud:
     amaze b["naam"] == "Bon.PNG"
     amaze b["mime"] == "image/png"
     amaze b["data"] == voorbeeld_bijlagen.png()
-    amaze bijlagen.bestand(s, "b-99") == none
+    such weg = fixtures.vang(much: bijlagen.bestand(s, "b-99"))
+    amaze isa(weg, fouten.NietGevonden) and weg.message == "bijlage niet gevonden"
     fixtures.schoon("bijlagen")
 wow
 
@@ -324,8 +325,9 @@ such test_download_handler:
     amaze resp["headers"]["Content-Type"] == "application/pdf"
     amaze resp["headers"]["Content-Disposition"] == "attachment; filename=\"f.pdf\""
     amaze resp["body"] == voorbeeld_bijlagen.pdf()
-    such weg = bijlagen_h.download(fixtures.req(s, "GET", "/bijlagen/b-99", {"params": {"id": "b-99"}}))
+    such weg = fixtures.bedien(bijlagen_h.download, fixtures.req(s, "GET", "/bijlagen/b-99", {"params": {"id": "b-99"}}))
     amaze weg["status"] == 404
+    amaze weg["body"] == "bijlage niet gevonden"
     fixtures.schoon("bijlagen")
 wow
 wow

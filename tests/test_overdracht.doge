@@ -226,7 +226,7 @@ such test_handler_export_en_import:
     amaze ("Import geslaagd: 1 journaalposten, 2 bijlagen" in na["body"])
     amaze "action=\"/overdracht/import\"" not in na["body"]
     such nogmaals = overdracht_h.importeer(fixtures.multipart_req(doel, "/overdracht/import", [{"name": "export", "filename": "export.json", "content_type": "application/json", "data": resp["body"]}]))
-    amaze nogmaals["status"] == 400
+    amaze nogmaals["status"] == 409
     amaze ("class=\"fout\"" in nogmaals["body"])
     amaze len(doel.laad("journaal", [])) == 1
     fixtures.schoon("overdracht_bron")

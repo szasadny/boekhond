@@ -6,10 +6,11 @@ so "../lib/teksten.doge"
 
 # Content-Length telt bytes, geen characters: de body wordt daarom byte-accuraat gelezen.
 
+# Een onbekende status houdt zijn code met een lege reason-phrase; RFC 9112 staat dat toe.
 so STATUS = {
-    "200": "200 OK", "302": "302 Found", "303": "303 See Other", "304": "304 Not Modified",
-    "400": "400 Bad Request", "401": "401 Unauthorized", "403": "403 Forbidden", "404": "404 Not Found", "405": "405 Method Not Allowed",
-    "411": "411 Length Required", "413": "413 Payload Too Large", "431": "431 Request Header Fields Too Large", "500": "500 Internal Server Error",
+    200: "OK", 302: "Found", 303: "See Other", 304: "Not Modified", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+    405: "Method Not Allowed", 409: "Conflict", 411: "Length Required", 413: "Payload Too Large", 431: "Request Header Fields Too Large",
+    500: "Internal Server Error", 502: "Bad Gateway",
 }
 so MAX_BODY = 12582912
 so MAX_KOPPEN = 16384
@@ -173,12 +174,9 @@ wow
 
 # Een 304 draagt geen body en geen Content-Length/-Type: de client houdt zijn gecachete representatie.
 such bouw_response much resp, zonder_body = false:
-    such status = str(resp["status"])
-    such statustekst = STATUS["500"]
-    if STATUS.has(status):
-        very statustekst = STATUS[status]
-    such niet_gewijzigd = status == "304"
-    such kop = "HTTP/1.1 {statustekst}{teksten.CRLF}"
+    such status = resp["status"]
+    such niet_gewijzigd = status == 304
+    such kop = "HTTP/1.1 {status} {STATUS.get(status, "")}{teksten.CRLF}"
     such headers = resp["headers"]
     such gezet = {}
     for naam in headers:

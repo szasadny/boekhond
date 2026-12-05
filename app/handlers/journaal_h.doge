@@ -6,9 +6,9 @@ so "../services/boekingen.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
-so "../core/meldingen.doge"
 so weergave
 so invoer_h
+so antwoord_h
 
 so MEMO_RIJEN = 6
 so REGEL_VELDEN = ["regel_rekening", "regel_debet", "regel_credit", "regel_btw", "regel_btw_bedrag"]
@@ -28,13 +28,8 @@ such gekozen_tijdvak much req:
     return invoer_h.tijdvak_keuze(req, boekingen.standaard_tijdvak(invoer_h.store(req)))
 wow
 
-# Een ongeldig tijdvak is een kale 400 met de melding.
 such per_tijdvak much req, lees, antwoord:
-    such keuze = gekozen_tijdvak(req)
-    such lees_keuze:
-        return antwoord(lees(invoer_h.store(req), keuze))
-    wow
-    return weergave.kale_400(lees_keuze)
+    return antwoord(lees(invoer_h.store(req), gekozen_tijdvak(req)))
 wow
 
 such tijdvak_keuze much m:
@@ -139,19 +134,17 @@ wow
 
 such detail much req:
     such m = boekingen.detail(invoer_h.store(req), invoer_h.param(req, "id"))
-    if m == none:
-        return http.tekst_response(404, meldingen.JOURNAALPOST_NIET_GEVONDEN)
     return http.html_response(weergave.render("Journaalpost", detail_inhoud(m)))
 wow
 
-# Een domeinfout toont het formulier opnieuw met de invoer en een foutbanner.
+# Een Fout toont het formulier opnieuw met de invoer en een foutbanner.
 such boek much req, titel, lees, boeker, inhoud:
     such v = invoer_h.velden(req)
     pls
         such post = boeker(invoer_h.store(req), lees(v))
         return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, post["datum"]))
     oh no err!
-        return http.html_response(weergave.render(titel, inhoud(req, weergave.domeinfout(err), v)), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render(titel, inhoud(req, weergave.fout(fout.message), v)))
 wow
 
 such datumveld much invoer, m:
@@ -269,8 +262,6 @@ such memoriaal much req:
 wow
 
 such storno_inhoud much m, post_id, melding:
-    if m == none:
-        return "{melding}<p>{meldingen.onbekende_post(html.escape(post_id))}</p>"
     such d = html.escape(m["datum"])
     such oms = html.escape(m["omschrijving"])
     such pid = html.escape(post_id)
@@ -286,14 +277,14 @@ such storno_inhoud much m, post_id, melding:
     return "{melding}<h1>Storno</h1>{info}{form}"
 wow
 
-such storno_pagina much m, post_id, melding, status:
-    return http.html_response(weergave.render("Storno", storno_inhoud(m, post_id, melding)), status)
+such storno_pagina much m, post_id, melding:
+    return weergave.render("Storno", storno_inhoud(m, post_id, melding))
 wow
 
 such storno_formulier much req:
     such id = forms.enkel(req["query"], "id", "")
     such m = boekingen.storno_formulier(invoer_h.store(req), id, invoer_h.vandaag(req))
-    return storno_pagina(m, id, "", 404 if m == none else 200)
+    return http.html_response(storno_pagina(m, id, ""))
 wow
 
 such storno much req:
@@ -301,13 +292,11 @@ such storno much req:
     such v = invoer_h.velden(req)
     such id = forms.enkel(v, "id", "")
     such m = boekingen.storno_formulier(store, id, invoer_h.vandaag(req))
-    if m == none:
-        return storno_pagina(m, id, "", 404)
     pls
         such sp = journaal.storneer(store, id, forms.enkel(v, "datum", m["storno_datum"]))
         return http.redirect(weergave.tijdvak_href(paden.JOURNAAL, sp["datum"]))
     oh no err!
-        return storno_pagina(m, id, weergave.domeinfout(err), 400)
+        return antwoord_h.formulierfout(err, much fout: storno_pagina(m, id, weergave.fout(fout.message)))
 wow
 
 such export_antwoord much e:

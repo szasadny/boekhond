@@ -16,7 +16,7 @@ so LAGEN = [
 ]
 so TOEGESTAAN = {
     "routes": ["app/handlers/", "web/router.doge", "app/core/", "lib/"],
-    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/services/", "app/views/", "app/core/", "lib/"],
+    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/handlers/antwoord_h.doge", "app/services/", "app/views/", "app/core/", "lib/"],
     "views": ["web/html.doge", "app/core/", "lib/", "app/views/"],
     "services": ["app/store/collectie.doge", "app/core/", "lib/", "app/services/"],
     "store": ["app/store/", "app/core/", "lib/"],
@@ -197,6 +197,14 @@ such test_lagen:
         schaduw_fouten(pad, rs, graaf[pad], gevonden)
         alias_fouten(pad, rs, gevonden)
     broncode.rapport(broncode.ratchet_set("lagen", gevonden))
+wow
+
+such test_lagen_gedeelde_handler_helpers:
+    amaze mag("handlers", "app/handlers/invoer_h.doge")
+    amaze mag("handlers", "app/handlers/antwoord_h.doge")
+    amaze not mag("handlers", "app/handlers/weergave.doge")
+    amaze mag("main", "app/handlers/antwoord_h.doge")
+    amaze not mag("web", "app/handlers/antwoord_h.doge")
 wow
 
 such test_lagen_alias:

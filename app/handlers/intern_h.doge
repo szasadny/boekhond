@@ -42,7 +42,7 @@ such stap_regels much s:
     return ["{naam} {r}"]
 wow
 
-# Een domeinfout in een stap staat in de tekst en geeft 200; alleen een interne fout geeft 500.
+# Een Fout in een stap staat in de tekst en geeft 200; alleen een interne fout geeft 500.
 such run_recurring much req:
     if not toegang(req):
         return http.tekst_response(403, "verboden")

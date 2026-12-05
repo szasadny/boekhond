@@ -1,0 +1,28 @@
+so "../../web/http.doge"
+so "../../lib/fouten.doge"
+
+# Meest specifieke klasse eerst: de eerste isa-treffer bepaalt de status.
+so STATUSSEN = [[fouten.NietGevonden, 404], [fouten.Conflict, 409], [fouten.ExternFout, 502], [fouten.Fout, 400]]
+
+such status_van much err:
+    for s in STATUSSEN:
+        if isa(err, s[0]):
+            return s[1]
+    return none
+wow
+
+# pagina(err) geeft de HTML van het formulier met de melding; elke andere fout gaat naar de 500.
+such formulierfout much err, pagina:
+    such status = status_van(err)
+    if status == none:
+        bonk err
+    return http.html_response(pagina(err), status)
+wow
+
+such fout_antwoord much err:
+    such status = status_van(err)
+    if status == none:
+        return none
+    return http.tekst_response(status, err.message)
+wow
+wow

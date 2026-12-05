@@ -3,10 +3,9 @@ so "../../web/html.doge"
 so "../../web/forms.doge"
 so "../services/mollie.doge"
 so "../../lib/geld.doge"
-so "../../lib/fouten.doge"
 so weergave
 so invoer_h
-so "../core/meldingen.doge"
+so antwoord_h
 so "../core/paden.doge"
 
 such overzicht_inhoud much store, cfg, melding:
@@ -35,8 +34,12 @@ such overzicht_inhoud much store, cfg, melding:
     return "{melding}<h1>Inkomsten</h1><p>{lstxt}</p>{actie}{tabel}"
 wow
 
-such inkomsten much store, cfg, melding, status = 200:
-    return http.html_response(weergave.render("Inkomsten", overzicht_inhoud(store, cfg, melding)), status)
+such inkomsten_pagina much store, cfg, melding:
+    return weergave.render("Inkomsten", overzicht_inhoud(store, cfg, melding))
+wow
+
+such inkomsten much store, cfg, melding:
+    return http.html_response(inkomsten_pagina(store, cfg, melding))
 wow
 
 such pagina much req:
@@ -57,13 +60,10 @@ wow
 such sync much req:
     such store = invoer_h.store(req)
     such cfg = invoer_h.config(req)
-    such bron = mollie.bron(cfg)
     pls
-        if bron == none:
-            bonk fouten.Ongeldig(meldingen.GEEN_MOLLIE_KEY)
-        return inkomsten(store, cfg, sync_melding(mollie.sync(store, bron)))
+        return inkomsten(store, cfg, sync_melding(mollie.sync(store, mollie.bron(cfg))))
     oh no err!
-        return inkomsten(store, cfg, weergave.domeinfout(err), 400)
+        return antwoord_h.formulierfout(err, much fout: inkomsten_pagina(store, cfg, weergave.fout(fout.message)))
 wow
 such afhandel_formulieren much items:
     such uit = "<p>Boek een geweigerd item met de hand en markeer het daarna als afgehandeld.</p><ul>"
@@ -85,6 +85,6 @@ such afgehandeld much req:
         mollie.markeer_afgehandeld(store, forms.enkel(v, "soort", ""), id)
         return inkomsten(store, cfg, "<p>{html.escape(id)} is als afgehandeld gemarkeerd.</p>")
     oh no err!
-        return inkomsten(store, cfg, weergave.domeinfout(err), 400)
+        return antwoord_h.formulierfout(err, much fout: inkomsten_pagina(store, cfg, weergave.fout(fout.message)))
 wow
 wow

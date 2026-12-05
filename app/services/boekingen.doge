@@ -99,7 +99,7 @@ such detail much store, id:
     such posten = journaal.alle(store)
     such p = journaal.zoek_post(posten, id)
     if p == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.onbekende_journaalpost(id))
     return {
         "id": p["id"],
         "datum": p["datum"],
@@ -138,7 +138,7 @@ such storno_formulier much store, id, vandaag:
     such posten = journaal.alle(store)
     such orig = journaal.zoek_post(posten, id)
     if orig == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.onbekende_journaalpost(id))
     such weigering = journaal.storno_weigering(posten, orig)
     return {"id": orig["id"], "datum": orig["datum"], "omschrijving": orig["omschrijving"], "weigering": weigering, "storno_datum": vandaag}
 wow

@@ -5,6 +5,7 @@ so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/mollie.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
@@ -81,7 +82,8 @@ wow
 
 such test_detail_read_model:
     such s = store_met_klok()
-    amaze boekingen.detail(s, "j-99") == none
+    such weg = fixtures.vang(much: boekingen.detail(s, "j-99"))
+    amaze isa(weg, fouten.NietGevonden) and weg.message == "onbekende journaalpost: j-99"
     such post = journaal.memoriaal_post("2026-07-10", "kantoor", "Lev", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}])
     such p = journaal.bewaar(s, post)
     such b = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.pdf", voorbeeld_bijlagen.pdf()), "upload")
@@ -114,7 +116,8 @@ wow
 
 such test_storno_formulier_read_model:
     such s = store_met_klok()
-    amaze boekingen.storno_formulier(s, "j-99", "2026-07-15") == none
+    such weg = fixtures.vang(much: boekingen.storno_formulier(s, "j-99", "2026-07-15"))
+    amaze isa(weg, fouten.NietGevonden) and weg.message == "onbekende journaalpost: j-99"
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-01"))
     such m = boekingen.storno_formulier(s, orig["id"], "2026-07-15")
     amaze m == {"id": orig["id"], "datum": "2026-07-01", "omschrijving": "verkoop", "weigering": none, "storno_datum": "2026-07-15"}

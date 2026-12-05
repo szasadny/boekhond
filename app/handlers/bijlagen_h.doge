@@ -6,6 +6,7 @@ so "../services/koppeling.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
+so antwoord_h
 so "../core/meldingen.doge"
 
 # Download via een router-route, nooit /static/: bijlagen liggen buiten de static-root.
@@ -25,7 +26,7 @@ such upload much req:
         such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_MULTIPART_UPLOAD, meldingen.KIES_BESTAND)
         bijlagen.bewaar_alle(invoer_h.store(req), bestanden, "upload")
     oh no err!
-        return http.html_response(weergave.render("Uploaden", weergave.domeinfout(err) + upload_velden()), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Uploaden", weergave.fout(fout.message) + upload_velden()))
     return http.redirect(paden.INBOX)
 wow
 
@@ -105,7 +106,7 @@ such scan much req:
         such res = bijlagen.scan_import(store)
         very melding = scan_melding(res)
     oh no err!
-        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.domeinfout(err))), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Inbox", inbox_inhoud(store, weergave.fout(fout.message))))
     return http.html_response(weergave.render("Inbox", inbox_inhoud(store, melding)))
 wow
 
@@ -121,14 +122,12 @@ such koppel much req:
     pls
         koppeling.koppel(store, bijlage_id, post_id)
     oh no err!
-        return http.html_response(weergave.render("Inbox", inbox_inhoud(store, weergave.domeinfout(err))), 400)
+        return antwoord_h.formulierfout(err, much fout: weergave.render("Inbox", inbox_inhoud(store, weergave.fout(fout.message))))
     return http.redirect(paden.INBOX)
 wow
 
 such download much req:
     such b = bijlagen.bestand(invoer_h.store(req), invoer_h.param(req, "id"))
-    if b == none:
-        return http.tekst_response(404, meldingen.BIJLAGE_NIET_GEVONDEN)
     return http.download_response(b["naam"], b["mime"], b["data"])
 wow
 wow

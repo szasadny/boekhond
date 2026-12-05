@@ -169,7 +169,9 @@ such test_handler_onbekende_rekening_geeft_404:
     such req = fixtures.req(s, "POST", "/rekeningen/9999/deactiveer", {"params": {"nummer": "9999"}, "body": "bevestig=ja"})
     amaze rekeningen_h.deactiveer(req)["status"] == 404
     amaze rekeningen_h.activeer(req)["status"] == 404
-    amaze rekeningen_h.deactiveer_bevestig(req)["status"] == 404
+    such bevestig = fixtures.bedien(rekeningen_h.deactiveer_bevestig, req)
+    amaze bevestig["status"] == 404
+    amaze bevestig["body"] == "onbekende rekening"
     fixtures.schoon("rekeningen")
 wow
 wow

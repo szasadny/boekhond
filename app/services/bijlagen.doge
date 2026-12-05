@@ -30,7 +30,7 @@ wow
 such bestand much store, id:
     such b = zoek(alle(store), id)
     if b == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.BIJLAGE_NIET_GEVONDEN)
     return {"naam": b["bestandsnaam_origineel"], "mime": b["mime"], "data": store.laad_bestand(b["pad"])}
 wow
 

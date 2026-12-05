@@ -5,6 +5,7 @@ so "../app/services/aangifte.doge"
 so "../app/services/tijdvak.doge"
 so "../app/handlers/mollie_h.doge"
 so "../lib/datum.doge"
+so "../lib/fouten.doge"
 so fixtures
 so voorbeeld_mollie
 
@@ -277,12 +278,18 @@ such test_betaling_van_nul_overgeslagen:
     fixtures.schoon(NAAM)
 wow
 
-such test_sync_handler_zonder_key_geeft_400:
+such test_sync_handler_zonder_key_geeft_409:
     such s = fixtures.verse_store(NAAM)
     such resp = mollie_h.sync(fixtures.req(s, "POST", "/mollie/sync"))
-    amaze resp["status"] == 400
+    amaze resp["status"] == 409
     amaze ("geen MOLLIE_API_KEY geconfigureerd" in resp["body"])
     fixtures.schoon(NAAM)
+wow
+
+# Een store is niet nodig: de sync weigert voordat hij iets leest of schrijft.
+such test_sync_zonder_bron_is_conflict:
+    such err = fixtures.vang(much: mollie.sync(none, none))
+    amaze isa(err, fouten.Conflict) and err.message == "geen MOLLIE_API_KEY geconfigureerd"
 wow
 
 such post_met much s, veld, waarde:

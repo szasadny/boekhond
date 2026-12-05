@@ -7,14 +7,9 @@ so "../core/paden.doge"
 so weergave
 so invoer_h
 
-# Een ongeldig jaar is een kale 400 met de melding.
 such per_jaar much req, lees, antwoord:
     such store = invoer_h.store(req)
-    such j = invoer_h.jaar(req, rapporten.standaard_jaar(store))
-    such lees_jaar:
-        return antwoord(lees(store, j))
-    wow
-    return weergave.kale_400(lees_jaar)
+    return antwoord(lees(store, invoer_h.jaar(req, rapporten.standaard_jaar(store))))
 wow
 
 such rapport_kop much k:

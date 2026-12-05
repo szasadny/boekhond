@@ -334,7 +334,7 @@ flow_aangifte() {
     vraag "$base" /aangiften
     stap_bevat "Q$vorig_kw-$vorig_jaar niet in /aangiften" "Q$vorig_kw-$vorig_jaar" "$(body)" || return 1
     memoriaal "$base" "Rooktest vergrendeld"
-    stap "POST /journaal/memoriaal in ingediend tijdvak" 400 "$antwoord" || return 1
+    stap "POST /journaal/memoriaal in ingediend tijdvak" 409 "$antwoord" || return 1
     stap_bevat "geen vergrendeld-melding" "tijdvak Q$vorig_kw-$vorig_jaar is ingediend en vergrendeld" "$(body)" || return 1
     if [[ -z "$post_id" ]]; then
         flow_reden="geen memoriaalpost om te storneren"
@@ -375,7 +375,7 @@ flow_import() {
     vraag "$tweede" "/journaal?j=$vorig_jaar&kw=$vorig_kw"
     stap_bevat "geimporteerde memoriaalpost ontbreekt" "$ROOK_MEMO" "$(body)" || return 1
     post "$tweede" /overdracht/import -F "export=@$werk/export.json;type=application/json;filename=export.json"
-    stap "POST /overdracht/import nogmaals" 400 "$antwoord" || return 1
+    stap "POST /overdracht/import nogmaals" 409 "$antwoord" || return 1
 }
 
 # Alleen binnen de container is de peer loopback; het slim-image heeft geen curl, dus bash /dev/tcp.

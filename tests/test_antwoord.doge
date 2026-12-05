@@ -1,0 +1,78 @@
+so "../app/handlers/antwoord_h.doge"
+so "../app/services/aangifte.doge"
+so "../lib/fouten.doge"
+so fixtures
+so fakes
+
+so NAAM = "antwoord_h"
+so GEVALLEN = [
+    [fouten.Ongeldig, 400], [fouten.Fout, 400], [fouten.NietGevonden, 404], [fouten.Conflict, 409], [fouten.Vergrendeld, 409],
+    [fouten.ExternFout, 502],
+]
+
+such scherm much err:
+    return "<p>{err.message}</p>"
+wow
+
+such test_status_per_klasse:
+    for g in GEVALLEN:
+        amaze antwoord_h.status_van(g[0]("x")) == g[1], g[0]
+wow
+
+such test_status_van_andere_fout_is_none:
+    for err in [ValueError("x"), KeyError("x"), Error("x")]:
+        amaze antwoord_h.status_van(err) == none
+wow
+
+such test_formulierfout_rendert_met_status:
+    for g in GEVALLEN:
+        such r = antwoord_h.formulierfout(g[0]("melding"), scherm)
+        amaze r["status"] == g[1]
+        amaze r["body"] == "<p>melding</p>"
+        amaze r["headers"]["Content-Type"].starts_with("text/html")
+wow
+
+such test_formulierfout_geeft_andere_fout_door:
+    such via_formulier:
+        antwoord_h.formulierfout(ValueError("intern"), scherm)
+    wow
+    such err = fixtures.vang(via_formulier)
+    amaze err.type == "ValueError"
+    amaze err.message == "intern"
+wow
+
+such test_fout_antwoord_tekst_en_status:
+    for g in GEVALLEN:
+        such r = antwoord_h.fout_antwoord(g[0]("melding"))
+        amaze r["status"] == g[1]
+        amaze r["body"] == "melding"
+        amaze r["headers"]["Content-Type"].starts_with("text/plain")
+    amaze antwoord_h.fout_antwoord(KeyError("geheim")) == none
+wow
+
+# Hand-check: jaarbereik bij vandaag 2026 zonder posten is 2025 t/m 2027.
+such test_fout_antwoord_jaar_buiten_bereik:
+    such s = fixtures.kale_store(NAAM, fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such buiten_bereik:
+        aangifte.controleer(s, 2028, 1)
+    wow
+    such r = antwoord_h.fout_antwoord(fixtures.vang(buiten_bereik))
+    amaze r["status"] == 400
+    amaze r["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    fixtures.schoon(NAAM)
+wow
+
+# Corrupte journaaldata is geen gebruikersfout: de ValueError hoort in de 500, niet als 400 met de interne tekst.
+such test_fout_antwoord_corrupte_data_is_geen_fout:
+    such s = fixtures.kale_store(NAAM, fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    s.bewaar("journaal", [{"id": "j-1", "datum": "kapot", "regels": []}])
+    such controle:
+        aangifte.controleer(s, 2026, 3)
+    wow
+    such err = fixtures.vang(controle)
+    amaze err.type == "ValueError"
+    amaze antwoord_h.fout_antwoord(err) == none
+    fixtures.schoon(NAAM)
+wow
+
+wow

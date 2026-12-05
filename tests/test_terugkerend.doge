@@ -167,8 +167,8 @@ many KoersbronMetBug:
     wow
 wow
 
-# Een domeinfout van de koersbron wordt per sjabloon gemeld; een interne fout stopt genereer vóór het EUR-sjabloon.
-such test_koersbron_domeinfout_gemeld_interne_fout_stopt:
+# Een Fout van de koersbron wordt per sjabloon gemeld; een interne fout stopt genereer vóór het EUR-sjabloon.
+such test_koersbron_fout_gemeld_interne_fout_stopt:
     such s = fixtures.verse_store(NAAM)
     such usd = terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
@@ -436,7 +436,9 @@ such test_handler_onbekend_sjabloon_geeft_404:
     such req = fixtures.req(s, "POST", "/terugkerend/s-9/deactiveer", {"params": {"id": "s-9"}, "body": "bevestig=ja"})
     amaze terugkerend_h.deactiveer(req)["status"] == 404
     amaze terugkerend_h.activeer(req)["status"] == 404
-    amaze terugkerend_h.deactiveer_bevestig(req)["status"] == 404
+    such bevestig = fixtures.bedien(terugkerend_h.deactiveer_bevestig, req)
+    amaze bevestig["status"] == 404
+    amaze bevestig["body"] == "onbekend kostensjabloon"
     fixtures.schoon(NAAM)
 wow
 wow

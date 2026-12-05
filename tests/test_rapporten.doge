@@ -121,14 +121,14 @@ wow
 such test_rapporten_jaar_buiten_bereik:
     such s = fixtures.verse_store("rapporten")
     such huidig = datum.jaar(datum.vandaag())
+    such handlers = [
+        rapporten_h.jaaroverzicht_pagina, rapporten_h.jaaroverzicht_csv, rapporten_h.balans_pagina, rapporten_h.balans_csv,
+        rapporten_h.winst_verlies_pagina, rapporten_h.winst_verlies_csv,
+    ]
     for g in [[huidig - 2, 400], [huidig + 2, 400], [huidig, 200]]:
         such req = fixtures.get(s, "/rapporten/jaaroverzicht", "j={g[0]}")
-        amaze rapporten_h.jaaroverzicht_pagina(req)["status"] == g[1]
-        amaze rapporten_h.jaaroverzicht_csv(req)["status"] == g[1]
-        amaze rapporten_h.balans_pagina(req)["status"] == g[1]
-        amaze rapporten_h.balans_csv(req)["status"] == g[1]
-        amaze rapporten_h.winst_verlies_pagina(req)["status"] == g[1]
-        amaze rapporten_h.winst_verlies_csv(req)["status"] == g[1]
+        for h in handlers:
+            amaze fixtures.bedien(h, req)["status"] == g[1]
     fixtures.schoon("rapporten")
 wow
 wow

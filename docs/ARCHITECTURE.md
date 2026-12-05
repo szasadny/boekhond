@@ -49,6 +49,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | A user-facing message or a `bonk` text | `app/core/meldingen.doge` |
 | An audit action name (never renamed) | `app/core/auditacties.doge` |
 | An error meant for the user | A `lib/fouten.doge` class; any other error is a crash |
+| The HTTP status of a `Fout` (400/404/409/502), a form re-render with that status | `app/handlers/antwoord_h.doge` |
 | An env key, a non-secret default or a config constant | `app/core/config.doge` |
 | A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
 | Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
@@ -76,7 +77,6 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 
 **Parked ideas.** Waiting for Doge releases; do not build them or a stopgap:
 - A view layer in app/views/ (`_v` suffix, imports only `web/html.doge`, `app/core/` and `lib/`) with an `Html` value type; it replaces `weergave` and the HTML in handlers (issue #11). `tests/guards/test_lagen.doge` already knows the layer.
-- Typed domain errors instead of `bonk` + `fouten.is_domein` (issue #10).
 
 ## 2. Topology
 
@@ -90,7 +90,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 ```
 
 - **Pups:** connection pups only do socket I/O; every request is handled single-threaded on main via the `verzoeken` bowl. Pups share no state.
-- **Request loop:** `Afhandeling.verwerk` (`web/afhandeling.doge`) sends a parse refusal (`afgewezen`: 400/411/413/431) as-is, runs `herkomst.weiger_reden`, serves `paden.STATIC_PREFIX` via `static.bedien`, else sets `req["ctx"]` and calls the router; one outer catch renders a 500 (an optional `fout_antwoord` hook may map the error first). HEAD never gets a body.
+- **Request loop:** `Afhandeling.verwerk` (`web/afhandeling.doge`) sends a parse refusal (`afgewezen`: 400/411/413/431) as-is, runs `herkomst.weiger_reden`, serves `paden.STATIC_PREFIX` via `static.bedien`, else sets `req["ctx"]` and calls the router; one outer catch renders a 500 unless the `fout_antwoord` hook (`antwoord_h.fout_antwoord`) maps a `Fout` to its status. HEAD never gets a body.
 - **Scheduler and dagtaak:** started only with an `INTERN_TOKEN`; `intern_h.run_recurring` checks a loopback peer plus the token header and runs `dagtaak.draai` (Mollie-sync, terugkerende kosten, import-scan), each step idempotent and caught on its own.
 - **Herkomst:** 403 for a `Host` outside `TOEGESTANE_HOSTS` (loopback always passes) and for an unsafe method whose `Sec-Fetch-Site` or `Origin` is cross-site.
 - **Headers:** `http.bouw_response` adds `VEILIGHEIDSKOPPEN` to every response: CSP `default-src 'self'` with `frame-ancestors 'none'` and Trusted Types (`require-trusted-types-for 'script'`, `trusted-types 'none'`), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP and CORP `same-origin`. Caching: HTML and assets `no-cache` (assets with an ETag, 304 on match), downloads and exports `no-store`.
@@ -101,7 +101,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | --- | --- | --- | --- |
 | Boot | `main.doge` | Config, store, seed, router, pups, request loop (wires `Afhandeling`), scheduler loop | Hold business logic; be imported |
 | Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
-| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, services, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input) and `weergave` (page chrome) | Call a store method; compute btw; build HTML outside `web/html.doge`; import `web/html.doge` or `weergave` directly (baselined until app/views/) |
+| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `weergave` (page chrome), `antwoord_h` (`Fout` → status) | Call a store method; compute btw; build HTML outside `web/html.doge`; import `web/html.doge` or `weergave` directly (baselined until app/views/) |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
 | Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
 | Core | `app/core/` | Config, paths, messages, audit actions; imports `app/core/`, `lib/` | Import services, store or `web/` |
@@ -139,6 +139,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `overdracht` | Export bundle and import on an empty instance |
 | `dagtaak` | `draai`: the three scheduled steps, each caught |
 | `invoer_h` | Request input helpers |
+| `antwoord_h` | `Fout` class → HTTP status, `formulierfout`, the `fout_antwoord` hook |
 | `weergave` | Nav, layout, error banners, btw and rekening options |
 | `aangifte_h` | Aangifte pages, indienen, print, CSV, privégebruik |
 | `bijlagen_h` | Upload, inbox, scan, koppel, download |
@@ -174,7 +175,7 @@ Extend these before writing a new helper; three equal lines are the trigger to e
 - **`lib/geld.doge`:** `parse` (NL input), `bedrag` (store string or empty side), `waarde` (canonical string), `rond2`, `binnen_grens`, `formatteer`, `formatteer_euro`, `netto`, `EUR`.
 - **`lib/fouten.doge`:** `Ongeldig`, `NietGevonden`, `Conflict` (`Vergrendeld`), `ExternFout`; `isa(err, fouten.Fout)` tells them from a crash.
 - **`app/core/`:** `paden.*` builders, `meldingen.*`, `auditacties.*`.
-- **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`domeinfout`/`kale_400`; `http.html_response`/`redirect`/`download_response`/`csv_response`.
+- **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`fout`; `antwoord_h.formulierfout` in a form catch; `http.html_response`/`redirect`/`download_response`/`csv_response`.
 
 ## 4. Persistence
 
@@ -225,7 +226,7 @@ Language facts, not preferences; read before a structural change.
 | Money | `lib/geld.doge` | Decimal from parse to store string; handlers parse, services receive Decimals |
 | Btw | `app/services/btw.doge` | The only file that computes btw or names a btw-code or rubriek literal |
 | Tijdvak | `app/services/tijdvak.doge` | One lock check (`controleer_open`) for every write into a period |
-| Errors | `lib/fouten.doge` + `weergave.domeinfout` | Services `bonk` a `lib/fouten.doge` class with a `meldingen` text; handlers show a `Fout`, re-raise the rest; the request loop renders a 500 |
+| Errors | `lib/fouten.doge` + `app/handlers/antwoord_h.doge` | Services `bonk` a `lib/fouten.doge` class with a `meldingen` text, also for a missing record; a form handler re-renders a `Fout` with its status; everything else propagates to the hook or the 500 |
 | Escaping | `web/html.doge` | Every value through `escape` or a builder; only `web/html.doge` writes tags |
 | CSV | `lib/csv.doge` | `;`-separated, formula cells neutralised; services shape the rows |
 | Uploads | `app/services/bijlagen.doge` | Extension allow-list, size cap, magic bytes, generated name; download via a route, never `/static/` |
@@ -265,7 +266,8 @@ Ratchet guards accept a baseline in `tests/guards/baseline/<guard>/<path>.txt` t
 | `bedrag * 21 / 100` outside `btw.doge` | `btw.btw_bedrag(ex, code)` |
 | `float(x)` or `nap.now()` in a service | `geld.bedrag(x)`; `store.vandaag()` |
 | `howl.request(...)` in `mollie.doge` | `extern_api.haal_json(...)` |
-| `oh no err!` that swallows everything | `if not isa(err, fouten.Fout): bonk err` |
+| `oh no err!` that swallows everything | `antwoord_h.formulierfout(err, much fout: …)` in a handler; elsewhere `if not isa(err, fouten.Fout): bonk err` |
+| A service returns `none` and the handler sends a 404 | `bonk fouten.NietGevonden(meldingen.…)` in the service |
 | `store.laad("journaal", [])` | `collectie.JOURNAAL` inside the owner |
 
 ## 8. Maintenance

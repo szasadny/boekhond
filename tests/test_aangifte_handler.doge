@@ -32,7 +32,7 @@ such test_statuscodes_per_route:
     for i in range(len(gevallen)):
         such g = gevallen[i]
         such route = g[0]
-        such status = route(g[1])["status"]
+        such status = fixtures.bedien(route, g[1])["status"]
         amaze status == g[2], "geval {i} ({g[1]["path"]}): {status}"
     fixtures.schoon("aangifte_handler")
 wow
@@ -86,7 +86,7 @@ wow
 such test_dien_in_handler_ongeldig_kwartaal_400:
     such s = fixtures.verse_store("aangifte_handler")
     such j = datum.jaar(datum.vandaag()) - 1
-    such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j={j}&kw=5"))
+    such resp = fixtures.bedien(aangifte_h.dien_in, fixtures.post(s, "/aangifte/dien-in", "j={j}&kw=5"))
     amaze resp["status"] == 400
     amaze resp["body"] == "ongeldig kwartaal 5, kies 1 t/m 4"
     amaze len(tijdvak.alle(s)) == 0
@@ -103,7 +103,7 @@ such test_get_paginas_vallen_terug_op_standaard_tijdvak:
         amaze ("aangifte-Q3-2026.csv" in aangifte_h.export_csv(fixtures.get(s, "/aangifte/export.csv", q))["headers"]["Content-Disposition"]), q
     amaze ("<h1>Aangifte Q4-2025</h1>" in aangifte_h.pagina(fixtures.get(s, "/aangifte", "tv=2025-4"))["body"])
     amaze ("<h1>Aangifte doen Q4-2025</h1>" in aangifte_h.doen_pagina(fixtures.get(s, "/aangifte/doen", "tv=2025-4"))["body"])
-    such buiten = aangifte_h.pagina(fixtures.get(s, "/aangifte", "tv=2028-1"))
+    such buiten = fixtures.bedien(aangifte_h.pagina, fixtures.get(s, "/aangifte", "tv=2028-1"))
     amaze buiten["status"] == 400
     amaze buiten["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
     fixtures.schoon("aangifte_handler")
@@ -113,10 +113,10 @@ wow
 such test_post_tijdvak_strikt:
     such s = fixtures.verse_store("aangifte_handler", fakes.VasteKlok("2026-10-26T10:00:00Z"))
     such gevallen = [
-        aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2026&kw=7&bevestig=ja")),
-        aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2028&kw=1&bevestig=ja")),
-        aangifte_h.dien_in_formulier(fixtures.get(s, "/aangifte/dien-in", "j=2026&kw=0")),
-        aangifte_h.privegebruik(fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=0&grondslag=100&datum=2026-12-31")),
+        fixtures.bedien(aangifte_h.dien_in, fixtures.post(s, "/aangifte/dien-in", "j=2026&kw=7&bevestig=ja")),
+        fixtures.bedien(aangifte_h.dien_in, fixtures.post(s, "/aangifte/dien-in", "j=2028&kw=1&bevestig=ja")),
+        fixtures.bedien(aangifte_h.dien_in_formulier, fixtures.get(s, "/aangifte/dien-in", "j=2026&kw=0")),
+        fixtures.bedien(aangifte_h.privegebruik, fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=0&grondslag=100&datum=2026-12-31")),
     ]
     for r in gevallen:
         amaze r["status"] == 400
@@ -152,7 +152,7 @@ such test_dien_in_fout_toont_kwartaalnavigatie:
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2020-06-15"))
     aangifte.dien_in(s, 2020, 2)
     such resp = aangifte_h.dien_in(fixtures.post(s, "/aangifte/dien-in", "j=2020&kw=2&bevestig=ja"))
-    amaze resp["status"] == 400
+    amaze resp["status"] == 409
     amaze ("is al ingediend" in resp["body"])
     amaze ("/aangifte?j=2020&amp;kw=1" in resp["body"])
     amaze ("/aangifte?j=2020&amp;kw=3" in resp["body"])

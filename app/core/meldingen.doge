@@ -12,7 +12,6 @@ so POST_ZONDER_BEDRAG = "een journaalpost moet een bedrag groter dan nul hebben"
 so KIES_KOSTENREKENING = "kies een kostenrekening"
 so PRIVEGEBRUIK_ALLEEN_IN_Q4 = "privégebruik-correctie hoort in Q4 (laatste aangifte van het jaar)"
 so GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF = "grondslag privégebruik moet groter zijn dan 0"
-so JOURNAALPOST_NIET_GEVONDEN = "journaalpost niet gevonden"
 so EEN_POST_GEBOEKT = "1 post geboekt"
 so GEEN_MULTIPART_UPLOAD = "geen multipart-upload"
 so KIES_BESTAND = "kies een bestand"
@@ -147,10 +146,6 @@ wow
 
 such al_terugbetaald much id, refund_id:
     return "post {id} is al deels of geheel terugbetaald via refund-post {refund_id} en kan niet gestorneerd worden"
-wow
-
-such onbekende_post much id:
-    return "Onbekende post: {id}"
 wow
 
 such ongeldig_kwartaal much kw:

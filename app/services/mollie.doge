@@ -288,6 +288,8 @@ such markeer_afgehandeld much store, soort, id:
 wow
 
 such sync much store, bron:
+    if bron == none:
+        bonk fouten.Conflict(meldingen.GEEN_MOLLIE_KEY)
     such pres = boek_items(store, bron.betalingen(), PAYMENT)
     such rres = boek_items(store, bron.refunds(), REFUND)
     onthoud_sync(store)

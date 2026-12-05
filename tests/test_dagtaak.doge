@@ -26,7 +26,7 @@ such controleer_rest much s, stappen:
     amaze len(koppeling.inbox(s)) == 1
 wow
 
-# Pagina "p1" ontbreekt in de nep-bron: een KeyError, geen domeinfout.
+# Pagina "p1" ontbreekt in de nep-bron: een KeyError, geen Fout.
 such test_dagtaak_interne_fout_blokkeert_rest_niet_en_lekt_niet:
     such s = store_met_werk()
     such stappen = draai_met(s, fakes.NepMollie(fakes.KAPOTTE_MOLLIE_PAGINAS))
@@ -36,7 +36,7 @@ such test_dagtaak_interne_fout_blokkeert_rest_niet_en_lekt_niet:
     fixtures.schoon(NAAM)
 wow
 
-such test_dagtaak_domeinfout_per_stap:
+such test_dagtaak_fout_per_stap:
     such s = store_met_werk()
     such stappen = draai_met(s, fakes.NepMollie({"p1": {"count": 0}}))
     amaze stappen[0] == {"stap": dagtaak.MOLLIE, "resultaat": none, "fout": "ongeldig antwoord van Mollie", "intern": false}
