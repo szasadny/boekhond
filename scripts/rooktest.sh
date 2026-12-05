@@ -311,7 +311,7 @@ flow_bijlagen() {
     stap "GET /inbox" 200 "$antwoord" || return 1
     stap_bevat "$ROOK_BON staat niet in /inbox" "$ROOK_BON" "$(body)" || return 1
     local bijlage_id
-    bijlage_id="$(body | grep -o 'name="bijlage_id" value="b-[0-9]*"' | grep -o 'b-[0-9]*' | head -n 1 || true)"
+    bijlage_id="$(body | grep -o '<input[^>]*name="bijlage_id"[^>]*>' | grep -o 'value="b-[0-9]*"' | grep -o 'b-[0-9]*' | head -n 1 || true)"
     post "$base" /upload -F "bestand=@$werk/bon.pdf;type=text/plain;filename=rooktest-bon.txt"
     stap "POST /upload .txt" 400 "$antwoord" || return 1
     if [[ -z "$post_id" ]]; then
@@ -321,7 +321,7 @@ flow_bijlagen() {
     post "$base" /koppel -d "bijlage_id=$bijlage_id" -d "post_id=$post_id"
     stap "POST /koppel" 303 "$antwoord" || return 1
     vraag "$base" /inbox
-    stap_mist "bijlage $bijlage_id staat na koppelen nog in de inbox" "name=\"bijlage_id\" value=\"$bijlage_id\"" "$(body)" || return 1
+    stap_mist "bijlage $bijlage_id staat na koppelen nog in de inbox" "value=\"$bijlage_id\"" "$(body)" || return 1
     vraag "$base" "/journaal/$post_id"
     stap_bevat "bijlage niet zichtbaar op /journaal/$post_id" "$ROOK_BON" "$(body)" || return 1
 }

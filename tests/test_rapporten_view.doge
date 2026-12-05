@@ -1,0 +1,70 @@
+so "../app/views/rapporten_v.doge"
+
+such kop much actief_pad = "/rapporten/balans", csv = "/rapporten/balans.csv":
+    such rapporten = [
+        {"pad": "/rapporten/balans", "label": "Balans", "actief": actief_pad == "/rapporten/balans"},
+        {"pad": "/rapporten/winst-verlies", "label": "Winst en verlies", "actief": actief_pad == "/rapporten/winst-verlies"},
+    ]
+    return {"jaar": 2026, "pad": actief_pad, "jaren": [2025, 2026, 2027], "rapporten": rapporten, "csv": csv}
+wow
+
+such rijen:
+    return [{"nummer": "1100", "naam": "Bank <zakelijk>", "bedrag": dec("1234.5")}]
+wow
+
+such balans_model much klopt = true:
+    such b = {
+        "activa": rijen(), "passiva": [], "eigen_vermogen": rijen(), "resultaat": dec("900"), "resultaat_voorgaand": dec("-12.3"),
+        "totaal_activa": dec("1234.5"), "totaal_passiva_ev": dec("1234.5"), "klopt": klopt,
+    }
+    return {"kop": kop(), "balans": b}
+wow
+
+such test_rapport_kop_links_en_csv:
+    such p = str(rapporten_v.balans(balans_model()))
+    amaze ("<h1>Balans 2026</h1><p><strong>Balans</strong> · <a href=\"/rapporten/winst-verlies?j=2026\">Winst en verlies</a></p>" in p)
+    amaze ("<p>Jaar: <a href=\"/rapporten/balans?j=2025\">2025</a> · <strong>2026</strong> · <a href=\"/rapporten/balans?j=2027\">2027</a>" in p)
+    amaze ("<a href=\"/rapporten/balans.csv?j=2026\">CSV</a></p>" in p)
+    amaze ("<a href=\"/rapporten/balans\" class=\"actief\" aria-current=\"page\">Rapporten</a>" in p)
+wow
+
+such test_balans_tabellen_met_caption_koppen_en_escaping:
+    such p = str(rapporten_v.balans(balans_model()))
+    for c in ["Activa", "Passiva", "Eigen vermogen"]:
+        amaze ("<table>\n<caption>{c}</caption>\n<thead><tr><th scope=\"col\">Nummer</th><th scope=\"col\">Naam</th><th scope=\"col\" class=\"num\">Bedrag</th>" in p), c
+    amaze ("<td>Bank &lt;zakelijk&gt;</td><td class=\"num\">1.234,50</td>" in p)
+    amaze ("<tfoot><tr><td></td><td>Totaal activa</td><td class=\"num\">1.234,50</td></tr></tfoot>" in p)
+    amaze ("<p>Resultaat voorgaande jaren: -12,30</p>" in p)
+    amaze ("<p>Balans klopt: ja</p>" in p)
+wow
+
+such test_balans_die_niet_klopt_valt_op:
+    such p = str(rapporten_v.balans(balans_model(false)))
+    amaze ("<p>Balans klopt: <strong class=\"fout\">NEE</strong></p>" in p)
+wow
+
+such test_winst_verlies_totalen_in_tfoot:
+    such wv = {"omzet": rijen(), "totaal_omzet": dec("1000"), "kosten": [], "totaal_kosten": dec("100"), "resultaat": dec("900")}
+    such p = str(rapporten_v.winst_verlies({"kop": kop("/rapporten/winst-verlies", "/rapporten/winst-verlies.csv"), "wv": wv}))
+    amaze ("<title>Winst en verlies · Boekhond</title>" in p)
+    amaze ("<caption>Omzet</caption>" in p)
+    amaze ("<tfoot><tr><td></td><td>Totaal omzet</td><td class=\"num\">1.000,00</td></tr></tfoot>" in p)
+    amaze ("<tfoot><tr><td></td><td>Totaal kosten</td><td class=\"num\">100,00</td></tr></tfoot>" in p)
+    amaze ("<p><strong>Resultaat: 900,00</strong></p>" in p)
+    amaze ("<a href=\"/rapporten/winst-verlies.csv?j=2026\">CSV</a>" in p)
+wow
+
+such test_jaaroverzicht_rubriekkoppen_uit_het_model:
+    such kw = [{"kwartaal": 1, "verschuldigd": 2100, "voorbelasting": 0, "saldo": 2100}, {"kwartaal": 2, "verschuldigd": 0, "voorbelasting": 1500, "saldo": -1500}]
+    such m = {
+        "kop": kop(), "kwartalen": kw, "jaar_saldo": 600, "resultaat": dec("10"), "vrijgestelde_omzet": dec("300"),
+        "rubriek_verschuldigd": "R<a>", "rubriek_voorbelasting": "R<b>",
+    }
+    such p = str(rapporten_v.jaaroverzicht(m))
+    amaze ("<caption>Btw per kwartaal</caption>" in p)
+    amaze ("<th scope=\"col\">Tijdvak</th><th scope=\"col\" class=\"num\">R&lt;a&gt;</th><th scope=\"col\" class=\"num\">R&lt;b&gt;</th>" in p)
+    amaze ("<tr><td>Q1</td><td class=\"num\">2.100</td><td class=\"num\">0</td><td class=\"num\">2.100</td></tr>" in p)
+    amaze ("<td class=\"num\">-1.500</td>" in p)
+    amaze ("<p>Jaarsaldo btw: 600</p><p>Resultaat: 10,00</p><p>Vrijgestelde omzet: 300,00</p>" in p)
+wow
+wow

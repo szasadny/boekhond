@@ -39,6 +39,18 @@ such gekoppeld much store:
     return uit
 wow
 
+such gekoppeld_rij much paar:
+    such b = paar[0]
+    such p = paar[1]
+    return {"id": b["id"], "naam": b["bestandsnaam_origineel"], "post_id": p["id"], "post_datum": p["datum"], "post_omschrijving": p["omschrijving"]}
+wow
+
+such overzicht much store:
+    such items = [{"id": b["id"], "naam": b["bestandsnaam_origineel"]} for b in inbox(store)]
+    such opties = post_opties(store) if len(items) > 0 else []
+    return {"inbox": items, "post_opties": opties, "gekoppeld": [gekoppeld_rij(p) for p in gekoppeld(store)]}
+wow
+
 # Posten in een ingediend tijdvak krijgen geen bijlage meer.
 such post_opties much store:
     such aangiften = tijdvak.alle(store)

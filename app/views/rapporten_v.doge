@@ -1,0 +1,92 @@
+so "../../web/html.doge"
+so "../../lib/geld.doge"
+so "../core/paden.doge"
+so layout_v
+
+so REGEL_KOPPEN = ["Nummer", "Naam", "Bedrag"]
+so SCHEIDING = " · "
+
+such gescheiden much delen:
+    such uit = []
+    for d in delen:
+        if len(uit) > 0:
+            uit.append(SCHEIDING)
+        uit.append(d)
+    return uit
+wow
+
+such huidig_of_link much huidig, href, tekst:
+    return html.el("strong", tekst) if huidig else html.link(href, tekst)
+wow
+
+such kop much k:
+    such j = k["jaar"]
+    such soorten = [huidig_of_link(r["actief"], paden.met_jaar(r["pad"], j), r["label"]) for r in k["rapporten"]]
+    such jaren = [huidig_of_link(jr == j, paden.met_jaar(k["pad"], jr), jr) for jr in k["jaren"]]
+    such csv = html.link(paden.met_jaar(k["csv"], j), "CSV")
+    return [html.el("p", gescheiden(soorten)), html.el("p", ["Jaar: ", gescheiden(jaren), SCHEIDING, csv])]
+wow
+
+such bedrag much waarde:
+    return geld.formatteer(waarde)
+wow
+
+such euro much waarde:
+    return geld.formatteer_euro(waarde)
+wow
+
+such totaal much label, waarde:
+    return ["", label, bedrag(waarde)]
+wow
+
+such regels_tabel much bijschrift, rijen, voet = []:
+    such cellen = [[r["nummer"], r["naam"], bedrag(r["bedrag"])] for r in rijen]
+    return html.tabel(REGEL_KOPPEN, cellen, rechts = [2], voet = voet, bijschrift = bijschrift)
+wow
+
+such regel much label, waarde:
+    return html.el("p", [label, ": ", waarde])
+wow
+
+such rapport much titel, k, delen:
+    such j = k["jaar"]
+    return layout_v.pagina(titel, [html.el("h1", "{titel} {j}"), kop(k)] + delen, paden.RAPPORT_BALANS)
+wow
+
+such balans much m:
+    such b = m["balans"]
+    such klopt = "ja" if b["klopt"] else html.el("strong", "NEE", {"class": "fout"})
+    such delen = [
+        regels_tabel("Activa", b["activa"], totaal("Totaal activa", b["totaal_activa"])),
+        regels_tabel("Passiva", b["passiva"]),
+        regels_tabel("Eigen vermogen", b["eigen_vermogen"]),
+        regel("Resultaat voorgaande jaren", bedrag(b["resultaat_voorgaand"])),
+        regel("Resultaat boekjaar", bedrag(b["resultaat"])),
+        regel("Totaal passiva + eigen vermogen", bedrag(b["totaal_passiva_ev"])),
+        regel("Balans klopt", klopt),
+    ]
+    return rapport("Balans", m["kop"], delen)
+wow
+
+such winst_verlies much m:
+    such wv = m["wv"]
+    such delen = [
+        regels_tabel("Omzet", wv["omzet"], totaal("Totaal omzet", wv["totaal_omzet"])),
+        regels_tabel("Kosten", wv["kosten"], totaal("Totaal kosten", wv["totaal_kosten"])),
+        html.el("p", html.el("strong", ["Resultaat: ", bedrag(wv["resultaat"])])),
+    ]
+    return rapport("Winst en verlies", m["kop"], delen)
+wow
+
+such jaaroverzicht much m:
+    such koppen = ["Tijdvak", m["rubriek_verschuldigd"], m["rubriek_voorbelasting"], "Saldo"]
+    such rijen = [["Q" + str(r["kwartaal"]), euro(r["verschuldigd"]), euro(r["voorbelasting"]), euro(r["saldo"])] for r in m["kwartalen"]]
+    such delen = [
+        html.tabel(koppen, rijen, rechts = [1, 2, 3], bijschrift = "Btw per kwartaal"),
+        regel("Jaarsaldo btw", euro(m["jaar_saldo"])),
+        regel("Resultaat", bedrag(m["resultaat"])),
+        regel("Vrijgestelde omzet", bedrag(m["vrijgestelde_omzet"])),
+    ]
+    return rapport("Jaaroverzicht", m["kop"], delen)
+wow
+wow

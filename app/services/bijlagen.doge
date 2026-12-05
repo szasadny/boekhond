@@ -34,6 +34,10 @@ such bestand much store, id:
     return {"naam": b["bestandsnaam_origineel"], "mime": b["mime"], "data": store.laad_bestand(b["pad"])}
 wow
 
+such upload_model:
+    return {"toegestane_ext": TOEGESTANE_EXT, "max_bytes": MAX_BYTES}
+wow
+
 such valideer much part:
     such naam = part["filename"]
     if naam == none or naam.trim() == "":

@@ -152,9 +152,18 @@ such winst_verlies_rapport much store, j:
     return {"kop": k, "wv": winst_verlies(store, j)}
 wow
 
+such kwartaal_rij much r:
+    return {"kwartaal": r["kwartaal"], "verschuldigd": r[btw.VERSCHULDIGD], "voorbelasting": r[btw.VOORBELASTING], "saldo": r[btw.SALDO]}
+wow
+
 such jaaroverzicht_rapport much store, j:
     such k = kop(store, j, paden.RAPPORT_JAAROVERZICHT)
-    return {"kop": k, "jaaroverzicht": jaaroverzicht(store, j)}
+    such jo = jaaroverzicht(store, j)
+    such rijen = [kwartaal_rij(r) for r in jo["kwartalen"]]
+    return {
+        "kop": k, "kwartalen": rijen, "jaar_saldo": jo["jaar_saldo"], "resultaat": jo["wv"]["resultaat"], "vrijgestelde_omzet": jo["vrijgestelde_omzet"],
+        "rubriek_verschuldigd": btw.VERSCHULDIGD, "rubriek_voorbelasting": btw.VOORBELASTING,
+    }
 wow
 
 such groep_rijen much groep, rijen:

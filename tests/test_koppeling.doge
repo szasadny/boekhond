@@ -153,6 +153,21 @@ such test_inbox_filtert_gekoppelde:
     fixtures.schoon("koppeling")
 wow
 
+such test_overzicht_voor_de_inbox:
+    such s = fixtures.verse_store("koppeling")
+    such leeg = koppeling.overzicht(s)
+    amaze leeg == {"inbox": [], "post_opties": [], "gekoppeld": []}
+    such a = pdf_bijlage(s)
+    such b = pdf_bijlage(s)
+    such post = maak_post(s)
+    koppeling.koppel(s, b["id"], post["id"])
+    such m = koppeling.overzicht(s)
+    amaze m["inbox"] == [{"id": a["id"], "naam": "f.pdf"}]
+    amaze m["post_opties"] == [[post["id"], "2026-07-10 test"]]
+    amaze m["gekoppeld"] == [{"id": b["id"], "naam": "f.pdf", "post_id": post["id"], "post_datum": "2026-07-10", "post_omschrijving": "test"}]
+    fixtures.schoon("koppeling")
+wow
+
 such test_post_opties_nieuwste_eerst_zonder_vergrendeld:
     such s = fixtures.verse_store("koppeling")
     such p1 = maak_post(s, "2026-07-10")

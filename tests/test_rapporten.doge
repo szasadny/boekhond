@@ -71,6 +71,23 @@ such test_jaaroverzicht_gebruikt_snapshot:
     fixtures.schoon("rapporten")
 wow
 
+such test_jaaroverzicht_rapport_leesmodel:
+    such s = fixtures.verse_store("rapporten", fakes.VasteKlok("2026-08-15T10:00:00Z"))
+    journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-01", "q1"))
+    such m = rapporten.jaaroverzicht_rapport(s, 2026)
+    amaze m["kop"]["jaar"] == 2026
+    amaze m["kwartalen"][0] == {"kwartaal": 1, "verschuldigd": 210, "voorbelasting": 0, "saldo": 210}
+    amaze len(m["kwartalen"]) == 4
+    amaze m["jaar_saldo"] == 210
+    amaze m["resultaat"] == dec("1000")
+    amaze m["vrijgestelde_omzet"] == dec("0")
+    amaze [m["rubriek_verschuldigd"], m["rubriek_voorbelasting"]] == ["5a", "5b"]
+    such pagina = rapporten_h.jaaroverzicht_pagina(fixtures.get(s, "/rapporten/jaaroverzicht", "j=2026"))
+    amaze pagina["status"] == 200
+    amaze ("<tr><td>Q1</td><td class=\"num\">210</td>" in pagina["body"])
+    fixtures.schoon("rapporten")
+wow
+
 such test_omzet_per_maand:
     such s = fixtures.verse_store("rapporten")
     journaal.bewaar(s, journaal.memoriaal_post("2026-02-10", "feb", "", [{"rekening": "1300", "debet": "1000", "credit": "", "btw_code": none}, {"rekening": "8000", "debet": "", "credit": "1000", "btw_code": none}]))
