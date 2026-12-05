@@ -12,7 +12,7 @@ such kop much req, naam:
 wow
 
 such zonder_poort much host:
-    if len(host) > 0 and host[0] == "[":
+    if host.starts_with("["):
         return host.split("]")[0] + "]"
     return host.split(":")[0]
 wow

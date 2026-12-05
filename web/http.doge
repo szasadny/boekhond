@@ -160,7 +160,7 @@ such parse_request much conn, caps = {}:
     if headers.has("transfer-encoding"):
         return afgewezen(411, "Content-Length vereist")
     such path = start["path"]
-    such inhoud = lees_body(conn, headers, caps[path] if caps.has(path) else MAX_BODY)
+    such inhoud = lees_body(conn, headers, caps.get(path, MAX_BODY))
     if inhoud.has("afgewezen"):
         return inhoud
     return {"method": start["method"], "path": path, "query": start["query"], "headers": headers, "body": inhoud["body"], "params": {}}
@@ -231,8 +231,8 @@ such content_disposition much naam:
         if c in ATTR_CHARS:
             very enc = enc + c
         else:
-            for i in range(len(b)):
-                very enc = enc + "%" + bytes([b[i]]).hex().upper()
+            for x in b:
+                very enc = enc + "%{x:02X}"
     if ascii == schoon:
         return "attachment; filename=\"{schoon}\""
     return "attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}"
@@ -250,8 +250,8 @@ wow
 # Een Host-header schrijft IPv6 tussen haken ("[::1]"), howl.peer zonder.
 such is_loopback much host:
     such h = host
-    if len(h) >= 2 and h[0] == "[" and h[-1] == "]":
-        very h = h[1:len(h) - 1]
+    if len(h) >= 2 and h.starts_with("[") and h.ends_with("]"):
+        very h = h[1:-1]
     return h in LOOPBACK_HOSTS
 wow
 

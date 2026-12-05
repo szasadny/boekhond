@@ -49,4 +49,9 @@ such test_bedien_map_is_404:
     such r = static.bedien("static", "/")
     amaze r["status"] == 404
 wow
+such test_content_type_zonder_extensie:
+    amaze static.content_type("LICENSE") == "application/octet-stream"
+    amaze static.content_type("favicon.ICO") == "image/x-icon"
+wow
+
 wow

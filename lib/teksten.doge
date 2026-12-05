@@ -2,19 +2,16 @@ so fetch
 
 so CRLF = "\r\n"
 
-such ontquote much s:
-    if len(s) >= 2:
-        such eerste = s[0]
-        such laatste = s[len(s) - 1]
-        if eerste == laatste and (eerste == "\"" or eerste == "'"):
-            return s[1:len(s) - 1]
+such ontquote much s, quotes = "\"'":
+    if len(s) >= 2 and s[0] in quotes and s.ends_with(s[0]):
+        return s[1:-1]
     return s
 wow
 
 # fetch.ext geeft punt en originele case mee (".PDF").
 such extensie much naam:
     such e = fetch.ext(naam).lower()
-    if len(e) > 0 and e[0] == ".":
+    if e.starts_with("."):
         return e[1:]
     return e
 wow

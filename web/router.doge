@@ -1,8 +1,6 @@
 so http
 so forms
 
-# Handlers worden positioneel met één request-Dict aangeroepen: keyword-args werken niet op stored functions.
-
 many Router:
     such init:
         self.routes = []
@@ -24,16 +22,12 @@ many Router:
                 continue
             such params = {}
             such ok = true
-            such i = 0
-            while i < len(patsegs):
-                such p = patsegs[i]
-                such s = padsegs[i]
-                if len(p) >= 2 and p[0] == "\{" and p[len(p) - 1] == "\}":
-                    params[p[1:len(p) - 1]] = forms.decode_component(s)
+            for p, s in zip(patsegs, padsegs):
+                if len(p) >= 2 and p.starts_with("\{") and p.ends_with("\}"):
+                    params[p[1:-1]] = forms.decode_component(s)
                 elif not (p == s):
                     very ok = false
                     bork
-                very i = i + 1
             if not ok:
                 continue
             very pad_matcht = true

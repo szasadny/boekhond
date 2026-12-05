@@ -131,7 +131,7 @@ such omgerekend much s, koersbron:
 wow
 
 such maandpost much s, maand, sleutel, bedrag:
-    such dg = datum.pad2(s["dag"])
+    such dg = "{s["dag"]:02}"
     such post = journaal.inkoop_post("{maand}-{dg}", s["leverancier"], s["omschrijving"], bedrag["bedrag"], s["btw_code"], s["kosten_rek"])
     post["bron"] = journaal.BRON_TERUGKEREND
     post["terugkerend_sleutel"] = sleutel

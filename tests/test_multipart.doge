@@ -58,4 +58,14 @@ such test_niet_utf8_part_header_bonkt:
     such kop = bytes("--B{teksten.CRLF}Content-Disposition: form-data; name=\"") + "ff".from_hex()
     amaze bonkt_bij_parse(kop + bytes("\"{teksten.CRLF}{teksten.CRLF}x{teksten.CRLF}--B--{teksten.CRLF}"))
 wow
+such test_boundary_enkele_quotes_blijven:
+    amaze multipart.grens_uit_content_type("multipart/form-data; BOUNDARY='abc'") == "'abc'"
+    amaze multipart.grens_uit_content_type("multipart/form-data; boundary= \"x y\" ") == "x y"
+wow
+
+such test_part_headers_hoofdletterongevoelig:
+    such h = multipart.parse_part_headers("Content-Disposition: form-data; Name= \"veld\"; FILENAME=\"a.pdf\"{teksten.CRLF}Content-Type: image/png")
+    amaze h == {"naam": "veld", "filename": "a.pdf", "content_type": "image/png"}
+wow
+
 wow

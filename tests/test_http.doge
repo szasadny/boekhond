@@ -284,4 +284,16 @@ such test_download_response:
     amaze resp["headers"] == verwacht
     amaze http.csv_response("journaal-Q1-2026.csv", "x")["headers"]["Content-Disposition"] == "attachment; filename=\"journaal-Q1-2026.csv\""
 wow
+such test_content_disposition_hex_per_byte:
+    amaze http.content_disposition("50% ü.pdf") == "attachment; filename=\"50% _.pdf\"; filename*=UTF-8''50%25%20%C3%BC.pdf"
+wow
+
+such test_is_loopback_haken_randgevallen:
+    amaze not http.is_loopback("[")
+    amaze not http.is_loopback("[]")
+    amaze not http.is_loopback("[127.0.0.2]")
+    amaze http.is_loopback("[127.0.0.1]")
+    amaze not http.is_loopback("")
+wow
+
 wow

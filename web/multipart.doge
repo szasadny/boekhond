@@ -8,18 +8,11 @@ so SCHEIDER = teksten.CRLF + teksten.CRLF
 so GEEN_BOUNDARY = "geen multipart-boundary in Content-Type"
 so ONGELDIGE_TEKST = "ongeldig formulier: geen geldige UTF-8-tekst"
 
-such ontquote much s:
-    such t = s.trim()
-    if len(t) >= 2 and t[0] == "\"" and t[-1] == "\"":
-        return t[1:len(t) - 1]
-    return t
-wow
-
 such grens_uit_content_type much ct:
     for stuk in ct.split(";"):
         such s = stuk.trim()
-        if s[0:9].lower() == "boundary=":
-            return ontquote(s[9:])
+        if s.lower().starts_with("boundary="):
+            return teksten.ontquote(s[9:].trim(), "\"")
     bonk GEEN_BOUNDARY
 wow
 
@@ -32,10 +25,10 @@ such parse_part_headers much blok:
         if "content-disposition" in lc:
             for param in regel.split(";"):
                 such p = param.trim()
-                if p[0:5].lower() == "name=":
-                    very naam = ontquote(p[5:])
-                elif p[0:9].lower() == "filename=":
-                    very filename = ontquote(p[9:])
+                if p.lower().starts_with("name="):
+                    very naam = teksten.ontquote(p[5:].trim(), "\"")
+                elif p.lower().starts_with("filename="):
+                    very filename = teksten.ontquote(p[9:].trim(), "\"")
         elif "content-type" in lc:
             such dp = regel.split(":")
             if len(dp) >= 2:
@@ -60,21 +53,18 @@ such parse much body, boundary:
     such stukken = body.split(grens)
     # stukken[0] = preamble (leeg), laatste = "--CRLF" (closing); de parts staan
     # ertussen, elk met een leidende CRLF (na de boundary) en een trailing CRLF.
-    such i = 1
-    while i < len(stukken) - 1:
-        such deel = stukken[i]
+    for stuk in stukken[1:-1]:
+        such deel = stuk
         if len(deel) >= 2:
             very deel = deel[2:]
         if len(deel) >= 2:
             very deel = deel[0:len(deel) - 2]
         such sep = deel.index_of(bytes(SCHEIDER))
         if sep == none:
-            very i = i + 1
             continue
         such h = parse_part_headers(tekst(deel[0:sep]))
         such inhoud = deel[sep + 4:]
         if h["naam"] == none:
-            very i = i + 1
             continue
         if h["filename"] == none:
             such waarde = tekst(inhoud)
@@ -85,7 +75,6 @@ such parse much body, boundary:
         else:
             such best = {"name": h["naam"], "filename": h["filename"], "content_type": h["content_type"], "data": inhoud}
             bestanden.append(best)
-        very i = i + 1
     return {"velden": velden, "bestanden": bestanden}
 wow
 wow

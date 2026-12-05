@@ -128,4 +128,24 @@ such test_formatteer_euro:
     amaze melding_van(geld.formatteer_euro, dec("12.50")) == "geen heel aantal euro's"
 wow
 
+# Half weg van nul op de exacte decimalen; -0.004 wordt 0.00, nooit "-0.00".
+such test_rond2_half_weg_van_nul:
+    such gevallen = [["0.004", "0.00"], ["-0.004", "0.00"], ["0.005", "0.01"], ["-0.005", "-0.01"], ["0.015", "0.02"], ["-0.015", "-0.02"], ["2.675", "2.68"], ["1.005", "1.01"], ["-0.0049999", "0.00"], ["999999999.995", "1000000000.00"], ["123456789012345678901234567.885", "123456789012345678901234567.89"]]
+    for g in gevallen:
+        amaze str(geld.rond2(dec(g[0]))) == g[1], g[0]
+wow
+
+such test_formatteer_randgevallen:
+    such gevallen = [["-0.004", "0,00"], ["0.004", "0,00"], ["0.005", "0,01"], ["-0.005", "-0,01"], ["0", "0,00"], ["17.2400000", "17,24"], ["999.995", "1.000,00"], ["-999.995", "-1.000,00"], ["999999999.99", "999.999.999,99"], ["-999999999.99", "-999.999.999,99"], ["100", "100,00"], ["1234567890123.456", "1.234.567.890.123,46"]]
+    for g in gevallen:
+        amaze geld.formatteer(dec(g[0])) == g[1], g[0]
+    amaze geld.formatteer(1000) == "1.000,00"
+wow
+
+such test_formatteer_euro_groot:
+    such gevallen = [[999999999, "999.999.999"], [-1000000, "-1.000.000"], [dec("-1000.00"), "-1.000"], [12345678901234567890, "12.345.678.901.234.567.890"]]
+    for g in gevallen:
+        amaze geld.formatteer_euro(g[0]) == g[1], g[1]
+wow
+
 wow

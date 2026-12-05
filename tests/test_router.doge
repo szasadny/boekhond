@@ -58,4 +58,10 @@ such test_allow_noemt_head_bij_get:
     such resp = r.verwerk({"method": "DELETE", "path": "/health", "params": {}})
     amaze resp["headers"]["Allow"] == "GET, HEAD"
 wow
+such test_path_param_gedecodeerd:
+    such r = maak_router()
+    amaze r.verwerk({"method": "GET", "path": "/journaal/a%20b", "params": {}})["body"] == "a b"
+    amaze r.verwerk({"method": "GET", "path": "/journaal/b-3/x", "params": {}})["status"] == 404
+wow
+
 wow

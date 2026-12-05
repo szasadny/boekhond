@@ -19,10 +19,7 @@ so CONTENT_TYPES = {
 }
 
 such content_type much pad:
-    such e = teksten.extensie(pad)
-    if CONTENT_TYPES.has(e):
-        return CONTENT_TYPES[e]
-    return http.OCTET
+    return CONTENT_TYPES.get(teksten.extensie(pad), http.OCTET)
 wow
 
 such niet_gevonden:
@@ -46,7 +43,7 @@ such etag_past much headers, etag:
     for waarde in headers["if-none-match"]:
         for kandidaat in waarde.split(","):
             such t = kandidaat.trim()
-            if t[0:2] == "W/":
+            if t.starts_with("W/"):
                 very t = t[2:]
             if t == "*" or t == etag:
                 return true

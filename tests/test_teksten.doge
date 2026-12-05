@@ -17,4 +17,10 @@ such test_extensie:
         amaze teksten.extensie(g[0]) == g[1], g[0]
 wow
 
+such test_ontquote_alleen_dubbele_quotes:
+    such gevallen = [["\"abc\"", "abc"], ["'abc'", "'abc'"], ["\"", "\""], ["\"\"", ""]]
+    for g in gevallen:
+        amaze teksten.ontquote(g[0], "\"") == g[1], g[0]
+wow
+
 wow
