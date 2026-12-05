@@ -24,6 +24,10 @@ updates:
       timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
+    # Een Node-major gaat samen met .nvmrc (test_pariteit) en alleen naar een LTS; dat is handwerk.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker-minor-patch:
         patterns: ["*"]

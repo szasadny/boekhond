@@ -57,8 +57,8 @@ wow
 # Magic bytes per extensie; een pdf mag volgens de spec tot 1024 bytes rommel voor %PDF hebben.
 such inhoud_past much ext, data:
     if ext == "pdf":
-        such pos = data.find(bytes("%PDF-"))
-        return pos >= 0 and pos < 1024
+        such pos = data.index_of(bytes("%PDF-"))
+        return pos != none and pos < 1024
     if ext == "png":
         return data[0:8] == bytes([137, 80, 78, 71, 13, 10, 26, 10])
     return data[0:3] == bytes([255, 216, 255])

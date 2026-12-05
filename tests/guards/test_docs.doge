@@ -97,8 +97,8 @@ such verwijzing_fouten much doc, regels, index, gevonden:
             if p != none and not bestaat(p, index):
                 voeg_toe(gevonden, doc, "pad bestaat niet: " + p)
         for doel in broncode.links(r[1]):
-            such p = link_doel(doc, doel)
-            if p != none and not bestaat(p, index):
+            such doel_pad = link_doel(doc, doel)
+            if doel_pad != none and not bestaat(doel_pad, index):
                 voeg_toe(gevonden, doc, "link bestaat niet: " + doel)
 wow
 

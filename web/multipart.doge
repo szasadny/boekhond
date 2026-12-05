@@ -68,8 +68,8 @@ such parse much body, boundary:
             very deel = deel[2:]
         if len(deel) >= 2:
             very deel = deel[0:len(deel) - 2]
-        such sep = deel.find(bytes(SCHEIDER))
-        if sep == -1:
+        such sep = deel.index_of(bytes(SCHEIDER))
+        if sep == none:
             very i = i + 1
             continue
         such h = parse_part_headers(tekst(deel[0:sep]))

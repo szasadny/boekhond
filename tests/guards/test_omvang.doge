@@ -93,9 +93,9 @@ such test_omvang:
         voeg_toe(aantallen, pad, bron_tellers(rs))
         voeg_toe(volgorde, pad, volgorde_fouten(rs))
     for pad in broncode.doge_tests():
-        such rs = broncode.regels(pad)
-        voeg_toe(aantallen, pad, bestand_tellers(rs, MAX_TEST))
-        voeg_toe(volgorde, pad, volgorde_fouten(rs))
+        such ts = broncode.regels(pad)
+        voeg_toe(aantallen, pad, bestand_tellers(ts, MAX_TEST))
+        voeg_toe(volgorde, pad, volgorde_fouten(ts))
     such delen = splits(broncode.baseline("omvang"))
     such fouten = broncode.ratchet_aantal("omvang", aantallen, delen[0]) + broncode.ratchet_set("omvang", volgorde, delen[1])
     broncode.rapport(broncode.uniek(fouten))

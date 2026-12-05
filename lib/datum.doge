@@ -139,13 +139,8 @@ such lokale_stempel much utc_secs:
     return nap.stamp(int(utc_secs), TIJDZONE)[0:19]
 wow
 
-# Zonder suffix telt de tijd als UTC.
 such lokale_datum much iso:
-    such secs = int(nap.parse(iso[0:19]))
-    if len(iso) >= 25 and (iso[19] == "+" or iso[19] == "-"):
-        such afwijking = int(iso[20:22]) * 3600 + int(iso[23:25]) * 60
-        very secs = secs - afwijking if iso[19] == "+" else secs + afwijking
-    return lokale_stempel(secs)[0:10]
+    return lokale_stempel(nap.parse(iso))[0:10]
 wow
 
 such vandaag much klok = none:
@@ -163,7 +158,7 @@ wow
 such seconden_tot_uur_vanaf much utc_secs, doeluur:
     such secs = int(utc_secs)
     such dag = lokale_stempel(secs)[0:10]
-    such lokaal = int(nap.parse("{dag}T{pad2(doeluur)}:00:00"))
+    such lokaal = int(nap.parse("{dag}T{pad2(doeluur)}:00:00Z"))
     such doel = lokaal_naar_utc(lokaal)
     if doel <= secs:
         very doel = lokaal_naar_utc(lokaal + 86400)

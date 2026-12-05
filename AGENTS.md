@@ -56,7 +56,7 @@ Dubbel boekhouden: elke transactie is een **Journaalpost** met debet-/creditrege
 
 ## Stack
 
-- **Language:** Doge, pinned in `.doge-versie`; `scripts/doge` fetches it, verifies the sha256 and caches it in `.gereedschap/`. Node for the JS build is pinned in `.nvmrc`.
+- **Language:** Doge, pinned in `.doge-versie` (version + sha256 of the release's `SHA256SUMS`); `scripts/doge` fetches the binary for this platform, verifies it and caches it in `.gereedschap/`. Node for the JS build is pinned in `.nvmrc`.
 - **Web:** own micro-framework on `howl` raw TCP in `web/` (HTTP/1.1 parse, router, forms, multipart, html escaping, static). No JS framework.
 - **Frontend:** server-rendered HTML + **Dogescript** (compiles to JS; source `static/djs/`, build → `static/js/`). **Never file issues on dogescript**; gaps → plain JS.
 - **Persistence:** DSON files in `data/` via `app/store/` (atomic writes + append-only `audit.dsonl`). No database; volume is tiny.
@@ -70,7 +70,7 @@ Read only the folder relevant to the task; grep before scanning.
 
 ```text
 doge.toml               # manifest, entry = main.doge ([dependencies] header required even when empty)
-.doge-versie, .nvmrc    # pinned Doge (version + sha256) and Node versions
+.doge-versie, .nvmrc    # pinned Doge (version + SHA256SUMS hash) and Node versions
 package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs → static/js/; dogescript library-API)
 main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups)
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router

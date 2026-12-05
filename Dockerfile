@@ -3,29 +3,33 @@ FROM rust:slim AS build
 ARG TARGETARCH
 WORKDIR /app
 COPY .doge-versie ./
-# Alleen voor x86_64-linux bestaat een release-binary; elders bouwt cargo dezelfde versie.
+# .doge-versie pint de sha256 van de release-SHA256SUMS; die verifieert de binary voor deze architectuur.
 RUN set -eu; \
-    set -- $(cat .doge-versie); versie="$1"; hash="$2"; \
-    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
-    if [ "$arch" = "amd64" ]; then \
-        apt-get update; \
-        apt-get install -y --no-install-recommends curl ca-certificates; \
-        rm -rf /var/lib/apt/lists/*; \
-        asset="doge-v${versie}-x86_64-unknown-linux-gnu.tar.gz"; \
-        curl -fsSL -o "/tmp/${asset}" "https://github.com/DogeLanguage/doge/releases/download/v${versie}/${asset}"; \
-        echo "${hash}  /tmp/${asset}" | sha256sum -c -; \
-        tar -xzf "/tmp/${asset}" -C /usr/local/bin doge; \
-        rm "/tmp/${asset}"; \
-    else \
-        cargo install dogelang --version "$versie" --locked; \
-    fi
+    set -- $(cat .doge-versie); versie="$1"; sums_hash="$2"; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+        amd64) target=x86_64-unknown-linux-gnu ;; \
+        arm64) target=aarch64-unknown-linux-musl ;; \
+        *) echo "geen doge-release voor deze architectuur" >&2; exit 1 ;; \
+    esac; \
+    naam="doge-v${versie}-${target}"; \
+    basis="https://github.com/DogeLanguage/doge/releases/download/v${versie}"; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl ca-certificates; \
+    rm -rf /var/lib/apt/lists/*; \
+    cd /tmp; \
+    curl -fsSL -O "${basis}/SHA256SUMS"; \
+    echo "${sums_hash}  SHA256SUMS" | sha256sum -c -; \
+    curl -fsSL -O "${basis}/${naam}.tar.gz"; \
+    grep " ${naam}.tar.gz\$" SHA256SUMS | sha256sum -c -; \
+    tar -xzf "${naam}.tar.gz" -C /usr/local/bin --strip-components=1 "${naam}/doge"; \
+    rm SHA256SUMS "${naam}.tar.gz"
 COPY doge.toml main.doge ./
 COPY lib/ lib/
 COPY web/ web/
 COPY app/ app/
 RUN doge build
 
-FROM node:22-slim AS assets
+FROM node:26-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

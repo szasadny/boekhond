@@ -256,8 +256,8 @@ such functies_van much regels:
             open.append(f)
         elif strings.trim(code) == "wow" and len(open) > 0 and inspringing(code) == open[-1]["indent"]:
             sluit(open.pop(), nr)
-    for f in open:
-        sluit(f, len(regels))
+    for nog_open in open:
+        sluit(nog_open, len(regels))
     return uit
 wow
 

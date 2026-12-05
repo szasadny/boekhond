@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Draait de doge-versie uit .doge-versie; op Linux x86_64 een sha256-geverifieerde release-binary.
+# Draait de doge-versie uit .doge-versie: de release-binary voor dit platform, geverifieerd via de gepinde SHA256SUMS.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,35 +11,47 @@ fout() {
 }
 
 [[ -r "$VERSIEBESTAND" ]] || fout ".doge-versie ontbreekt in $ROOT"
-read -r VERSIE HASH _ <"$VERSIEBESTAND" || true
+read -r VERSIE SUMS_HASH _ <"$VERSIEBESTAND" || true
 [[ "${VERSIE:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fout ".doge-versie: ongeldige versie '${VERSIE:-}'"
-[[ "${HASH:-}" =~ ^[0-9a-f]{64}$ ]] || fout ".doge-versie: ongeldige sha256 '${HASH:-}'"
+[[ "${SUMS_HASH:-}" =~ ^[0-9a-f]{64}$ ]] || fout ".doge-versie: ongeldige sha256 '${SUMS_HASH:-}'"
 
-if [[ "$(uname -s)" != Linux || "$(uname -m)" != x86_64 ]]; then
-    printf 'scripts/doge: waarschuwing: geen prebuilt voor %s/%s; doge van PATH, versie niet geverifieerd (verwacht %s)\n' \
-        "$(uname -s)" "$(uname -m)" "$VERSIE" >&2
-    command -v doge >/dev/null || fout "doge niet gevonden op PATH; installeer met: cargo install dogelang --version $VERSIE"
-    exec doge "$@"
-fi
+case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) TARGET=x86_64-unknown-linux-gnu ;;
+    Linux/aarch64 | Linux/arm64) TARGET=aarch64-unknown-linux-musl ;;
+    Darwin/arm64) TARGET=aarch64-apple-darwin ;;
+    Darwin/x86_64) TARGET=x86_64-apple-darwin ;;
+    *) fout "geen doge-release voor $(uname -s)/$(uname -m)" ;;
+esac
 
-CACHEMAP="$ROOT/.gereedschap/doge/$VERSIE"
+sha256() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum "$1" | cut -d' ' -f1
+    else
+        shasum -a 256 "$1" | cut -d' ' -f1
+    fi
+}
+
+CACHEMAP="$ROOT/.gereedschap/doge/$VERSIE-$TARGET"
 BINARY="$CACHEMAP/doge"
 
 installeer() {
-    local asset="doge-v$VERSIE-x86_64-unknown-linux-gnu.tar.gz"
-    local url="https://github.com/DogeLanguage/doge/releases/download/v$VERSIE/$asset"
+    local naam="doge-v$VERSIE-$TARGET"
+    local basis="https://github.com/DogeLanguage/doge/releases/download/v$VERSIE"
     mkdir -p "$CACHEMAP"
     # Tempmap binnen .gereedschap/ zodat de mv op hetzelfde filesystem blijft en dus atomisch is.
     TMP="$(mktemp -d "$ROOT/.gereedschap/.download.XXXXXX")"
     trap 'rm -rf "$TMP"' EXIT
 
-    printf 'scripts/doge: doge %s downloaden\n' "$VERSIE" >&2
-    curl -fsSL -o "$TMP/$asset" "$url" || fout "download mislukt: $url"
-    if ! (cd "$TMP" && printf '%s  %s\n' "$HASH" "$asset" | sha256sum -c --quiet --status -); then
-        fout "sha256 klopt niet voor $asset (verwacht $HASH); niets uitgepakt"
-    fi
+    printf 'scripts/doge: doge %s (%s) downloaden\n' "$VERSIE" "$TARGET" >&2
+    curl -fsSL -o "$TMP/SHA256SUMS" "$basis/SHA256SUMS" || fout "download mislukt: $basis/SHA256SUMS"
+    [[ "$(sha256 "$TMP/SHA256SUMS")" == "$SUMS_HASH" ]] || fout "SHA256SUMS klopt niet met .doge-versie; niets uitgepakt"
+    local verwacht
+    verwacht="$(awk -v f="$naam.tar.gz" '$2 == f { print $1 }' "$TMP/SHA256SUMS")"
+    [[ "$verwacht" =~ ^[0-9a-f]{64}$ ]] || fout "$naam.tar.gz staat niet in SHA256SUMS"
+    curl -fsSL -o "$TMP/$naam.tar.gz" "$basis/$naam.tar.gz" || fout "download mislukt: $basis/$naam.tar.gz"
+    [[ "$(sha256 "$TMP/$naam.tar.gz")" == "$verwacht" ]] || fout "sha256 klopt niet voor $naam.tar.gz; niets uitgepakt"
     mkdir "$TMP/uit"
-    tar -xzf "$TMP/$asset" -C "$TMP/uit" doge || fout "doge-binary niet gevonden in $asset"
+    tar -xzf "$TMP/$naam.tar.gz" -C "$TMP/uit" --strip-components=1 "$naam/doge" || fout "doge-binary niet gevonden in $naam.tar.gz"
     chmod +x "$TMP/uit/doge"
     mv -f "$TMP/uit/doge" "$BINARY"
 

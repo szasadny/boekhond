@@ -19,12 +19,12 @@ such staven much paren:
             very maxv = a
     such uit = []
     for p in paren:
-        such a = p[1]
-        if a < 0:
-            very a = 0 - a
+        such w = p[1]
+        if w < 0:
+            very w = 0 - w
         such pct = 0
         if maxv > dec("0"):
-            very pct = int((a * 100) // maxv)
+            very pct = int((w * 100) // maxv)
         uit.append({"label": p[0], "pct": pct, "bedrag": p[1], "negatief": p[1] < 0})
     return uit
 wow

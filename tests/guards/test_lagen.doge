@@ -93,11 +93,11 @@ such verbind much v, graaf, st:
     if st["low"][v] != st["idx"][v]:
         return none
     such scc = []
-    such w = none
-    while w != v:
-        w = st["stapel"].pop()
-        st["op"][w] = false
-        scc.append(w)
+    such top = none
+    while top != v:
+        top = st["stapel"].pop()
+        st["op"][top] = false
+        scc.append(top)
     st["sccs"].append(broncode.gesorteerd(scc))
 wow
 
@@ -122,11 +122,11 @@ such basename_fouten much paden, gevonden:
             per[b] = []
         per[b].append(pad)
     for pad in paden:
-        such b = fetch.basename(pad)
-        such stam = b[0:len(b) - 5]
+        such basis = fetch.basename(pad)
+        such stam = basis[0:len(basis) - 5]
         if STDLIB.contains(stam):
             voeg_toe(gevonden, pad, "basename stdlib " + stam)
-        for ander in per[b]:
+        for ander in per[basis]:
             if ander != pad:
                 voeg_toe(gevonden, pad, "basename ook in " + ander)
 wow
