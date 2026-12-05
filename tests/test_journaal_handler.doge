@@ -58,7 +58,7 @@ such test_detail_onbekende_post_is_404:
     such s = fixtures.verse_store(NAAM)
     such resp = fixtures.bedien(journaal_h.detail, fixtures.req(s, "GET", "/journaal/j-99", {"params": {"id": "j-99"}}))
     amaze resp["status"] == 404
-    amaze resp["body"] == "onbekende journaalpost: j-99"
+    amaze ("<p class=\"fout\">onbekende journaalpost: j-99</p>" in resp["body"])
     fixtures.schoon(NAAM)
 wow
 
@@ -233,7 +233,7 @@ such test_lijst_status_en_ongeldig_tijdvak:
     amaze "Q4-2025</a>" in dicht and "Q2-2026 →</a>" in dicht
     such fout = fixtures.bedien(journaal_h.lijst, fixtures.get(s, "/journaal", "j=1990&kw=1"))
     amaze fout["status"] == 400
-    amaze fout["body"] == "ongeldig jaar 1990, kies 2025 t/m 2027"
+    amaze ("<p class=\"fout\">ongeldig jaar 1990, kies 2025 t/m 2027</p>" in fout["body"])
     fixtures.schoon(NAAM)
 wow
 

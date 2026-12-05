@@ -25,7 +25,7 @@ so EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"
 so ANKER = "(:[0-9]+(-[0-9]+)?|#.*)$"
 so EXTERN = "^([a-z]+:|#)"
 so BRON_PATROON = "^so BRON_[A-Z_]+ = \"([^\"]+)\"$"
-so STAM_PATROON = "^`([a-z_0-9]+)`$"
+so STAMMEN_PATROON = "^`[a-z_0-9]+`(, `[a-z_0-9]+`)*$"
 so DSON_PATROON = r"\b[a-z_]+\.dson\b"
 so MAP_KOP = "## Project map"
 so MODULE_KOP = "## 3."
@@ -129,14 +129,13 @@ such set_fouten much wat, verwacht, genoemd, waar:
     return fouten
 wow
 
-# Eerste cel van elke tabelrij die precies één code span met een kale naam is.
+# Eerste cel van elke tabelrij die alleen uit code spans met een kale naam bestaat, komma-gescheiden.
 such eerste_namen much regels:
     such uit = []
     for tekst in regels:
         such c = broncode.cellen(tekst)
-        such g = hunt.groups(STAM_PATROON, c[0]) if len(c) > 0 else none
-        if g != none:
-            uit.append(g[1])
+        if len(c) > 0 and hunt.test(STAMMEN_PATROON, c[0]):
+            uit += broncode.code_spans(c[0])
     return uit
 wow
 
@@ -270,6 +269,11 @@ such test_docs_agent_adapters:
         ".gemini/agents/a.md wijst niet naar .agents/roles/a.md",
         ".codex/agents/a.toml wijst niet naar .agents/roles/a.md",
     ]
+wow
+
+such test_docs_eerste_namen_meerdere_stammen:
+    such regels = ["| `rekeningen_h`, `rekeningen_v` | Pagina |", "| `html` | Builders |", "| `a` en `b` | Proza |", "| Tekst | `c` |"]
+    amaze eerste_namen(regels) == ["rekeningen_h", "rekeningen_v", "html"]
 wow
 
 such test_docs_paden_en_tekst_regels:

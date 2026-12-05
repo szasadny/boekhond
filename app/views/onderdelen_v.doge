@@ -1,0 +1,30 @@
+so "../../web/html.doge"
+
+such fout much bericht:
+    return html.el("p", bericht, {"class": "fout"})
+wow
+
+such met_leeg much opties, label:
+    return [["", label]] + opties
+wow
+
+such btw_legenda much regels:
+    such tabel = html.tabel(["Btw-code", "Betekenis"], [[r["label"], r["uitleg"]] for r in regels])
+    return html.el("details", [html.el("summary", "Wat betekenen de btw-codes?"), tabel], {"class": "legenda"})
+wow
+
+such bevestig_formulier much actie, knop_tekst:
+    return html.formulier(actie, "post", [html.verborgen("bevestig", "ja"), html.knop(knop_tekst)])
+wow
+
+# Zonder JS opent de modal via Invoker Commands; de POST draagt bevestig=ja.
+such bevestig much id, titel, tekst, actie, knop_tekst:
+    return html.dialoog(id, titel, [html.el("p", tekst), bevestig_formulier(actie, knop_tekst)], "Annuleren")
+wow
+
+# Dezelfde vraag als volle pagina, voor een POST zonder bevestig=ja.
+such bevestig_inhoud much titel, tekst, actie, knop_tekst, terug:
+    such annuleer = html.el("p", html.link(terug, "Annuleren"))
+    return [html.el("h1", titel), "\n", html.el("p", tekst), "\n", bevestig_formulier(actie, knop_tekst), "\n", annuleer]
+wow
+wow

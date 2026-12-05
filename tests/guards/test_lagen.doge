@@ -207,6 +207,23 @@ such test_lagen_gedeelde_handler_helpers:
     amaze not mag("web", "app/handlers/antwoord_h.doge")
 wow
 
+such test_lagen_views:
+    for doel in ["web/html.doge", "app/core/paden.doge", "lib/geld.doge", "app/views/layout_v.doge", "stdlib:hunt"]:
+        amaze mag("views", doel), doel
+    for doel in ["app/services/rekeningen.doge", "app/store/store.doge", "app/store/collectie.doge", "web/forms.doge", "web/http.doge", "app/handlers/invoer_h.doge"]:
+        amaze not mag("views", doel), doel
+    amaze mag("handlers", "app/views/rekeningen_v.doge")
+    amaze not mag("services", "app/views/rekeningen_v.doge")
+    such gevonden = {}
+    suffix_fouten(["app/views/layout_v.doge", "app/views/kaal.doge", "tests/test_x_v.doge", "app/services/x_v.doge", "app/handlers/x_v.doge"], gevonden)
+    amaze gevonden == {
+        "app/views/kaal.doge": ["suffix ontbreekt"],
+        "tests/test_x_v.doge": ["suffix verboden"],
+        "app/services/x_v.doge": ["suffix verboden"],
+        "app/handlers/x_v.doge": ["suffix ontbreekt"],
+    }
+wow
+
 such test_lagen_alias:
     such gevonden = {}
     alias_fouten("lib/x.doge", ["so nerd aka n", "so \"../web/html.doge\" aka h", "so fetch"], gevonden)

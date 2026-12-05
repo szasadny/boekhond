@@ -1,0 +1,38 @@
+so "../app/views/onderdelen_v.doge"
+so "../web/html.doge"
+
+such test_fout_escapet:
+    amaze str(onderdelen_v.fout("<b>mis</b>")) == "<p class=\"fout\">&lt;b&gt;mis&lt;/b&gt;</p>"
+wow
+
+such test_met_leeg_zet_lege_optie_voorop:
+    such opties = [["a", "A"]]
+    amaze onderdelen_v.met_leeg(opties, "(geen)") == [["", "(geen)"], ["a", "A"]]
+    amaze opties == [["a", "A"]]
+    amaze onderdelen_v.met_leeg([], "x") == [["", "x"]]
+wow
+
+such test_btw_legenda:
+    such l = str(onderdelen_v.btw_legenda([{"code": "c", "label": "Omzet <21%>", "uitleg": "Rubriek 1a."}]))
+    amaze l.starts_with("<details class=\"legenda\"><summary>Wat betekenen de btw-codes?</summary><table>")
+    amaze ("<th scope=\"col\">Btw-code</th><th scope=\"col\">Betekenis</th>" in l)
+    amaze ("<td>Omzet &lt;21%&gt;</td><td>Rubriek 1a.</td>" in l)
+wow
+
+such test_bevestig_dialoog_post_met_bevestig_ja:
+    such d = str(onderdelen_v.bevestig("weg-1", "Weg?", "Echt <weg>?", "/rekeningen/1/deactiveer", "Ja, weg"))
+    amaze d.starts_with("<dialog id=\"weg-1\" aria-labelledby=\"weg-1-titel\"><h1 id=\"weg-1-titel\">Weg?</h1>")
+    amaze ("<p>Echt &lt;weg&gt;?</p>" in d)
+    amaze ("<form action=\"/rekeningen/1/deactiveer\" method=\"post\">" in d)
+    amaze ("<input type=\"hidden\" name=\"bevestig\" value=\"ja\"><button type=\"submit\">Ja, weg</button>" in d)
+    amaze ("commandfor=\"weg-1\" command=\"close\" autofocus>Annuleren</button></dialog>" in d)
+wow
+
+such test_bevestig_inhoud_zonder_js:
+    such p = str(html.samen(onderdelen_v.bevestig_inhoud("Weg?", "Echt?", "/rekeningen/1/deactiveer", "Ja, weg", "/rekeningen")))
+    amaze p.starts_with("<h1>Weg?</h1>\n<p>Echt?</p>\n<form action=\"/rekeningen/1/deactiveer\" method=\"post\">")
+    amaze ("name=\"bevestig\" value=\"ja\"" in p)
+    amaze ("<a href=\"/rekeningen\">Annuleren</a>" in p)
+    amaze "<dialog" not in p
+wow
+wow

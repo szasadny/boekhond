@@ -1,6 +1,7 @@
 so "../app/handlers/antwoord_h.doge"
 so "../app/services/aangifte.doge"
 so "../lib/fouten.doge"
+so "../web/html.doge"
 so fixtures
 so fakes
 
@@ -41,13 +42,26 @@ such test_formulierfout_geeft_andere_fout_door:
     amaze err.message == "intern"
 wow
 
-such test_fout_antwoord_tekst_en_status:
+such test_fout_antwoord_html_pagina_en_status:
     for g in GEVALLEN:
-        such r = antwoord_h.fout_antwoord(g[0]("melding"))
+        such r = antwoord_h.fout_antwoord(g[0]("melding <b>"))
         amaze r["status"] == g[1]
-        amaze r["body"] == "melding"
-        amaze r["headers"]["Content-Type"].starts_with("text/plain")
+        amaze r["headers"]["Content-Type"].starts_with("text/html")
+        amaze r["body"].starts_with("<!DOCTYPE html>")
+        amaze ("<p class=\"fout\">melding &lt;b&gt;</p>" in r["body"])
+        amaze "<b>" not in r["body"]
+    amaze ("<h1>Niet gevonden</h1>" in antwoord_h.fout_antwoord(fouten.NietGevonden("x"))["body"])
     amaze antwoord_h.fout_antwoord(KeyError("geheim")) == none
+wow
+
+such test_html_rendert_doc_met_status:
+    such r = antwoord_h.html(html.el("p", "<x>"))
+    amaze r["status"] == 200
+    amaze r["body"] == "<p>&lt;x&gt;</p>"
+    amaze r["headers"]["Content-Type"].starts_with("text/html")
+    amaze antwoord_h.html(html.el("p", "x"), 409)["status"] == 409
+    such f = antwoord_h.formulierfout(fouten.Conflict("bezet"), much err: html.el("p", err.message))
+    amaze f["status"] == 409 and f["body"] == "<p>bezet</p>"
 wow
 
 # Hand-check: jaarbereik bij vandaag 2026 zonder posten is 2025 t/m 2027.
@@ -58,7 +72,7 @@ such test_fout_antwoord_jaar_buiten_bereik:
     wow
     such r = antwoord_h.fout_antwoord(fixtures.vang(buiten_bereik))
     amaze r["status"] == 400
-    amaze r["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    amaze ("<p class=\"fout\">ongeldig jaar 2028, kies 2025 t/m 2027</p>" in r["body"])
     fixtures.schoon(NAAM)
 wow
 

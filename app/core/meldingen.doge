@@ -12,7 +12,6 @@ so POST_ZONDER_BEDRAG = "een journaalpost moet een bedrag groter dan nul hebben"
 so KIES_KOSTENREKENING = "kies een kostenrekening"
 so PRIVEGEBRUIK_ALLEEN_IN_Q4 = "privégebruik-correctie hoort in Q4 (laatste aangifte van het jaar)"
 so GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF = "grondslag privégebruik moet groter zijn dan 0"
-so EEN_POST_GEBOEKT = "1 post geboekt"
 so GEEN_MULTIPART_UPLOAD = "geen multipart-upload"
 so KIES_BESTAND = "kies een bestand"
 so LEEG_BESTAND = "leeg bestand"
@@ -35,6 +34,8 @@ so GEEN_EXPORTBESTAND = "geen exportbestand geüpload"
 so INSTANCE_NIET_LEEG = "deze instance heeft al een administratie; importeren kan alleen op een lege instance"
 so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
 so INTERNE_FOUT = "interne fout"
+so GEEN_OPTIE = "(geen)"
+so KIES_KOSTENREKENING_OPTIE = "(kies kostenrekening)"
 
 such onbekende_btw_code much code:
     return "onbekende btw-code: {code}"
@@ -122,10 +123,6 @@ wow
 
 such prive_als_tegenrekening much nummer:
     return "kies een tegenrekening, niet de privérekening {nummer} zelf"
-wow
-
-such posten_geboekt much n:
-    return "{n} posten geboekt"
 wow
 
 such en_geweigerd much n:
@@ -300,4 +297,23 @@ such onbekende_activeringssoort much soort:
     return "onbekende soort om te (de)activeren: {soort}"
 wow
 
+such boek_samenvatting much geboekt, geweigerd:
+    such uit = "1 post geboekt" if geboekt == 1 else "{geboekt} posten geboekt"
+    if geweigerd > 0:
+        uit += en_geweigerd(geweigerd)
+    return uit + "."
+wow
+
+such standaard_btw much label:
+    return " (standaard: {label})"
+wow
+
+such fouttitel much status:
+    return {404: "Niet gevonden", 409: "Niet mogelijk", 502: "Externe dienst niet bereikbaar"}.get(status, "Ongeldige invoer")
+wow
+
+such rekening_deactiveren_vraag much nummer, naam:
+    such vraag = "Rekening {nummer} {naam} deactiveren?"
+    return vraag + " Daarna kun je er niet meer op boeken. Bestaande boekingen blijven staan en je kunt de rekening later weer activeren."
+wow
 wow

@@ -42,7 +42,6 @@ declare -A AFWIJKENDE_STATUS=(
 ONBEKENDE_IDS=(
     /journaal/rook-onbekend
     /bijlagen/rook-onbekend
-    /rekeningen/rook-onbekend/deactiveer
     /terugkerend/rook-onbekend/deactiveer
 )
 
@@ -158,6 +157,7 @@ verwacht "HEAD /" 200 "$(status -I "$base/")"
 for route in "${ONBEKENDE_IDS[@]}"; do
     verwacht "GET $route" 404 "$(status "$base$route")"
 done
+verwacht "POST /rekeningen/rook-onbekend/deactiveer" 404 "$(status -X POST "${POST_KOPPEN[@]}" "$base/rekeningen/rook-onbekend/deactiveer")"
 
 verwacht "POST /internal/run-recurring zonder token" 403 "$(status -X POST "$base/internal/run-recurring")"
 
@@ -289,8 +289,9 @@ flow_rekeningen() {
     stap "POST /rekeningen" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
     stap_bevat "nieuwe rekening niet actief in /rekeningen" "action=\"$deact\"" "$(body)" || return 1
-    vraag "$base" "$deact"
-    stap "GET $deact" 200 "$antwoord" || return 1
+    stap_bevat "rekening zonder bevestigdialoog in /rekeningen" "commandfor=\"deactiveer-$ROOK_REKENING\" command=\"show-modal\"" "$(body)" || return 1
+    post "$base" "$deact"
+    stap "POST $deact zonder bevestig" 200 "$antwoord" || return 1
     stap_bevat "bevestigpagina mist bevestig=ja" 'name="bevestig" value="ja"' "$(body)" || return 1
     post "$base" "$deact" -d bevestig=ja
     stap "POST $deact met bevestig=ja" 303 "$antwoord" || return 1

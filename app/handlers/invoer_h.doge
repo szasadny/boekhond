@@ -60,15 +60,24 @@ such bevestigd much req:
     return forms.enkel(velden(req), "bevestig", "") == "ja"
 wow
 
+such waarden much velden:
+    return {k: velden[k][0] for k in velden.keys() if len(velden[k]) > 0}
+wow
+
+# De veldnaam in de fout laat het formulier het veld markeren.
 such bedrag much velden, naam:
-    return geld.parse(forms.enkel(velden, naam, ""))
+    pls
+        return geld.parse(forms.enkel(velden, naam, ""))
+    oh no err!
+        if not isa(err, fouten.Ongeldig):
+            bonk err
+        bonk fouten.Ongeldig(err.message, veld = naam)
 wow
 
 such bedrag_of_none much velden, naam:
-    such tekst = forms.enkel(velden, naam, "")
-    if tekst == "":
+    if forms.enkel(velden, naam, "") == "":
         return none
-    return geld.parse(tekst)
+    return bedrag(velden, naam)
 wow
 
 # Herhaalde velden als één velden-Dict per rij; het aantal rijen volgt het eerste veld.

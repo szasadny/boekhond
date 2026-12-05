@@ -1,4 +1,6 @@
 so "../web/html.doge"
+so "../lib/fouten.doge"
+so fixtures
 
 so ASSETS = {"css": "/static/style.css", "js": "/static/js/boekhond.js", "icoon": "/static/favicon.svg"}
 
@@ -16,28 +18,28 @@ such test_escape_quotes:
 wow
 
 such test_link_escaped:
-    such l = html.link("/x?a=1&b=2", "<b>klik</b>")
+    such l = html.oud_link("/x?a=1&b=2", "<b>klik</b>")
     amaze ("href=\"/x?a=1&amp;b=2\"" in l)
     amaze ("&lt;b&gt;klik&lt;/b&gt;" in l)
     amaze "<b>" not in l
 wow
 
 such test_tabel_cellen_escaped:
-    such t = html.tabel(["Naam"], [["<b>kabosu</b>"]])
+    such t = html.oud_tabel(["Naam"], [["<b>kabosu</b>"]])
     amaze ("<th>Naam</th>" in t)
     amaze ("&lt;b&gt;kabosu&lt;/b&gt;" in t)
     amaze "<b>kabosu" not in t
 wow
 
 such test_pagina_bevat_titel_en_body:
-    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
+    such p = str(html.pagina("Overzicht", html.el("p", "hoi"), ASSETS))
     amaze ("<!DOCTYPE html>" in p)
     amaze ("<title>Overzicht · Boekhond</title>" in p)
     amaze ("<p>hoi</p>" in p)
 wow
 
 such test_pagina_head:
-    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
+    such p = str(html.pagina("Overzicht", html.el("p", "hoi"), ASSETS))
     amaze ("<html lang=\"nl\">" in p)
     amaze ("<meta charset=\"utf-8\">" in p)
     amaze ("<meta name=\"color-scheme\" content=\"light dark\">" in p)
@@ -45,50 +47,50 @@ such test_pagina_head:
     amaze ("<link rel=\"icon\" href=\"/static/favicon.svg\">" in p)
     amaze ("<link rel=\"stylesheet\" href=\"/static/style.css\">" in p)
     amaze ("<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">" in p)
-    amaze ("<title>&lt;b&gt; · Boekhond</title>" in html.pagina("<b>", "", ASSETS))
+    amaze ("<title>&lt;b&gt; · Boekhond</title>" in str(html.pagina("<b>", "", ASSETS)))
 wow
 
 such test_layout_skip_link_eerst_en_main_doel:
-    such p = html.layout("Journaal", "<nav><a href=\"/\">Overzicht</a></nav>", "<p>hoi</p>", ASSETS, "breed")
+    such p = str(html.layout("Journaal", html.el("nav", html.link("/", "Overzicht")), html.el("p", "hoi"), ASSETS, "breed"))
     such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
     amaze (("<body>\n" + skip + "\n<header>") in p)
     amaze ("<main id=\"inhoud\" class=\"breed\">" in p)
 wow
 
 such test_pagina_zet_skip_link_voor_de_inhoud:
-    such p = html.pagina("Aangifte", "<main id=\"inhoud\">\n<p>print</p>\n</main>", ASSETS)
+    such p = str(html.pagina("Aangifte", html.el("main", ["\n", html.el("p", "print"), "\n"], {"id": "inhoud"}), ASSETS))
     amaze ("<body>\n<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">" in p)
 wow
 
 such test_pagina_laadt_deferred_script:
-    such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
+    such p = str(html.pagina("Overzicht", html.el("p", "hoi"), ASSETS))
     amaze ("<script src=\"/static/js/boekhond.js\" defer></script>" in p)
     amaze ("boekhond.js\" defer></script>\n</body>" in p)
 wow
 
 such test_formulier_en_veld:
-    such v = html.veld("bedrag", "Bedrag", "text", "12,50")
-    such f = html.formulier("/kosten", "post", [v])
+    such v = html.oud_veld("bedrag", "Bedrag", "text", "12,50")
+    such f = html.oud_formulier("/kosten", "post", [v])
     amaze ("<form action=\"/kosten\" method=\"post\">" in f)
     amaze ("name=\"bedrag\"" in f)
     amaze ("value=\"12,50\"" in f)
 wow
 
 such test_bestand_veld:
-    such b = html.bestand("bewijs", "Inkoopbewijs", ".pdf,.png")
+    such b = html.oud_bestand("bewijs", "Inkoopbewijs", ".pdf,.png")
     amaze ("<label>Inkoopbewijs<input type=\"file\" name=\"bewijs\"" in b)
     amaze ("accept=\".pdf,.png\"" in b)
 wow
 
 such test_formulier_enctype:
-    such f = html.formulier("/upload", "post", [html.bestand("bewijs", "Bewijs")], "multipart/form-data")
+    such f = html.oud_formulier("/upload", "post", [html.oud_bestand("bewijs", "Bewijs")], "multipart/form-data")
     amaze ("method=\"post\" enctype=\"multipart/form-data\"" in f)
-    such g = html.formulier("/x", "post", [])
+    such g = html.oud_formulier("/x", "post", [])
     amaze ("<form action=\"/x\" method=\"post\">" in g)
 wow
 
 such test_select_gekozen_en_escaped:
-    such s = html.select("btw_code", [["hoog_21", "21%"], ["geen_btw", "<geen>"]], "geen_btw")
+    such s = html.oud_select("btw_code", [["hoog_21", "21%"], ["geen_btw", "<geen>"]], "geen_btw")
     amaze ("<select name=\"btw_code\">" in s)
     amaze ("<option value=\"hoog_21\">21%</option>" in s)
     amaze ("<option value=\"geen_btw\" selected>&lt;geen&gt;</option>" in s)
@@ -96,45 +98,241 @@ such test_select_gekozen_en_escaped:
 wow
 
 such test_link_klasse:
-    such a = html.link("/journaal", "Journaal", "actief")
+    such a = html.oud_link("/journaal", "Journaal", "actief")
     amaze ("<a href=\"/journaal\" class=\"actief\">Journaal</a>" in a)
-    such b = html.link("/x", "y")
+    such b = html.oud_link("/x", "y")
     amaze b == "<a href=\"/x\">y</a>"
 wow
 
 such test_tabel_rechts_uitlijning:
-    such t = html.tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1])
+    such t = html.oud_tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1])
     amaze ("<th class=\"num\">Bedrag</th>" in t)
     amaze ("<td class=\"num\">12,50</td>" in t)
     amaze ("<th>Naam</th>" in t)
     amaze ("<td>kabosu</td>" in t)
-    such u = html.tabel(["Naam"], [["kabosu"]])
+    such u = html.oud_tabel(["Naam"], [["kabosu"]])
     amaze "class=\"num\"" not in u
 wow
 
 such test_tabel_voet:
-    such t = html.tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1], ["<Totaal>", "12,50"])
+    such t = html.oud_tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1], ["<Totaal>", "12,50"])
     amaze ("<tfoot><tr><td>&lt;Totaal&gt;</td><td class=\"num\">12,50</td></tr></tfoot>" in t)
-    such u = html.tabel(["Naam"], [["kabosu"]])
+    such u = html.oud_tabel(["Naam"], [["kabosu"]])
     amaze "<tfoot>" not in u
 wow
 
 such test_staafgrafiek:
-    such g = html.staafgrafiek("Omzet", [["jan", 100, "1.000", ""], ["feb", 50, "500", "negatief"]])
+    such g = html.oud_staafgrafiek("Omzet", [["jan", 100, "1.000", ""], ["feb", 50, "500", "negatief"]])
     amaze ("<figure class=\"grafiek\">" in g)
     amaze ("<figcaption>Omzet</figcaption>" in g)
     amaze ("width=\"100%\"" in g)
     amaze "style=" not in g
     amaze ("class=\"balk negatief\"" in g)
     amaze ("jan" in g)
-    such x = html.staafgrafiek("t", [["<b>", 10, "v", ""]])
+    such x = html.oud_staafgrafiek("t", [["<b>", 10, "v", ""]])
     amaze ("&lt;b&gt;" in x)
-    such leeg = html.staafgrafiek("Leeg", [])
+    such leeg = html.oud_staafgrafiek("Leeg", [])
     amaze ("<figure class=\"grafiek\">" in leeg)
 wow
 such test_tabel_regio:
-    such r = html.tabel_regio("Btw <per> post", "<table></table>")
+    such r = html.oud_tabel_regio("Btw <per> post", "<table></table>")
     amaze ("tabindex=\"0\" role=\"region\" aria-label=\"Btw &lt;per&gt; post\"" in r)
     amaze ("<table></table></div>" in r)
+wow
+such weigert much f, klasse:
+    such err = fixtures.vang(f)
+    return err != none and isa(err, klasse)
+wow
+
+such test_html_str_en_interpolatie_geven_markup:
+    such h = html.el("p", "hoi")
+    amaze str(h) == "<p>hoi</p>"
+    amaze "x{h}y" == "x<p>hoi</p>y"
+wow
+
+such test_el_escapet_tekst_int_en_decimal:
+    amaze str(html.el("p", "<b>&'\"")) == "<p>&lt;b&gt;&amp;&#39;&quot;</p>"
+    amaze str(html.el("td", 42)) == "<td>42</td>"
+    amaze str(html.el("td", dec("12.50"))) == "<td>12.50</td>"
+wow
+
+such test_el_html_gaat_rauw_en_lijsten_worden_platgeslagen:
+    such b = html.el("strong", "x")
+    amaze str(html.el("p", ["<", b, ["&", [html.el("em", "y")]], none])) == "<p>&lt;<strong>x</strong>&amp;<em>y</em></p>"
+    amaze str(html.samen(["a", html.el("code", "b"), "<c>"])) == "a<code>b</code>&lt;c&gt;"
+    amaze str(html.samen([])) == ""
+    amaze str(html.el("p")) == "<p></p>"
+wow
+
+such test_el_weigert_float_bool_dict_en_functie:
+    for w in [1.5, true, {"a": 1}, much x: x]:
+        amaze weigert(much: html.el("p", w), TypeError), str(type(w))
+        amaze weigert(much: html.el("p", [w]), TypeError), str(type(w))
+        if w != true:
+            amaze weigert(much: html.el("p", "x", {"title": w}), TypeError), str(type(w))
+wow
+
+such test_el_tag_allow_list:
+    for t in ["style", "iframe", "object", "embed", "base", "img", "Script", "P", "x"]:
+        amaze weigert(much: html.el(t, "x"), ValueError), t
+    for t in ["div", "dialog", "svg", "rect", "caption", "output", "datalist", "optgroup", "time", "abbr"]:
+        amaze str(html.el(t)) == "<{t}></{t}>"
+wow
+
+such test_el_script_alleen_leeg_met_src:
+    amaze str(html.el("script", none, {"src": "/static/js/a.js", "defer": true})) == "<script src=\"/static/js/a.js\" defer></script>"
+    amaze weigert(much: html.el("script", "alert(1)", {"src": "/a.js"}), ValueError)
+    amaze weigert(much: html.el("script"), ValueError)
+    amaze weigert(much: html.el("script", html.el("p"), {"src": "/a.js"}), ValueError)
+wow
+
+such test_el_lege_tags_zonder_sluittag:
+    amaze str(html.el("input", none, {"name": "x"})) == "<input name=\"x\">"
+    amaze str(html.el("meta", none, {"charset": "utf-8"})) == "<meta charset=\"utf-8\">"
+    amaze str(html.el("link", none, {"rel": "icon", "href": "/f.svg"})) == "<link rel=\"icon\" href=\"/f.svg\">"
+    amaze weigert(much: html.el("input", "x"), ValueError)
+wow
+
+such test_el_attribuutnamen:
+    for n in ["onclick", "onload", "style", "http-equiv", "srcdoc", "Class", "data_x", "1a", "a b", "x\"y", "", "-x"]:
+        amaze weigert(much: html.el("p", "x", {n: "1"}), ValueError), n
+    amaze str(html.el("p", "x", {"data-id": "7", "aria-label": "a"})) == "<p data-id=\"7\" aria-label=\"a\">x</p>"
+wow
+
+such test_el_attribuutwaarden_escaped_kaal_of_weg:
+    amaze str(html.el("p", none, {"title": "\"><script>"})) == "<p title=\"&quot;&gt;&lt;script&gt;\"></p>"
+    amaze str(html.el("input", none, {"required": true, "disabled": false, "value": none})) == "<input required>"
+    amaze str(html.el("td", none, {"colspan": 2})) == "<td colspan=\"2\"></td>"
+    amaze str(html.el("span", none, {"title": dec("1.10")})) == "<span title=\"1.10\"></span>"
+wow
+
+such test_el_attribuutvolgorde_is_invoegvolgorde:
+    amaze str(html.el("a", "x", {"href": "/a", "class": "k", "id": "i"})) == "<a href=\"/a\" class=\"k\" id=\"i\">x</a>"
+    amaze str(html.el("a", "x", {"id": "i", "class": "k", "href": "/a"})) == "<a id=\"i\" class=\"k\" href=\"/a\">x</a>"
+wow
+
+such test_el_url_alleen_lokaal:
+    for u in ["/journaal", "/", "?j=2026&kw=1", "#inhoud", "/a/b?c=d#e"]:
+        amaze ("href=\"" in str(html.el("a", "x", {"href": u}))), u
+    for naam in ["href", "action", "src", "formaction"]:
+        for u in ["https://x.nl", "javascript:alert(1)", "//x.nl", "/\\x.nl", "/\t/x.nl", "/a\nb", "", " /a", "data:text/html,x"]:
+            amaze weigert(much: html.el("a", "x", {naam: u}), ValueError), "{naam}={u}"
+    amaze weigert(much: html.el("a", "x", {"href": 1}), ValueError)
+    amaze str(html.link("/x?a=1&b=2", "y")) == "<a href=\"/x?a=1&amp;b=2\">y</a>"
+wow
+
+such test_link_en_knop:
+    amaze str(html.link("/journaal", "<b>", {"class": "actief"})) == "<a href=\"/journaal\" class=\"actief\">&lt;b&gt;</a>"
+    amaze str(html.knop("Boeken")) == "<button type=\"submit\">Boeken</button>"
+    amaze str(html.knop("Toon", "button", {"name": "actie", "value": "x"})) == "<button type=\"button\" name=\"actie\" value=\"x\">Toon</button>"
+    amaze weigert(much: html.knop("x", "menu"), ValueError)
+wow
+
+such test_veld_label_for_en_id:
+    such v = str(html.veld("bedrag", "Bedrag <excl>", waarde = "12,50"))
+    amaze v == "<label for=\"veld-bedrag\">Bedrag &lt;excl&gt;<input id=\"veld-bedrag\" name=\"bedrag\" type=\"text\" value=\"12,50\"></label>"
+    such w = str(html.veld("datum", "Datum", "date", attrs = {"id": "eigen", "required": true}))
+    amaze ("<label for=\"eigen\">" in w)
+    amaze ("<input id=\"eigen\" name=\"datum\" type=\"date\" value=\"\" required>" in w)
+wow
+
+such test_veld_met_fout_op_dit_veld:
+    such f = fouten.Ongeldig("Bedrag ontbreekt", "bedrag")
+    such v = str(html.veld("bedrag", "Bedrag", fout = f))
+    amaze ("<input id=\"veld-bedrag\" name=\"bedrag\" type=\"text\" value=\"\" aria-invalid=\"true\" aria-describedby=\"formulierfout\">" in v)
+    such ander = str(html.veld("datum", "Datum", fout = f))
+    amaze "aria-invalid" not in ander
+    amaze "aria-describedby" not in str(html.veld("x", "X", fout = fouten.Ongeldig("Kapot")))
+    amaze weigert(much: html.veld("x", "X", fout = "kapot"), TypeError)
+wow
+
+such test_keuze_label_opties_en_fout:
+    such f = fouten.Ongeldig("Kies een code", "btw_code")
+    such k = str(html.keuze("btw_code", "Btw", [["hoog_21", "21%"], ["geen", "<geen>"]], "geen", fout = f))
+    amaze ("<label for=\"veld-btw_code\">Btw<select id=\"veld-btw_code\" name=\"btw_code\" aria-invalid=\"true\" aria-describedby=\"formulierfout\">" in k)
+    amaze ("<option value=\"hoog_21\">21%</option>" in k)
+    amaze ("<option value=\"geen\" selected>&lt;geen&gt;</option></select></label>" in k)
+wow
+
+such test_bestand:
+    such b = str(html.bestand("bewijs", "Inkoopbewijs", ".pdf,.png", true))
+    amaze b == "<label>Inkoopbewijs<input type=\"file\" name=\"bewijs\" accept=\".pdf,.png\" required></label>"
+    amaze str(html.bestand("b", "B")) == "<label>B<input type=\"file\" name=\"b\"></label>"
+wow
+
+such test_formulier_zonder_fout:
+    such f = str(html.formulier("/kosten", "post", html.veld("bedrag", "Bedrag"), attrs = {"enctype": "multipart/form-data"}))
+    amaze f.starts_with("<form action=\"/kosten\" method=\"post\" enctype=\"multipart/form-data\">\n<label for=\"veld-bedrag\">")
+    amaze f.ends_with("</label>\n</form>")
+    amaze "role=\"alert\"" not in f
+    amaze weigert(much: html.formulier("/x", "dialog", []), ValueError)
+    amaze weigert(much: html.formulier("https://x.nl", "post", []), ValueError)
+wow
+
+such test_formulier_foutsamenvatting_voor_de_velden:
+    such f = fouten.Ongeldig("Bedrag <ontbreekt>", "bedrag")
+    such h = str(html.formulier("/kosten", "post", html.veld("bedrag", "Bedrag", fout = f), fout = f))
+    such samenvatting = "<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-bedrag\">Bedrag &lt;ontbreekt&gt;</a></p>"
+    amaze h.starts_with("<form action=\"/kosten\" method=\"post\">\n" + samenvatting + "\n<label")
+    amaze ("aria-describedby=\"formulierfout\"" in h)
+    such zonder_veld = str(html.formulier("/x", "post", [], fout = fouten.Conflict("Al ingediend")))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">Al ingediend</p>" in zonder_veld)
+    amaze weigert(much: html.formulier("/x", "post", [], fout = "kapot"), TypeError)
+wow
+
+such test_tabel_caption_thead_scope_en_num:
+    such t = str(html.tabel(["Naam", "Bedrag"], [["<b>", "12,50"]], [1], bijschrift = "Posten"))
+    amaze ("<caption>Posten</caption>" in t)
+    amaze ("<thead><tr><th scope=\"col\">Naam</th><th scope=\"col\" class=\"num\">Bedrag</th></tr></thead>" in t)
+    amaze ("<tbody><tr><td>&lt;b&gt;</td><td class=\"num\">12,50</td></tr></tbody>" in t)
+    amaze "<caption>" not in str(html.tabel(["Naam"], []))
+    amaze "<tfoot>" not in t
+wow
+
+such test_tabel_cellen_html_rauw_en_voet:
+    such t = str(html.tabel(["Post", "Bedrag"], [[html.link("/journaal/j-1", "j-1"), dec("1.10")]], [1], ["<Totaal>", 2]))
+    amaze ("<td><a href=\"/journaal/j-1\">j-1</a></td><td class=\"num\">1.10</td>" in t)
+    amaze ("<tfoot><tr><td>&lt;Totaal&gt;</td><td class=\"num\">2</td></tr></tfoot>" in t)
+    amaze weigert(much: html.tabel(["x"], [[1.5]]), TypeError)
+wow
+
+such test_tabel_regio_vraagt_html:
+    such r = str(html.tabel_regio("Btw <per> post", html.tabel(["a"], [])))
+    amaze r.starts_with("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Btw &lt;per&gt; post\"><table>")
+    amaze ("&lt;table&gt;" in str(html.tabel_regio("x", "<table>")))
+wow
+
+such test_dialoog_en_opener:
+    such d = str(html.dialoog("nieuw", "Nieuwe <rekening>", html.el("p", "inhoud"), "Sluiten"))
+    amaze d.starts_with("<dialog id=\"nieuw\" aria-labelledby=\"nieuw-titel\"><h1 id=\"nieuw-titel\">Nieuwe &lt;rekening&gt;</h1><p>inhoud</p>")
+    amaze d.ends_with("<button type=\"button\" commandfor=\"nieuw\" command=\"close\" autofocus>Sluiten</button></dialog>")
+    amaze "role=" not in d
+    amaze "aria-modal" not in d
+    amaze str(html.opener("nieuw", "Toevoegen")) == "<button type=\"button\" commandfor=\"nieuw\" command=\"show-modal\">Toevoegen</button>"
+wow
+
+such test_verborgen:
+    amaze str(html.verborgen("bevestig", "ja")) == "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
+    amaze str(html.verborgen("id", "\"><b>")) == "<input type=\"hidden\" name=\"id\" value=\"&quot;&gt;&lt;b&gt;\">"
+wow
+
+such test_staafgrafiek_pct_gevalideerd:
+    such g = str(html.staafgrafiek("Omzet", [["<jan>", 100, "1.000", "negatief"]]))
+    amaze g.starts_with("<figure class=\"grafiek\"><figcaption>Omzet</figcaption><div class=\"balk-rij\">")
+    amaze ("<rect class=\"balk negatief\" width=\"100%\" height=\"100%\" rx=\"3\"></rect>" in g)
+    amaze ("&lt;jan&gt;" in g)
+    amaze "style=" not in g
+    for pct in [-1, 101, 1.5, "50", true, dec("50")]:
+        amaze weigert(much: html.staafgrafiek("t", [["a", pct, "v", ""]]), ValueError), str(pct)
+wow
+
+such test_layout_nieuw_gelijk_aan_oud_html:
+    such nav = html.el("nav", html.link("/", "Overzicht"))
+    such nieuw = str(html.layout("Journaal", nav, html.el("p", "hoi"), ASSETS, "breed"))
+    amaze nieuw == str(html.layout("Journaal", html.oud_html(str(nav)), html.oud_html("<p>hoi</p>"), ASSETS, "breed"))
+    amaze isa(html.oud_html("<p>"), html.Html)
+    amaze ("<title>&lt;b&gt; · Boekhond</title>" in str(html.pagina("<b>", "", ASSETS)))
+    amaze ("<p>&lt;b&gt;</p>" in str(html.pagina("t", html.el("p", "<b>"), ASSETS)))
+    amaze ("\n&lt;p&gt;\n" in str(html.pagina("t", "<p>", ASSETS)))
 wow
 wow

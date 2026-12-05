@@ -1,4 +1,5 @@
 so "../app/handlers/invoer_h.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_bijlagen
@@ -88,6 +89,26 @@ such test_bedrag_en_bedrag_of_none:
         invoer_h.bedrag_of_none(v, "d")
     wow
     amaze fixtures.fout_van(lees_spatie) == "bedrag ontbreekt"
+wow
+
+such test_bedrag_fout_draagt_veldnaam:
+    such v = {"bedrag_ex": ["abc"], "leeg": [""]}
+    for naam in ["bedrag_ex", "leeg"]:
+        such lees:
+            invoer_h.bedrag(v, naam)
+        wow
+        such err = fixtures.vang(lees)
+        amaze isa(err, fouten.Ongeldig), naam
+        amaze err.veld == naam, naam
+    such lees_of_none:
+        invoer_h.bedrag_of_none(v, "bedrag_ex")
+    wow
+    amaze fixtures.vang(lees_of_none).veld == "bedrag_ex"
+wow
+
+such test_waarden_eerste_waarde_per_veld:
+    amaze invoer_h.waarden({"a": ["1", "2"], "b": [""], "c": []}) == {"a": "1", "b": ""}
+    amaze invoer_h.waarden({}) == {}
 wow
 
 # Het eerste veld bepaalt het aantal rijen; een kortere kolom laat het veld weg.

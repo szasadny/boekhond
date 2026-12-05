@@ -88,7 +88,7 @@ such test_dien_in_handler_ongeldig_kwartaal_400:
     such j = datum.jaar(datum.vandaag()) - 1
     such resp = fixtures.bedien(aangifte_h.dien_in, fixtures.post(s, "/aangifte/dien-in", "j={j}&kw=5"))
     amaze resp["status"] == 400
-    amaze resp["body"] == "ongeldig kwartaal 5, kies 1 t/m 4"
+    amaze ("<p class=\"fout\">ongeldig kwartaal 5, kies 1 t/m 4</p>" in resp["body"])
     amaze len(tijdvak.alle(s)) == 0
     fixtures.schoon("aangifte_handler")
 wow
@@ -105,7 +105,7 @@ such test_get_paginas_vallen_terug_op_standaard_tijdvak:
     amaze ("<h1>Aangifte doen Q4-2025</h1>" in aangifte_h.doen_pagina(fixtures.get(s, "/aangifte/doen", "tv=2025-4"))["body"])
     such buiten = fixtures.bedien(aangifte_h.pagina, fixtures.get(s, "/aangifte", "tv=2028-1"))
     amaze buiten["status"] == 400
-    amaze buiten["body"] == "ongeldig jaar 2028, kies 2025 t/m 2027"
+    amaze ("<p class=\"fout\">ongeldig jaar 2028, kies 2025 t/m 2027</p>" in buiten["body"])
     fixtures.schoon("aangifte_handler")
 wow
 
@@ -120,7 +120,7 @@ such test_post_tijdvak_strikt:
     ]
     for r in gevallen:
         amaze r["status"] == 400
-    amaze gevallen[0]["body"] == "ongeldig kwartaal 7, kies 1 t/m 4"
+    amaze ("<p class=\"fout\">ongeldig kwartaal 7, kies 1 t/m 4</p>" in gevallen[0]["body"])
     amaze len(tijdvak.alle(s)) == 0
     amaze len(journaal.alle(s)) == 0
     fixtures.schoon("aangifte_handler")

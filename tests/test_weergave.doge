@@ -17,15 +17,20 @@ such test_btw_legenda_alle:
     amaze ("Geen btw" in h)
 wow
 
-such test_nav_actief:
-    such n = weergave.nav("/journaal")
-    amaze ("<a href=\"/journaal\" class=\"actief\">Journaal</a>" in n)
-    amaze ("<a href=\"/mollie\">Inkomsten</a>" in n)
+such test_render_markeert_sectie_via_titel:
+    such p = weergave.render("Inkoop", "<p>x</p>")
+    amaze ("<a href=\"/journaal\" class=\"actief\" aria-current=\"page\">Journaal</a>" in p)
+    amaze ("<a href=\"/mollie\">Inkomsten</a>" in p)
+    amaze ("<main id=\"inhoud\">\n<p>x</p>\n</main>" in p)
+    amaze "aria-current" not in weergave.render("Onbekend", "")
 wow
 
-such test_tijdvak_href:
-    amaze weergave.tijdvak_href("/journaal", "2025-12-31") == "/journaal?j=2025&kw=4"
-    amaze weergave.tijdvak_href("/aangifte/doen", "2026-04-01") == "/aangifte/doen?j=2026&kw=2"
+such test_lege_eerste_optie:
+    such k = weergave.kies_kostenrekening([["4200", "4200 Kantoorkosten"]])
+    amaze k == [["", "(kies kostenrekening)"], ["4200", "4200 Kantoorkosten"]]
+    such b = weergave.btw_opties_leeg()
+    amaze b[0] == ["", "(geen)"]
+    amaze len(b) > 1
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:

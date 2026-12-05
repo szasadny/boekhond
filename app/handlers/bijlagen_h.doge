@@ -12,8 +12,8 @@ so "../core/meldingen.doge"
 # Download via een router-route, nooit /static/: bijlagen liggen buiten de static-root.
 
 such upload_velden:
-    such veld = html.bestand("bestand", "Inkoopbewijs (pdf/png/jpg)", ".pdf,.png,.jpg,.jpeg")
-    such form = html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], "multipart/form-data")
+    such veld = html.oud_bestand("bestand", "Inkoopbewijs (pdf/png/jpg)", ".pdf,.png,.jpg,.jpeg")
+    such form = html.oud_formulier(paden.UPLOAD, "post", [veld, html.oud_knop("Uploaden")], "multipart/form-data")
     return "<h1>Bewijs uploaden</h1>{form}"
 wow
 
@@ -39,22 +39,22 @@ wow
 
 such inbox_rij much b:
     such bid = b["id"]
-    such link = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
+    such link = html.oud_link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such keuze = "<input name=\"post_id\" list=\"koppelbare-posten\" required placeholder=\"Zoek op datum of omschrijving\" aria-label=\"Journaalpost\">"
     such hidbid = html.escape(bid)
     such hid = "<input type=\"hidden\" name=\"bijlage_id\" value=\"{hidbid}\">"
-    such knop = html.knop("Koppelen")
+    such knop = html.oud_knop("Koppelen")
     such form = "<form action=\"{paden.KOPPEL}\" method=\"post\" class=\"inline\">{hid}{keuze}{knop}</form>"
     return "<tr><td>{link}</td><td>{form}</td></tr>"
 wow
 
 such gekoppeld_rij much b, post:
     such bid = b["id"]
-    such bestand = html.link(paden.bijlage(bid), b["bestandsnaam_origineel"])
+    such bestand = html.oud_link(paden.bijlage(bid), b["bestandsnaam_origineel"])
     such pid = post["id"]
     such pd = post["datum"]
     such po = post["omschrijving"]
-    such naar = html.link(paden.journaal_post(pid), "{pid} {pd} {po}")
+    such naar = html.oud_link(paden.journaal_post(pid), "{pid} {pd} {po}")
     return "<tr><td>{bestand}</td><td>{naar}</td></tr>"
 wow
 
@@ -76,8 +76,8 @@ such inbox_inhoud much store, melding:
     if len(items) == 0:
         very leeg = "<p>De inbox is leeg.</p>"
     such tabel = "<table><thead><tr><th>Bestand</th><th>Koppelen aan post</th></tr></thead><tbody>{body}</tbody></table>"
-    such up = html.link(paden.UPLOAD, "Bewijs uploaden")
-    such scanknop = html.knop("Scan importmap")
+    such up = html.oud_link(paden.UPLOAD, "Bewijs uploaden")
+    such scanknop = html.oud_knop("Scan importmap")
     such scan_form = "<form action=\"{paden.INBOX_SCAN}\" method=\"post\" class=\"inline\">{scanknop}</form>"
     such lijst = posten_datalist(koppeling.post_opties(store)) if len(items) > 0 else ""
     such gekoppeld = gekoppeld_inhoud(store)

@@ -1,0 +1,40 @@
+so "../../web/html.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+
+so ASSETS = {"css": paden.CSS, "js": paden.JS, "icoon": paden.ICOON}
+so LINKS = [
+    [paden.HOME, "Overzicht"],
+    [paden.JOURNAAL, "Journaal"],
+    [paden.TERUGKEREND, "Kosten"],
+    [paden.MOLLIE, "Inkomsten"],
+    [paden.AANGIFTE, "Aangifte"],
+    [paden.RAPPORT_BALANS, "Rapporten"],
+    [paden.REKENINGEN, "Rekeningen"],
+    [paden.INBOX, "Inbox"],
+    [paden.OVERDRACHT, "Export/import"],
+]
+
+such nav much actief:
+    such items = []
+    for l in LINKS:
+        such huidig = l[0] == actief
+        items += [html.link(l[0], l[1], {"class": "actief" if huidig else none, "aria-current": "page" if huidig else none}), " "]
+    return html.el("nav", items)
+wow
+
+# sectie is het nav-pad dat als actief oplicht; none voor een pagina buiten de nav.
+such pagina much titel, inhoud, sectie = none, klasse = "":
+    return html.layout(titel, nav(sectie), inhoud, ASSETS, klasse)
+wow
+
+such kaal much titel, inhoud:
+    return html.pagina(titel, html.el("main", ["\n", inhoud, "\n"], {"id": "inhoud"}), ASSETS)
+wow
+
+such foutpagina much status, bericht:
+    such titel = meldingen.fouttitel(status)
+    such terug = html.el("p", html.link(paden.HOME, "Naar het overzicht"))
+    return pagina(titel, [html.el("h1", titel), "\n", html.el("p", bericht, {"class": "fout"}), "\n", terug])
+wow
+wow

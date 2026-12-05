@@ -327,7 +327,7 @@ such test_download_handler:
     amaze resp["body"] == voorbeeld_bijlagen.pdf()
     such weg = fixtures.bedien(bijlagen_h.download, fixtures.req(s, "GET", "/bijlagen/b-99", {"params": {"id": "b-99"}}))
     amaze weg["status"] == 404
-    amaze weg["body"] == "bijlage niet gevonden"
+    amaze ("<p class=\"fout\">bijlage niet gevonden</p>" in weg["body"])
     fixtures.schoon("bijlagen")
 wow
 wow

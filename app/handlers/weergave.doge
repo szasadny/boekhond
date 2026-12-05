@@ -1,22 +1,10 @@
 so "../../web/html.doge"
 so "../services/btw.doge"
-so "../services/rekeningen.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
-
-so ASSETS = {"css": paden.CSS, "js": paden.JS, "icoon": paden.ICOON}
-so LINKS = [
-    [paden.HOME, "Overzicht"],
-    [paden.JOURNAAL, "Journaal"],
-    [paden.TERUGKEREND, "Kosten"],
-    [paden.MOLLIE, "Inkomsten"],
-    [paden.AANGIFTE, "Aangifte"],
-    [paden.RAPPORT_BALANS, "Rapporten"],
-    [paden.REKENINGEN, "Rekeningen"],
-    [paden.INBOX, "Inbox"],
-    [paden.OVERDRACHT, "Export/import"],
-]
+so "../views/layout_v.doge"
+so "../views/onderdelen_v.doge"
 
 # Titels zonder entry (printversies, onbekende pagina's) krijgen geen actieve nav-link.
 so SECTIE = {
@@ -40,41 +28,26 @@ so SECTIE = {
     "Export en import": paden.OVERDRACHT,
 }
 
-such nav much actief:
-    such items = ""
-    for l in LINKS:
-        such kl = "actief" if l[0] == actief else ""
-        very items = items + html.link(l[0], l[1], kl) + " "
-    return "<nav>{items}</nav>"
-wow
-
 such render much titel, inhoud, klasse = "":
-    such actief = ""
-    if SECTIE.has(titel):
-        very actief = SECTIE[titel]
-    return html.layout(titel, nav(actief), inhoud, ASSETS, klasse)
+    return str(layout_v.pagina(titel, html.oud_html(inhoud), SECTIE.get(titel), klasse))
 wow
 
 such fout much bericht:
-    return "<p class=\"fout\">{html.escape(bericht)}</p>"
+    return str(onderdelen_v.fout(bericht))
 wow
 
 such termijn_markering much te_laat:
     return " <strong class=\"fout\">Termijn verstreken.</strong>" if te_laat else ""
 wow
 
-such tijdvak_href much pad, d:
-    return paden.met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
-wow
-
 such kwartaal_nav much pad, buren:
     such delen = []
     such v = buren["vorig"]
     if v != none:
-        delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← " + datum.kwartaal_label(v[0], v[1])))
+        delen.append(html.oud_link(paden.met_tijdvak(pad, v[0], v[1]), "← " + datum.kwartaal_label(v[0], v[1])))
     such n = buren["volgend"]
     if n != none:
-        delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), datum.kwartaal_label(n[0], n[1]) + " →"))
+        delen.append(html.oud_link(paden.met_tijdvak(pad, n[0], n[1]), datum.kwartaal_label(n[0], n[1]) + " →"))
     if len(delen) == 0:
         return ""
     such links = delen.join(" · ")
@@ -82,29 +55,11 @@ such kwartaal_nav much pad, buren:
 wow
 
 such kaal much titel, inhoud:
-    such body = "<main id=\"inhoud\">\n{inhoud}\n</main>"
-    return html.pagina(titel, body, ASSETS)
+    return str(layout_v.kaal(titel, html.oud_html(inhoud)))
 wow
 
 such btw_legenda much soort:
-    such rijen = []
-    for e in btw.legenda(soort):
-        rijen.append([e["label"], e["uitleg"]])
-    such t = html.tabel(["Btw-code", "Betekenis"], rijen)
-    return "<details class=\"legenda\"><summary>Wat betekenen de btw-codes?</summary>{t}</details>"
-wow
-
-such kostenrekening_opties much store, met_btw = false:
-    such o = [["", "(kies kostenrekening)"]]
-    for r in rekeningen.alle(store):
-        if r["actief"] and r["type"] == rekeningen.TYPE_KOSTEN:
-            such nr = r["nummer"]
-            such naam = r["naam"]
-            such label = "{nr} {naam}"
-            if met_btw and btw.heeft_code(r):
-                very label = label + " (standaard: " + btw.label(r["btw_code"]) + ")"
-            o.append([nr, label])
-    return o
+    return str(onderdelen_v.btw_legenda(btw.legenda(soort)))
 wow
 
 # De lege keuze laat de service de rekening-default nemen.
@@ -115,14 +70,11 @@ such inkoop_btw_opties much met_standaard = false:
     return o + btw.opties("inkoop")
 wow
 
-such btw_opties_leeg:
-    return [["", "(geen)"]] + btw.opties("alle")
+such kies_kostenrekening much opties:
+    return onderdelen_v.met_leeg(opties, meldingen.KIES_KOSTENREKENING_OPTIE)
 wow
 
-such boek_samenvatting much geboekt, geweigerd:
-    such uit = meldingen.EEN_POST_GEBOEKT if geboekt == 1 else meldingen.posten_geboekt(geboekt)
-    if geweigerd > 0:
-        very uit = uit + meldingen.en_geweigerd(geweigerd)
-    return uit + "."
+such btw_opties_leeg:
+    return onderdelen_v.met_leeg(btw.opties("alle"), meldingen.GEEN_OPTIE)
 wow
 wow

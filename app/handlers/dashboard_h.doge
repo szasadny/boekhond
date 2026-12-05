@@ -11,7 +11,7 @@ such grafiek much titel, staven:
     such rijen = []
     for s in staven:
         rijen.append([s["label"], s["pct"], geld.formatteer(s["bedrag"]), "negatief" if s["negatief"] else ""])
-    return html.staafgrafiek(titel, rijen)
+    return html.oud_staafgrafiek(titel, rijen)
 wow
 
 such openstaand_banner much lijst:
@@ -23,7 +23,7 @@ such openstaand_banner much lijst:
     such dl = eerste["deadline"]
     such klasse = "banner te-laat" if eerste["te_laat"] else "banner"
     such status = weergave.termijn_markering(eerste["te_laat"])
-    such lb = html.link(paden.AANGIFTE, "Naar aangifte")
+    such lb = html.oud_link(paden.AANGIFTE, "Naar aangifte")
     such overig = ""
     if len(lijst) > 1:
         such labels = []
@@ -38,7 +38,7 @@ such laatste_posten much posten:
     such recent = ""
     for p in posten:
         such d = html.escape(p["datum"])
-        such oms = html.link(paden.journaal_post(p["id"]), p["omschrijving"])
+        such oms = html.oud_link(paden.journaal_post(p["id"]), p["omschrijving"])
         very recent = recent + "<li>{d}: {oms}</li>"
     return "<h2>Laatste posten</h2><ul>{recent}</ul>"
 wow
@@ -56,7 +56,7 @@ such pagina much req:
     such grafieken = "<div class=\"grafieken\">{g1}{g2}{g3}</div>"
     such laatste = laatste_posten(m["recent"])
     such inboxn = m["inbox"]
-    such inboxlink = html.link(paden.INBOX, "Inbox ({inboxn})")
+    such inboxlink = html.oud_link(paden.INBOX, "Inbox ({inboxn})")
     such inhoud = "<h1>Overzicht {datum.kwartaal_label(j, kw)}</h1>{banner}<p>{inboxlink}</p>{deadlineregel}{grafieken}{laatste}"
     return http.html_response(weergave.render("Overzicht", inhoud, "breed"))
 wow

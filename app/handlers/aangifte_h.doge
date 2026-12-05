@@ -42,7 +42,7 @@ such tijdvak_velden much j, kw:
 wow
 
 such portaal_tabel much rijen:
-    return html.tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], rijen, [2, 3])
+    return html.oud_tabel(["Rubriek", "Omschrijving", "Bedrag", "Btw"], rijen, [2, 3])
 wow
 
 such rubriek_tabel much ov:
@@ -79,7 +79,7 @@ such aansluiting_inhoud much a:
     such f = geld.formatteer
     such rijen = [["Verschuldigd (5a), rekening {af}", f(a["verschuldigd"]), f(a["geboekt_af"]), f(a["verschil_af"])]]
     rijen.append(["Voorbelasting (5b), rekening {voor}", f(a["voorbelasting"]), f(a["geboekt_voor"]), f(a["verschil_voor"])])
-    such t = html.tabel(["", "Aangifte (op de cent)", "Grootboek", "Verschil"], rijen, [1, 2, 3])
+    such t = html.oud_tabel(["", "Aangifte (op de cent)", "Grootboek", "Verschil"], rijen, [1, 2, 3])
     such oorzaak = "Meestal is dat een memoriaalpost met een btw-code maar zonder boeking op {af}/{voor}, of een boeking op {af}/{voor} zonder btw-code."
     return "<div class=\"fout\"><p>De aangifte sluit niet aan op het grootboek. {oorzaak} Storneer die post en boek hem opnieuw.</p>{t}</div>"
 wow
@@ -123,7 +123,7 @@ such posten_tabel much u:
             rijen.append([sp["datum"], sp["omschrijving"], btw.label(r["code"]), r["rubriek"]] + cijfers)
     such voet = ["Totaal", "", "", "", "", geld.formatteer(u["verschuldigd"]), geld.formatteer(u["voorbelasting"])]
     such koppen = ["Datum", "Omschrijving", "Btw-code", "Rubriek", "Bedrag excl. btw", "Btw verschuldigd (5a)", "Voorbelasting (5b)"]
-    return html.tabel_regio("Btw per post", html.tabel(koppen, rijen, [4, 5, 6], voet))
+    return html.oud_tabel_regio("Btw per post", html.oud_tabel(koppen, rijen, [4, 5, 6], voet))
 wow
 
 # Exact op de cent naast de aangifte in hele euro's, zodat het afrondingsverschil zichtbaar is.
@@ -134,7 +134,7 @@ such afronding_inhoud much ov, u:
     rijen.append(["5a verschuldigd", geld.formatteer(u["verschuldigd"]), euro(ov["verschuldigd"])])
     rijen.append(["5b voorbelasting", geld.formatteer(u["voorbelasting"]), euro(ov["voorbelasting"])])
     such voet = ["Saldo (5a min 5b)", geld.formatteer(u["saldo"]), euro(ov["saldo"])]
-    such t = html.tabel_regio("Afronding op hele euro's", html.tabel(["", "Op de cent", "Op de aangifte"], rijen, [1, 2], voet))
+    such t = html.oud_tabel_regio("Afronding op hele euro's", html.oud_tabel(["", "Op de cent", "Op de aangifte"], rijen, [1, 2], voet))
     such regel = "de verschuldigde btw per rubriek naar beneden, de voorbelasting naar boven"
     such uitleg = "<p>In de aangifte staan hele euro's, en je mag in je eigen voordeel afronden: {regel}.</p>"
     if ov["saldo"] != u["saldo"]:
@@ -168,7 +168,7 @@ wow
 such indien_actie much ov:
     if ov["ingediend"]:
         return "<p><strong>Ingediend op {html.escape(ov["ingediend_op"])}</strong></p>"
-    such kn = html.knop("Markeer ingediend")
+    such kn = html.oud_knop("Markeer ingediend")
     return "<form action=\"{paden.AANGIFTE_DIEN_IN}\" method=\"get\">{tijdvak_velden(ov["jaar"], ov["kwartaal"])}{kn}</form>"
 wow
 
@@ -176,9 +176,9 @@ such zijpaneel much ov:
     such j, kw = [ov["jaar"], ov["kwartaal"]]
     such kpis = kpi("5a verschuldigd", euro(ov["verschuldigd"])) + kpi("5b voorbelasting", euro(ov["voorbelasting"]))
     such totalen = "<div class=\"samenvatting\">{kpis}{kpi("Saldo", euro(ov["saldo"]), "kpi kpi-saldo")}</div>"
-    such lcsv = html.link(paden.met_tijdvak(paden.AANGIFTE_EXPORT, j, kw), "CSV")
-    such lprint = html.link(paden.met_tijdvak(paden.AANGIFTE_PRINT, j, kw), "Printversie")
-    such lhist = html.link(paden.AANGIFTEN, "Historie")
+    such lcsv = html.oud_link(paden.met_tijdvak(paden.AANGIFTE_EXPORT, j, kw), "CSV")
+    such lprint = html.oud_link(paden.met_tijdvak(paden.AANGIFTE_PRINT, j, kw), "Printversie")
+    such lhist = html.oud_link(paden.AANGIFTEN, "Historie")
     return "<div class=\"zijpaneel\">{totalen}{indien_actie(ov)}<p>{lcsv} · {lprint} · {lhist}</p></div>"
 wow
 
@@ -187,7 +187,7 @@ such overzicht_inhoud much ov, melding:
     such dlregel = ""
     if not ov["ingediend"]:
         very dlregel = "<p>Uiterste indiendatum: {ov["termijn"]["deadline"]}.{weergave.termijn_markering(ov["termijn"]["te_laat"])}</p>"
-    such ldoen = html.link(paden.met_tijdvak(paden.AANGIFTE_DOEN, j, kw), "Aangifte doen (stap voor stap) →")
+    such ldoen = html.oud_link(paden.met_tijdvak(paden.AANGIFTE_DOEN, j, kw), "Aangifte doen (stap voor stap) →")
     such kop = "{melding}<h1>Aangifte {datum.kwartaal_label(j, kw)}</h1>{weergave.kwartaal_nav(paden.AANGIFTE, ov["navigatie"])}<p class=\"banner\">{ldoen}</p>"
     return "{kop}{dlregel}{banners(ov)}<div class=\"kolommen\">{rubriek_tabel(ov)}{zijpaneel(ov)}</div>{uitleg_inhoud(ov)}"
 wow
@@ -208,10 +208,10 @@ such bevestig_inhoud much ov:
     such j, kw = [ov["jaar"], ov["kwartaal"]]
     such label = datum.kwartaal_label(j, kw)
     such cijfers = "<p>5a verschuldigd: {euro(ov["verschuldigd"])}. 5b voorbelasting: {euro(ov["voorbelasting"])}. Saldo: {euro(ov["saldo"])}.</p>"
-    such kn = html.knop("{label} definitief markeren als ingediend")
+    such kn = html.oud_knop("{label} definitief markeren als ingediend")
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such form = "<form action=\"{paden.AANGIFTE_DIEN_IN}\" method=\"post\">{tijdvak_velden(j, kw)}{vb}{kn}</form>"
-    such terug = html.link(paden.met_tijdvak(paden.AANGIFTE, j, kw), "Annuleren")
+    such terug = html.oud_link(paden.met_tijdvak(paden.AANGIFTE, j, kw), "Annuleren")
     such slot = "posten in {label} kun je niet meer wijzigen of toevoegen. Een correctie gaat dan alleen nog via een storno in een open tijdvak."
     such wanneer = "Markeer pas als je de aangifte in Mijn Belastingdienst Zakelijk hebt ingediend."
     such waarschuwing = "<p class=\"banner\">Daarna is het tijdvak definitief vergrendeld: {slot} {wanneer}</p>"
@@ -265,7 +265,7 @@ wow
 such lijst much req:
     such body = ""
     for a in aangifte.lijst(invoer_h.store(req)):
-        such tvlink = html.link(paden.met_tijdvak(paden.AANGIFTE, a["jaar"], a["kwartaal"]), datum.kwartaal_label(a["jaar"], a["kwartaal"]))
+        such tvlink = html.oud_link(paden.met_tijdvak(paden.AANGIFTE, a["jaar"], a["kwartaal"]), datum.kwartaal_label(a["jaar"], a["kwartaal"]))
         very body = body + "<tr><td>{tvlink}</td><td>{html.escape(a["ingediend_op"])}</td><td class=\"num\">{html.escape(euro(a["saldo"]))}</td></tr>"
     such tabel = "<p>Nog geen aangiften ingediend.</p>"
     if body != "":
@@ -277,17 +277,17 @@ wow
 such mollie_item much d:
     if not d["mollie_actief"]:
         return "<li>Inkomsten: geen Mollie-key ingesteld, sync wordt overgeslagen.</li>"
-    such syncknop = "<form action=\"{paden.MOLLIE_SYNC}\" method=\"post\" class=\"inline\">" + html.knop("Sync nu") + "</form>"
+    such syncknop = "<form action=\"{paden.MOLLIE_SYNC}\" method=\"post\" class=\"inline\">" + html.oud_knop("Sync nu") + "</form>"
     such wt = "Nog niet gesynct." if d["laatste_sync"] == none else "Laatste Mollie-sync: {html.escape(str(d["laatste_sync"]))}."
     return "<li>{wt} {syncknop}</li>"
 wow
 
 such checklist much d:
-    such inbox = "<li>{d["inbox"]} ongekoppelde bewijzen in de inbox. {html.link(paden.INBOX, "Naar inbox")}</li>"
+    such inbox = "<li>{d["inbox"]} ongekoppelde bewijzen in de inbox. {html.oud_link(paden.INBOX, "Naar inbox")}</li>"
     such items = mollie_item(d) + ("<li>Inbox leeg: alle bewijzen gekoppeld.</li>" if d["inbox"] == 0 else inbox)
     for t in d["eerdere"]:
         such label = datum.kwartaal_label(t["jaar"], t["kwartaal"])
-        such tlink = html.link(paden.met_tijdvak(paden.AANGIFTE_DOEN, t["jaar"], t["kwartaal"]), "Naar {label}")
+        such tlink = html.oud_link(paden.met_tijdvak(paden.AANGIFTE_DOEN, t["jaar"], t["kwartaal"]), "Naar {label}")
         very items = items + "<li>Eerder tijdvak {label} is nog niet ingediend.{weergave.termijn_markering(t["te_laat"])} {tlink}</li>"
     return "<ul>{items}</ul>"
 wow
@@ -296,16 +296,16 @@ such prive_inhoud much d:
     if d["privegebruik"] == none:
         return ""
     such ov = d["overzicht"]
-    such f_g = html.veld("grondslag", "Grondslag privégebruik (excl. btw)")
-    such f_d = html.veld("datum", "Boekdatum", "text", d["privegebruik"]["datum"])
-    such velden = "{tijdvak_velden(ov["jaar"], ov["kwartaal"])}{f_g}{f_d}{html.knop("Privégebruik boeken")}"
+    such f_g = html.oud_veld("grondslag", "Grondslag privégebruik (excl. btw)")
+    such f_d = html.oud_veld("datum", "Boekdatum", "text", d["privegebruik"]["datum"])
+    such velden = "{tijdvak_velden(ov["jaar"], ov["kwartaal"])}{f_g}{f_d}{html.oud_knop("Privégebruik boeken")}"
     such f = "<form action=\"{paden.AANGIFTE_PRIVEGEBRUIK}\" method=\"post\" class=\"inline\">{velden}</form>"
     such wat = "Q4: denk aan de btw-correctie privégebruik (rubriek 1d) als je zakelijke goederen of diensten privé gebruikt."
     return "<div class=\"banner\"><p>{wat}</p>{f}</div>"
 wow
 
 such indien_inhoud much ov:
-    such ulink = html.link(paden.met_tijdvak(paden.AANGIFTE, ov["jaar"], ov["kwartaal"]) + "#uitleg", "Hoe komt dit saldo tot stand?")
+    such ulink = html.oud_link(paden.met_tijdvak(paden.AANGIFTE, ov["jaar"], ov["kwartaal"]) + "#uitleg", "Hoe komt dit saldo tot stand?")
     such saldo = "<p>Saldo: {euro(ov["saldo"])} (positief = te betalen, negatief = terug te vragen). {html.escape(conclusie(ov["saldo"]))} {ulink}</p>"
     such termijn = "Uiterste indien- en betaaldatum: {ov["termijn"]["deadline"]}.{weergave.termijn_markering(ov["termijn"]["te_laat"])}"
     return "{saldo}<p>{termijn} Het betalingskenmerk vind je in Mijn Belastingdienst Zakelijk.</p>{indien_actie(ov)}"
@@ -314,7 +314,7 @@ wow
 such doen_inhoud much d, melding:
     such ov = d["overzicht"]
     such j, kw = [ov["jaar"], ov["kwartaal"]]
-    such ptabel = html.tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", portaal_tabel(ov["portaal_rijen"]))
+    such ptabel = html.oud_tabel_regio("Velden voor Mijn Belastingdienst Zakelijk", portaal_tabel(ov["portaal_rijen"]))
     such kop = "<h2>2. Over te typen in Mijn Belastingdienst Zakelijk</h2><p>Neem elk veld exact over; lege velden vul je in met 0.</p>"
     such bladeren = weergave.kwartaal_nav(paden.AANGIFTE_DOEN, ov["navigatie"])
     such controle = "<h2>1. Controleer</h2>{checklist(d)}{prive_inhoud(d)}{banners(ov)}"
@@ -337,7 +337,7 @@ such privegebruik_boeken much req, j, kw:
     such v = invoer_h.velden(req)
     pls
         such post = boekingen.boek_privegebruik(invoer_h.store(req), forms.enkel(v, "datum", ""), geld.parse(forms.enkel(v, "grondslag", "")))
-        return http.redirect(weergave.tijdvak_href(paden.AANGIFTE_DOEN, post["datum"]))
+        return http.redirect(paden.met_tijdvak_van(paden.AANGIFTE_DOEN, post["datum"]))
     oh no err!
         return antwoord_h.formulierfout(err, much fout: doen_scherm(req, j, kw, weergave.fout(fout.message)))
 wow

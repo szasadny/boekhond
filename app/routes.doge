@@ -18,7 +18,6 @@ so ROUTES = [
     ["GET", paden.HOME, dashboard_h.pagina],
     ["GET", paden.REKENINGEN, rekeningen_h.lijst],
     ["POST", paden.REKENINGEN, rekeningen_h.toevoegen],
-    ["GET", paden.REKENING_DEACTIVEER, rekeningen_h.deactiveer_bevestig],
     ["POST", paden.REKENING_DEACTIVEER, rekeningen_h.deactiveer],
     ["POST", paden.REKENING_ACTIVEER, rekeningen_h.activeer],
     ["GET", paden.JOURNAAL, journaal_h.lijst],

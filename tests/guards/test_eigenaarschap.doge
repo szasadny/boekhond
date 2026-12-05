@@ -18,6 +18,7 @@ so REGELS = [
     {"naam": "http-client", "bron": "code", "patroon": r"\bhowl\.request\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
     {"naam": "klok", "bron": "code", "patroon": r"\bnap\.now\(", "mag": ["lib/datum.doge"]},
     {"naam": "html-tag", "bron": "literal", "patroon": "</?[A-Za-z]", "mag": ["web/html.doge"]},
+    {"naam": "html-raw", "bron": "code", "patroon": r"\bHtml\(|\.markup\b", "mag": ["web/html.doge"]},
     {"naam": "store-call", "bron": "code", "patroon": r"\bstore\.\w+\(", "verboden": ["app/handlers/", "app/views/"]},
     {"naam": "store-naam", "bron": "code", "patroon": r"\bstore\b", "verboden": ["app/views/"]},
     {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
@@ -33,6 +34,7 @@ so UITLEG = {
     "http-client": "uitgaande HTTP alleen via app/services/extern_api.doge",
     "klok": "vraag de tijd op via lib/datum.doge",
     "html-tag": "bouw HTML-tags alleen met de helpers in web/html.doge",
+    "html-raw": "alleen web/html.doge maakt een Html of leest .markup; bouw met html.el en de builders",
     "store-call": "roep de store aan vanuit een service, niet vanuit een handler of view",
     "store-naam": "een view krijgt data, geen store",
     "pad": "zet route- en URL-paden in app/core/paden.doge",
@@ -151,6 +153,25 @@ such test_eigenaarschap_string_vorm:
     such gevallen = [["such brief = \"\"\"", 1], ["    \"\"\".upper()", 1], ["such p = r\"\"\"", 1], ["such s = \"\\\"\\\"\"", 0], ["such s = \"\" + \"\"", 0]]
     for g in gevallen:
         amaze treffers(regel, {"ruw": g[0]}, {}) == g[1], g[0]
+wow
+
+such test_eigenaarschap_html_raw:
+    such regel = [r for r in REGELS if r["naam"] == "html-raw"][0]
+    amaze not geldt(regel, "web/html.doge")
+    amaze geldt(regel, "app/views/journaal_v.doge")
+    amaze geldt(regel, "app/handlers/weergave.doge")
+    such gevallen = [
+        ["such h = html.Html(tekst)", 1],
+        ["such h = Html(\"<b>\")", 1],
+        ["such m = h.markup", 1],
+        ["bark str(h) + h.markup", 1],
+        ["amaze isa(x, html.Html)", 0],
+        ["such markup = html.el(\"p\", t)", 0],
+        ["such m = h.markupje", 0],
+        ["bark \"Html(.markup\"", 0],
+    ]
+    for g in gevallen:
+        amaze treffers(regel, {"code": broncode.strings_van(g[0])["code"]}, {}) == g[1], g[0]
 wow
 
 # antwoord_h.formulierfout herbonkt de fout die een handler ving en als argument doorgeeft.

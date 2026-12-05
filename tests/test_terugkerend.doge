@@ -3,6 +3,7 @@ so "../app/services/journaal.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/btw.doge"
 so "../app/handlers/terugkerend_h.doge"
+so "../app/core/meldingen.doge"
 so fixtures
 so fakes
 so voorbeeld_terugkerend
@@ -438,7 +439,13 @@ such test_handler_onbekend_sjabloon_geeft_404:
     amaze terugkerend_h.activeer(req)["status"] == 404
     such bevestig = fixtures.bedien(terugkerend_h.deactiveer_bevestig, req)
     amaze bevestig["status"] == 404
-    amaze bevestig["body"] == "onbekend kostensjabloon"
+    amaze ("<p class=\"fout\">onbekend kostensjabloon</p>" in bevestig["body"])
     fixtures.schoon(NAAM)
+wow
+
+such test_boek_samenvatting:
+    amaze meldingen.boek_samenvatting(1, 0) == "1 post geboekt."
+    amaze meldingen.boek_samenvatting(0, 0) == "0 posten geboekt."
+    amaze meldingen.boek_samenvatting(3, 2) == "3 posten geboekt, 2 geweigerd."
 wow
 wow

@@ -7,6 +7,7 @@ so weergave
 so invoer_h
 so antwoord_h
 so "../core/paden.doge"
+so "../core/meldingen.doge"
 
 such overzicht_inhoud much store, cfg, melding:
     such o = mollie.overzicht(store)
@@ -18,16 +19,16 @@ such overzicht_inhoud much store, cfg, melding:
     such rijen = []
     for r in o["posten"]:
         rijen.append([r["datum"], r["omschrijving"], geld.formatteer(r["bedrag"]), r["payment_id"]])
-    such tabel = html.tabel(["Datum", "Omschrijving", "Bedrag", "Payment"], rijen, [2])
+    such tabel = html.oud_tabel(["Datum", "Omschrijving", "Bedrag", "Payment"], rijen, [2])
     if len(o["afgehandeld"]) > 0:
         such arijen = []
         for a in o["afgehandeld"]:
             arijen.append([a["datum"], a["soort"], a["id"]])
-        such atabel = html.tabel(["Gemarkeerd op", "Soort", "Mollie-id"], arijen)
+        such atabel = html.oud_tabel(["Gemarkeerd op", "Soort", "Mollie-id"], arijen)
         very tabel = tabel + "<h2>Met de hand afgehandeld</h2><p>Deze geweigerde items slaat de sync over.</p>{atabel}"
     such actie = ""
     if heeft_key:
-        such kn = html.knop("Sync nu")
+        such kn = html.oud_knop("Sync nu")
         very actie = "<form action=\"{paden.MOLLIE_SYNC}\" method=\"post\">{kn}</form>"
     else:
         very actie = "<p class=\"fout\">Geen MOLLIE_API_KEY geconfigureerd (.env).</p>"
@@ -48,7 +49,7 @@ wow
 
 such sync_melding much res:
     such s = mollie.samenvatting(res)
-    such kop = html.escape(weergave.boek_samenvatting(s["geboekt"], s["geweigerd"]))
+    such kop = html.escape(meldingen.boek_samenvatting(s["geboekt"], s["geweigerd"]))
     such m = "<p>{kop}</p>"
     for r in s["meldingen"]:
         very m = m + weergave.fout(r[1])
@@ -71,7 +72,7 @@ such afhandel_formulieren much items:
         such soort = html.escape(it["soort"])
         such id = html.escape(it["id"])
         such bedrag = html.escape(it["bedrag"])
-        such kn = html.knop("Markeer als afgehandeld")
+        such kn = html.oud_knop("Markeer als afgehandeld")
         very uit = uit + "<li><form action=\"{paden.MOLLIE_AFGEHANDELD}\" method=\"post\"><input type=\"hidden\" name=\"soort\" value=\"{soort}\"><input type=\"hidden\" name=\"id\" value=\"{id}\">{id} ({bedrag}) {kn}</form></li>"
     return uit + "</ul>"
 wow

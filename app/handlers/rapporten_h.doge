@@ -20,14 +20,14 @@ such rapport_kop much k:
         if r["actief"]:
             soorten.append("<strong>{html.escape(label)}</strong>")
         else:
-            soorten.append(html.link(paden.met_jaar(r["pad"], j), label))
+            soorten.append(html.oud_link(paden.met_jaar(r["pad"], j), label))
     such jaren = []
     for jr in k["jaren"]:
         if jr == j:
             jaren.append("<strong>{jr}</strong>")
         else:
-            jaren.append(html.link(paden.met_jaar(k["pad"], jr), str(jr)))
-    such csvlink = html.link(paden.met_jaar(k["csv"], j), "CSV")
+            jaren.append(html.oud_link(paden.met_jaar(k["pad"], jr), str(jr)))
+    such csvlink = html.oud_link(paden.met_jaar(k["csv"], j), "CSV")
     such s = soorten.join(" · ")
     such js = jaren.join(" · ")
     return "<p>{s}</p><p>Jaar: {js} · {csvlink}</p>"

@@ -1,3 +1,5 @@
+so "../../lib/datum.doge"
+
 so HOME = "/"
 so HEALTH = "/health"
 so STATIC_PREFIX = "/static/"
@@ -75,6 +77,10 @@ wow
 
 such met_tijdvak much pad, j, kw:
     return "{pad}?j={j}&kw={kw}"
+wow
+
+such met_tijdvak_van much pad, d:
+    return met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
 wow
 
 such journaal_storno much id:
