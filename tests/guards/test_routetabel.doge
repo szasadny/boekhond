@@ -33,7 +33,7 @@ such test_routetabel_intern_alleen_intern_h:
     amaze len(modules) == len(routes.ROUTES), "{ROUTES_BRON}: zet elke route op een eigen regel als [methode, paden.X, module.handler]"
     such i = 0
     for r in routes.ROUTES:
-        if broncode.begint(r[1], paden.INTERN_PREFIX):
+        if r[1].starts_with(paden.INTERN_PREFIX):
             amaze modules[i] == "intern_h", "{r[1]} hoort bij een intern_h-handler, niet bij {modules[i]}"
         i += 1
 wow

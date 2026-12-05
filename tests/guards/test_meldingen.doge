@@ -3,7 +3,7 @@ so broncode
 
 so MELDINGEN = "app/core/meldingen.doge"
 so CONSTANTE_PATROON = "^so +([A-Za-z_][A-Za-z0-9_]*) *="
-so GEBRUIK_PATROON = "\\bmeldingen\\.[A-Za-z_][A-Za-z0-9_]*"
+so GEBRUIK_PATROON = r"\bmeldingen\.[A-Za-z_][A-Za-z0-9_]*"
 
 such sjabloon_van much code_regels:
     such delen = []

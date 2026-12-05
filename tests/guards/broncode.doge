@@ -3,45 +3,15 @@ so fetch
 so hunt
 
 so BASELINE_MAP = "tests/guards/baseline"
-so ENV_PATROON = "(^|/)\\.env(\\.|$)"
-so IMPORT_PATROON = "^so[ \\t]+(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))[ \\t]*$"
-so FUNCTIE_PATROON = "^( *)(such|many)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)([ \\t]*|[ \\t]+much[ \\t].*):$"
+so ENV_PATROON = r"(^|/)\.env(\.|$)"
+so IMPORT_PATROON = "^so[ \\t]+(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))(?:[ \\t]+aka[ \\t]+([A-Za-z_][A-Za-z0-9_]*))?[ \\t]*$"
+so FUNCTIE_PATROON = r"^( *)(such|many)[ \t]+([A-Za-z_][A-Za-z0-9_]*)([ \t]*|[ \t]+much[ \t].*):$"
 so TELLER_PATROON = "^(.*)=([0-9]+)$"
 so KOP_PATROON = "^(#+) "
-so LINK_PATROON = "\\]\\(([^()\\s]+)\\)"
-
-such begint much s, prefix:
-    return s[0:len(prefix)] == prefix
-wow
-
-such eindigt much s, suffix:
-    return len(s) >= len(suffix) and s[len(s) - len(suffix):] == suffix
-wow
-
-such rstrip much s:
-    if s == "" or s[-1].trim() != "":
-        return s
-    return hunt.replace("[ \\t\\r]+$", s, "")
-wow
+so LINK_PATROON = r"\]\(([^()\s]+)\)"
 
 such inspringing much s:
-    return len(s) - len(s.trim())
-wow
-
-such gesorteerd much xs:
-    such uit = []
-    for x in xs:
-        uit.append(x)
-    uit.sort()
-    return uit
-wow
-
-such uniek much xs:
-    such uit = []
-    for x in xs:
-        if not uit.contains(x):
-            uit.append(x)
-    return uit
+    return len(s) - len(s.trim_start())
 wow
 
 # Gewist-maar-getrackte paden vallen eruit; .env-varianten worden nooit geopend.
@@ -61,7 +31,7 @@ wow
 such bestanden:
     such uit = []
     for pad in getrackt():
-        if not begint(pad, ".agents/"):
+        if not pad.starts_with(".agents/"):
             uit.append(pad)
     return uit
 wow
@@ -69,8 +39,8 @@ wow
 such doge_bronnen:
     such uit = []
     for pad in bestanden():
-        such in_laag = begint(pad, "app/") or begint(pad, "web/") or begint(pad, "lib/")
-        if pad == "main.doge" or (in_laag and eindigt(pad, ".doge")):
+        such in_laag = pad.starts_with("app/") or pad.starts_with("web/") or pad.starts_with("lib/")
+        if pad == "main.doge" or (in_laag and pad.ends_with(".doge")):
             uit.append(pad)
     return uit
 wow
@@ -78,7 +48,7 @@ wow
 such doge_tests:
     such uit = []
     for pad in bestanden():
-        if begint(pad, "tests/") and eindigt(pad, ".doge"):
+        if pad.starts_with("tests/") and pad.ends_with(".doge"):
             uit.append(pad)
     return uit
 wow
@@ -96,9 +66,11 @@ such zonder_commentaar much tekst:
         return tekst
     such stapel = []
     such escape = false
-    such i = 0
-    for c in tekst:
-        if escape:
+    such raw = false
+    for i, c in enumerate(tekst):
+        if raw:
+            raw = c != "\""
+        elif escape:
             escape = false
         elif len(stapel) > 0 and stapel[-1] == "str":
             if c == "\\":
@@ -109,14 +81,22 @@ such zonder_commentaar much tekst:
                 stapel.append("gat")
         elif c == "#" and len(stapel) == 0:
             return tekst[0:i]
+        elif c == "\"" and opent_raw(tekst, i):
+            raw = true
         elif c == "\"":
             stapel.append("str")
         elif c == "\{" and len(stapel) > 0:
             stapel.append("gat")
         elif c == "}" and len(stapel) > 0:
             stapel.pop()
-        i += 1
     return tekst
+wow
+
+# Een r"…" kent geen escapes en geen gaten; een r aan het eind van een langere naam opent er geen.
+such opent_raw much tekst, i:
+    if i == 0 or tekst[i - 1] != "r":
+        return false
+    return i == 1 or not (tekst[i - 2].is_alnum() or tekst[i - 2] == "_")
 wow
 
 # Laat de quotes en de {…}-gaten staan, zodat code in een interpolatie code blijft.
@@ -126,9 +106,10 @@ such zonder_strings much tekst:
     such uit = []
     such stapel = []
     such escape = false
-    for c in tekst:
+    such raw = false
+    for i, c in enumerate(tekst):
         such in_str = len(stapel) > 0 and stapel[-1] == "str"
-        if escape:
+        if escape or (raw and c != "\""):
             escape = false
             continue
         if in_str and c == "\\":
@@ -136,8 +117,12 @@ such zonder_strings much tekst:
             continue
         if in_str and c != "\"" and c != "\{":
             continue
-        if c == "\"" and in_str:
+        if raw:
+            raw = false
+        elif c == "\"" and in_str:
             stapel.pop()
+        elif c == "\"" and opent_raw(tekst, i):
+            raw = true
         elif c == "\"" or (c == "\{" and len(stapel) > 0):
             stapel.append("str" if c == "\"" else "gat")
         elif c == "}" and len(stapel) > 0:
@@ -151,7 +136,7 @@ such code_regels much regels:
     such nr = 0
     for tekst in regels:
         nr += 1
-        such code = rstrip(zonder_commentaar(tekst))
+        such code = zonder_commentaar(tekst).trim_end()
         if code.trim() != "":
             uit.append([nr, code])
     return uit
@@ -164,9 +149,15 @@ such strings_van much code:
     such kaal = ""
     such stapel = []
     such escape = false
-    for c in code:
+    such raw = false
+    for i, c in enumerate(code):
         such in_str = len(stapel) > 0 and stapel[-1] >= 0
-        if in_str and escape:
+        if raw and c != "\"":
+            literals[-1] += c
+        elif raw:
+            raw = false
+            kaal += c
+        elif in_str and escape:
             escape = false
             literals[stapel[-1]] += c
         elif in_str and c == "\"":
@@ -183,7 +174,9 @@ such strings_van much code:
             kaal += c
             if c == "\"":
                 literals.append("")
-                stapel.append(len(literals) - 1)
+                raw = opent_raw(code, i)
+                if not raw:
+                    stapel.append(len(literals) - 1)
             elif c == "\{" and len(stapel) > 0:
                 stapel.append(-1)
             elif c == "}" and len(stapel) > 0:
@@ -216,12 +209,19 @@ such naast much pad, rel:
     return normaliseer(m + "/" + rel)
 wow
 
-such imports_van much regels, pad:
+# Per import de groepen van IMPORT_PATROON: [regel, pad, naam, alias].
+such import_groepen much regels:
     such uit = []
     for r in code_regels(regels):
-        such g = hunt.groups(IMPORT_PATROON, r[1]) if begint(r[1], "so ") else none
-        if g == none:
-            continue
+        such g = hunt.groups(IMPORT_PATROON, r[1]) if r[1].starts_with("so ") else none
+        if g != none:
+            uit.append(g)
+    return uit
+wow
+
+such imports_van much regels, pad:
+    such uit = []
+    for g in import_groepen(regels):
         such doel = none
         if g[1] != none:
             doel = naast(pad, g[1])
@@ -231,6 +231,10 @@ such imports_van much regels, pad:
         if not uit.contains(doel):
             uit.append(doel)
     return uit
+wow
+
+such aliassen_van much regels:
+    return [g[3] for g in import_groepen(regels) if g[3] != none]
 wow
 
 such imports much pad:
@@ -244,7 +248,7 @@ such functies_van much regels:
     such nr = 0
     for tekst in regels:
         nr += 1
-        such code = rstrip(zonder_commentaar(tekst))
+        such code = zonder_commentaar(tekst).trim_end()
         such g = hunt.groups(FUNCTIE_PATROON, code) if is_kop(code) else none
         if g != none:
             such klasse = none
@@ -262,7 +266,7 @@ wow
 
 such is_kop much code:
     such t = code.trim()
-    return (begint(t, "such ") or begint(t, "many ")) and eindigt(t, ":")
+    return (t.starts_with("such ") or t.starts_with("many ")) and t.ends_with(":")
 wow
 
 such sluit much f, nr:
@@ -275,7 +279,7 @@ such functies much pad:
 wow
 
 such is_commentaar much t, prefix:
-    if not begint(t, prefix):
+    if not t.starts_with(prefix):
         return false
     return prefix == "#" or len(t) == len(prefix) or t[len(prefix)] == " "
 wow
@@ -311,7 +315,7 @@ such baseline much guard:
     for pad in bestanden():
         codering[pad.replace("/", ".")] = pad
     for naam in fetch.list(map):
-        if not eindigt(naam, ".txt"):
+        if not naam.ends_with(".txt"):
             continue
         such stam = naam[0:len(naam) - 4]
         such bron = codering[stam] if codering.has(stam) else stam
@@ -339,12 +343,12 @@ wow
 such ratchet_set much guard, gevonden, basis = none:
     such b = basis if basis != none else baseline(guard)
     such fouten = []
-    for pad in gesorteerd(gevonden.keys()):
+    for pad in sorted(gevonden.keys()):
         such oud = b[pad] if b.has(pad) else []
-        for e in uniek(gevonden[pad]):
+        for e in set(gevonden[pad]):
             if not oud.contains(e):
                 fouten.append("Nieuw: {pad}: {e} — fix dit.")
-    for pad in gesorteerd(b.keys()):
+    for pad in sorted(b.keys()):
         if verdwenen(guard, pad, fouten):
             continue
         such nu = gevonden[pad] if gevonden.has(pad) else []
@@ -371,15 +375,15 @@ wow
 such ratchet_aantal much guard, gevonden, basis = none:
     such b = basis if basis != none else baseline(guard)
     such fouten = []
-    for pad in gesorteerd(gevonden.keys()):
+    for pad in sorted(gevonden.keys()):
         such oud = tellers(guard, pad, b[pad] if b.has(pad) else [], [])
-        for sleutel in gesorteerd(gevonden[pad].keys()):
+        for sleutel in sorted(gevonden[pad].keys()):
             such n = gevonden[pad][sleutel]
             if n > 0 and not oud.has(sleutel):
                 fouten.append("Nieuw: {pad}: {sleutel}={n} — fix dit.")
             elif n > 0 and n > oud[sleutel]:
                 fouten.append("Te veel: {pad} {sleutel} {n} > {oud[sleutel]}.")
-    for pad in gesorteerd(b.keys()):
+    for pad in sorted(b.keys()):
         if not verdwenen(guard, pad, fouten):
             verlaag(guard, pad, tellers(guard, pad, b[pad], fouten), gevonden[pad] if gevonden.has(pad) else {}, fouten)
     return fouten
@@ -387,7 +391,7 @@ wow
 
 such verlaag much guard, pad, oud, nu, fouten:
     such bp = baseline_pad(guard, pad)
-    for sleutel in gesorteerd(oud.keys()):
+    for sleutel in sorted(oud.keys()):
         such n = nu[sleutel] if nu.has(sleutel) else 0
         such grens = oud[sleutel]
         if n <= 0:
@@ -401,7 +405,7 @@ such rapport much fouten:
 wow
 
 such is_hek much tekst:
-    return begint(tekst.trim(), "```")
+    return tekst.trim().starts_with("```")
 wow
 
 such kopniveau much tekst:
@@ -452,7 +456,7 @@ such sectie much regels, kop:
         if is_hek(tekst):
             in_blok = not in_blok
         if n > 0 and n <= niveau:
-            binnen = begint(tekst, kop)
+            binnen = tekst.starts_with(kop)
         elif binnen:
             uit.append(tekst)
     return uit
@@ -473,7 +477,7 @@ wow
 
 such cellen much tekst:
     such t = tekst.trim()
-    if not begint(t, "|"):
+    if not t.starts_with("|"):
         return []
     such uit = []
     for c in t.split("|"):

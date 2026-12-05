@@ -46,8 +46,7 @@ wow
 
 such config much data_dir, extra = {}:
     such uit = {"poort": 8085, "data_dir": data_dir, "mollie_key": none, "intern_token": INTERN_TOKEN, "wise_token": none, "bind_host": LOOPBACK, "toegestane_hosts": []}
-    for k in extra:
-        uit[k] = extra[k]
+    uit.update(extra)
     return uit
 wow
 
@@ -61,21 +60,12 @@ such req much s, methode, pad, extra = {}, cfg = none:
         very c = config(data_dir)
     such uit = {"method": methode, "path": pad, "query": {}, "headers": {}, "body": "", "params": {}, "peer_host": LOOPBACK}
     uit[CTX] = {"store": s, "config": c}
-    for k in extra:
-        uit[k] = extra[k]
+    uit.update(extra)
     return uit
 wow
 
 such codeer_component much s:
-    such uit = ""
-    for i in range(len(s)):
-        such ch = s[i]
-        if hunt.test("^[A-Za-z0-9._~-]$", ch):
-            very uit = uit + ch
-        else:
-            for b in bytes(ch):
-                very uit = uit + "%" + bytes([b]).hex().upper()
-    return uit
+    return [char(b) if hunt.test(r"^[A-Za-z0-9._~-]$", char(b)) else "%{b:02X}" for b in bytes(s)].join("")
 wow
 
 # Paren [naam, waarde]; een naam mag herhalen, zoals een formulier met rijen.
@@ -141,7 +131,7 @@ such waarde_of_fout much f:
 wow
 
 such aantal much tekst, deel:
-    return len(tekst.split(deel)) - 1
+    return tekst.count(deel)
 wow
 
 such audit_regels much s, filter = "":

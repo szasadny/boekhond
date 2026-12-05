@@ -2,20 +2,21 @@ so hunt
 so broncode
 so "../../app/services/btw.doge"
 
-so FETCH_MUTATIE = "\\bfetch\\.(write|write_bytes|append|remove|remove_dir|make_dir|rename|copy)\\b"
+so FETCH_MUTATIE = r"\bfetch\.(write|write_bytes|append|remove|remove_dir|make_dir|rename|copy)\b"
 # bron: code = regel zonder stringinhoud, literal = eigen tekst per string, ruw = regel met strings.
 so REGELS = [
     {"naam": "fetch-mutatie", "bron": "code", "patroon": FETCH_MUTATIE, "mag": ["app/store/"]},
-    {"naam": "env", "bron": "code", "patroon": "\\benv\\.get\\(", "mag": ["app/core/config.doge"]},
-    {"naam": "http-client", "bron": "code", "patroon": "\\bhowl\\.request\\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
-    {"naam": "klok", "bron": "code", "patroon": "\\bnap\\.now\\(", "mag": ["lib/datum.doge"]},
+    {"naam": "env", "bron": "code", "patroon": r"\benv\.get\(", "mag": ["app/core/config.doge"]},
+    {"naam": "http-client", "bron": "code", "patroon": r"\bhowl\.request\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
+    {"naam": "klok", "bron": "code", "patroon": r"\bnap\.now\(", "mag": ["lib/datum.doge"]},
     {"naam": "html-tag", "bron": "literal", "patroon": "</?[A-Za-z]", "mag": ["web/html.doge"]},
-    {"naam": "store-call", "bron": "code", "patroon": "\\bstore\\.\\w+\\(", "verboden": ["app/handlers/", "app/views/"]},
-    {"naam": "store-naam", "bron": "code", "patroon": "\\bstore\\b", "verboden": ["app/views/"]},
+    {"naam": "store-call", "bron": "code", "patroon": r"\bstore\.\w+\(", "verboden": ["app/handlers/", "app/views/"]},
+    {"naam": "store-naam", "bron": "code", "patroon": r"\bstore\b", "verboden": ["app/views/"]},
     {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
     {"naam": "bonk-literal", "bron": "code", "patroon": "\\bbonk \"", "mag": []},
     {"naam": "btw-literal", "bron": "btw", "mag": ["app/services/btw.doge"]},
-    {"naam": "float", "bron": "code", "patroon": "\\bfloat\\(", "mag": []},
+    {"naam": "float", "bron": "code", "patroon": r"\bfloat\(", "mag": []},
+    {"naam": "string-vorm", "bron": "ruw", "patroon": "\"\"\"", "mag": []},
     {"naam": "naam-literal", "bron": "ruw", "patroon": "\\.(laad|lees|commit|commit_alle|audit)\\( *\"|\"actie\": *\"", "mag": []},
 ]
 so UITLEG = {
@@ -30,12 +31,13 @@ so UITLEG = {
     "bonk-literal": "bonk een benoemde domeinfout, geen losse string",
     "btw-literal": "gebruik de btw-codes en rubrieken via app/services/btw.doge",
     "float": "geld is Decimal; geen float()",
+    "string-vorm": "geen multiline string: de regelgebaseerde guards zien er niet in",
     "naam-literal": "gebruik collectie.X of auditacties.X in plaats van een string",
 }
 
 such onder much pad, prefixen:
     for p in prefixen:
-        if pad == p or (broncode.eindigt(p, "/") and broncode.begint(pad, p)):
+        if pad == p or (p.ends_with("/") and pad.starts_with(p)):
             return true
     return false
 wow
@@ -99,8 +101,8 @@ such toelichting much fouten, gevonden, plekken:
         such extra = ""
         for pad in gevonden.keys():
             for naam in gevonden[pad].keys():
-                such nieuw = broncode.begint(f, "Nieuw: {pad}: {naam}=")
-                if nieuw or broncode.begint(f, "Te veel: {pad} {naam} "):
+                such nieuw = f.starts_with("Nieuw: {pad}: {naam}=")
+                if nieuw or f.starts_with("Te veel: {pad} {naam} "):
                     such nrs = plekken["{pad} {naam}"]
                     such woord = "regels" if "," in nrs else "regel"
                     extra = " Op {woord} {nrs}: {UITLEG[naam]}."
@@ -115,6 +117,13 @@ such test_eigenaarschap:
     for pad in broncode.doge_bronnen():
         meet(pad, namen, gevonden, plekken)
     broncode.rapport(toelichting(broncode.ratchet_aantal("eigenaarschap", gevonden), gevonden, plekken))
+wow
+
+such test_eigenaarschap_string_vorm:
+    such regel = [r for r in REGELS if r["naam"] == "string-vorm"][0]
+    such gevallen = [["such brief = \"\"\"", 1], ["    \"\"\".upper()", 1], ["such p = r\"\"\"", 1], ["such s = \"\\\"\\\"\"", 0], ["such s = \"\" + \"\"", 0]]
+    for g in gevallen:
+        amaze treffers(regel, {"ruw": g[0]}, {}) == g[1], g[0]
 wow
 
 wow

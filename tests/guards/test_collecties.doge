@@ -1,7 +1,7 @@
 so hunt
 so broncode
 
-so PATROON = "\\bcollectie\\.([A-Z][A-Z0-9_]*)\\b"
+so PATROON = r"\bcollectie\.([A-Z][A-Z0-9_]*)\b"
 so VRIJ = ["app/services/overdracht.doge"]
 so EIGENAAR = {
     "JOURNAAL": "app/services/journaal.doge",

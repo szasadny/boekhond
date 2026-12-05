@@ -15,23 +15,23 @@ so DOC_MAPPEN = ["docs/", ".claude/agents/", ".agents/skills/writing-doge/", ".a
 # Runtime-state onder data/ en gitignored build-output staan niet in git; <…> en {…} zijn placeholders.
 so UITGEZONDERD = ["data/", "static/js/"]
 so PLACEHOLDER = "[<\{]"
-so NARRATIEF = ["[Pp]hase \\d", "[Ff]ase \\d", "voorheen", "decided 20", "[Vv]erified (in|through)", "Built in"]
+so NARRATIEF = [r"[Pp]hase \d", r"[Ff]ase \d", "voorheen", "decided 20", "[Vv]erified (in|through)", "Built in"]
 # Een term tussen backticks of quotes is een citaat (bv. een verboden woord in een regel), geen verhaal.
 so CITAAT = "`[^`]*`|\"[^\"]*\""
-so VERSIE = "[Dd]oge[A-Za-z]*.\{0,30}0\\.\\d+\\.\\d+|0\\.\\d+\\.\\d+.\{0,30}[Dd]oge"
-so EMAIL = "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]\{2,}"
+so VERSIE = r"[Dd]oge[A-Za-z]*.{0,30}0\.\d+\.\d+|0\.\d+\.\d+.{0,30}[Dd]oge"
+so EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"
 so ANKER = "(:[0-9]+(-[0-9]+)?|#.*)$"
 so EXTERN = "^([a-z]+:|#)"
 so BRON_PATROON = "^so BRON_[A-Z_]+ = \"([^\"]+)\"$"
 so STAM_PATROON = "^`([a-z_0-9]+)`$"
-so DSON_PATROON = "\\b[a-z_]+\\.dson\\b"
+so DSON_PATROON = r"\b[a-z_]+\.dson\b"
 so MAP_KOP = "## Project map"
 so MODULE_KOP = "## 3."
 so ENUM_KOP = "## 6."
 
 such onder much pad, prefixen:
     for p in prefixen:
-        if broncode.begint(pad, p):
+        if pad.starts_with(p):
             return true
     return false
 wow
@@ -39,7 +39,7 @@ wow
 such docs much alle:
     such uit = []
     for pad in alle:
-        if broncode.eindigt(pad, ".md") and (LOSSE_DOCS.contains(pad) or onder(pad, DOC_MAPPEN)):
+        if pad.ends_with(".md") and (LOSSE_DOCS.contains(pad) or onder(pad, DOC_MAPPEN)):
             uit.append(pad)
     return uit
 wow
@@ -118,10 +118,10 @@ wow
 
 such set_fouten much wat, verwacht, genoemd, waar:
     such fouten = []
-    for x in broncode.gesorteerd(broncode.uniek(verwacht)):
+    for x in sorted(set(verwacht)):
         if not genoemd.contains(x):
             fouten.append("{waar} mist {wat} {x}; voeg hem toe.")
-    for x in broncode.gesorteerd(broncode.uniek(genoemd)):
+    for x in sorted(set(genoemd)):
         if not verwacht.contains(x):
             fouten.append("{waar} noemt {wat} {x}, maar die bestaat niet; haal hem weg.")
     return fouten
@@ -186,7 +186,7 @@ wow
 
 such test_docs_regelbudget:
     such fouten = []
-    for pad in broncode.gesorteerd(BUDGETTEN.keys()):
+    for pad in sorted(BUDGETTEN.keys()):
         such n = len(broncode.regels(pad))
         such budget = BUDGETTEN[pad]
         if n > budget:

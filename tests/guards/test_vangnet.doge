@@ -1,7 +1,7 @@
 so hunt
 so broncode
 
-so CATCH_PATROON = "^( *)oh no ([A-Za-z_][A-Za-z0-9_]*)!$"
+so CATCH_PATROON = "^( *)oh no(?: ([A-Za-z_][A-Za-z0-9_]*))?!$"
 # Buitenste lussen die nooit mogen sneuvelen; dagtaak vangt per stap.
 so TOEGESTAAN = [
     ["main.doge", "afhandel"],
@@ -31,12 +31,15 @@ such functie_op much fs, nr:
     return beste["naam"]
 wow
 
+# Een kale oh no! heeft geen naam om smal op te vangen.
 such smal much x, blok:
+    if x == none:
+        return false
     if len(blok) > 0 and blok[0].trim() == "bonk " + x:
         return true
     for code in blok:
         such kaal = broncode.strings_van(code)["code"]
-        if hunt.test("\\b" + x + "\\.type\\b", kaal):
+        if hunt.test(r"\b" + x + r"\.type\b", kaal):
             return true
         if ("fouten.is_domein(" + x + ")") in kaal or ("weergave.domeinfout(" + x + ")") in kaal:
             return true
@@ -58,7 +61,7 @@ such brede_catches much pad, regels:
     such uit = []
     such i = 0
     for r in code:
-        such g = hunt.groups(CATCH_PATROON, r[1]) if "oh no " in r[1] else none
+        such g = hunt.groups(CATCH_PATROON, r[1]) if "oh no" in r[1] else none
         if g != none and not smal(g[2], blok_na(code, i, len(g[1]))):
             such functie = functie_op(fs, r[0])
             if not toegestaan(pad, functie):
@@ -72,10 +75,10 @@ such toelichting much fouten, plekken:
     for f in fouten:
         such extra = ""
         for sleutel in plekken.keys():
-            if broncode.begint(f, "Nieuw: {sleutel} "):
+            if f.starts_with("Nieuw: {sleutel} "):
                 such p = plekken[sleutel]
                 such woord = "regels" if len(p["nrs"]) > 1 else "regel"
-                such hint = HINT.replace("\{x}", p["var"])
+                such hint = HINT.replace("\{x}", p["var"] if p["var"] != none else "err")
                 extra = " Op {woord} {p["nrs"].join(", ")}: {hint}."
         uit.append(f + extra)
     return uit
@@ -87,6 +90,13 @@ such test_vangnet_smal:
     amaze smal("e", ["        bonk e"])
     amaze not smal("err", ["        return weergave.fout(err.message)"])
     amaze not smal("err", ["        return weergave.domeinfout(ander)"])
+    amaze not smal(none, ["        bonk err"])
+wow
+
+such test_vangnet_kale_catch_is_breed:
+    such rs = ["such f:", "    pls", "        g()", "    oh no!", "        return none", "wow"]
+    amaze brede_catches("lib/x.doge", rs) == [{"functie": "f", "nr": 4, "var": none}]
+    amaze toelichting(["Nieuw: lib/x.doge: f — fix dit."], {"lib/x.doge: f": {"var": none, "nrs": ["4"]}})[0].ends_with("bonk err.")
 wow
 
 such test_vangnet:

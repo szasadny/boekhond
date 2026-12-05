@@ -33,7 +33,7 @@ such laag much pad:
     if pad == "app/routes.doge":
         return "routes"
     for l in LAGEN:
-        if broncode.begint(pad, l[0]):
+        if pad.starts_with(l[0]):
             return l[1]
     return none
 wow
@@ -41,10 +41,10 @@ wow
 such mag much l, doel:
     if doel == "main.doge":
         return false
-    if broncode.begint(doel, "stdlib:") or l == "main" or l == "tests":
+    if doel.starts_with("stdlib:") or l == "main" or l == "tests":
         return true
     for p in TOEGESTAAN[l]:
-        if doel == p or (broncode.eindigt(p, "/") and broncode.begint(doel, p)):
+        if doel == p or (p.ends_with("/") and doel.starts_with(p)):
             return true
     return false
 wow
@@ -68,7 +68,7 @@ wow
 
 such tarjan much graaf:
     such st = {"teller": 0, "idx": {}, "low": {}, "stapel": [], "op": {}, "sccs": []}
-    for v in broncode.gesorteerd(graaf.keys()):
+    for v in sorted(graaf.keys()):
         if not st["idx"].has(v):
             verbind(v, graaf, st)
     return st["sccs"]
@@ -96,7 +96,7 @@ such verbind much v, graaf, st:
         top = st["stapel"].pop()
         st["op"][top] = false
         scc.append(top)
-    st["sccs"].append(broncode.gesorteerd(scc))
+    st["sccs"].append(sorted(scc))
 wow
 
 # Alleen bronbestanden: tests mogen alles importeren en vormen geen cyclus met de app.
@@ -131,12 +131,12 @@ wow
 
 such suffix_fouten much paden, gevonden:
     for pad in paden:
-        such h = broncode.eindigt(pad, "_h.doge")
-        such v = broncode.eindigt(pad, "_v.doge")
-        if broncode.begint(pad, "app/handlers/"):
+        such h = pad.ends_with("_h.doge")
+        such v = pad.ends_with("_v.doge")
+        if pad.starts_with("app/handlers/"):
             if not h:
                 voeg_toe(gevonden, pad, "suffix ontbreekt")
-        elif broncode.begint(pad, "app/views/"):
+        elif pad.starts_with("app/views/"):
             if not v:
                 voeg_toe(gevonden, pad, "suffix ontbreekt")
         elif h or v:
@@ -144,7 +144,7 @@ such suffix_fouten much paden, gevonden:
 wow
 
 such module_naam much doel:
-    if broncode.begint(doel, "stdlib:"):
+    if doel.starts_with("stdlib:"):
         return doel[7:]
     such b = fetch.basename(doel)
     return b[0:len(b) - 5]
@@ -153,7 +153,7 @@ wow
 such locals_van much code:
     if "such " not in code:
         return []
-    such g = hunt.groups(PARAMS_PATROON, code) if broncode.eindigt(code, ":") else none
+    such g = hunt.groups(PARAMS_PATROON, code) if code.ends_with(":") else none
     if g == none and "=" in code:
         g = hunt.groups(DECLARATIE_PATROON, code)
     if g == none:
@@ -161,7 +161,7 @@ such locals_van much code:
     such uit = []
     for deel in g[1].split(","):
         such t = deel.trim()
-        if broncode.begint(t, "many "):
+        if t.starts_with("many "):
             t = t[5:].trim()
         uit.append(t.split("=")[0].trim())
     return uit
@@ -177,20 +177,12 @@ such schaduw_fouten much pad, regels, doelen, gevonden:
                 voeg_toe(gevonden, pad, "schaduw " + naam)
 wow
 
-# Onder doge test botsen geneste functies met dezelfde naam binnen een bestand: de laatste wint, captures worden none.
-such geneste_fouten much pad, regels, gevonden:
-    such top = []
-    such genest = []
-    for f in broncode.functies_van(regels):
-        if f["soort"] == "such" and f["top"]:
-            top.append(f["naam"])
-        elif f["soort"] == "such" and f["klasse"] == none:
-            genest.append(f["naam"])
-    such gezien = []
-    for naam in genest:
-        if top.contains(naam) or gezien.contains(naam):
-            voeg_toe(gevonden, pad, "dubbele geneste functie " + naam)
-        gezien.append(naam)
+# Een alias maakt de stam onvindbaar voor de guards die op modulenaam zoeken.
+such alias_fouten much pad, regels, gevonden:
+    if laag(pad) == "tests":
+        return none
+    for naam in broncode.aliassen_van(regels):
+        voeg_toe(gevonden, pad, "alias " + naam)
 wow
 
 such test_lagen:
@@ -205,8 +197,15 @@ such test_lagen:
     for pad in graaf.keys():
         such rs = broncode.regels(pad)
         schaduw_fouten(pad, rs, graaf[pad], gevonden)
-        geneste_fouten(pad, rs, gevonden)
+        alias_fouten(pad, rs, gevonden)
     broncode.rapport(broncode.ratchet_set("lagen", gevonden))
+wow
+
+such test_lagen_alias:
+    such gevonden = {}
+    alias_fouten("lib/x.doge", ["so nerd aka n", "so \"../web/html.doge\" aka h", "so fetch"], gevonden)
+    alias_fouten("tests/test_x.doge", ["so nerd aka n"], gevonden)
+    amaze gevonden == {"lib/x.doge": ["alias n", "alias h"]}
 wow
 
 wow

@@ -66,7 +66,7 @@ wow
 
 such test_upload_limieten_gelijk_in_djs:
     such djs = lees(DJS)
-    such ext = js_lijst(groep("var TOEGESTANE_EXT = \\[([^\\]]*)\\]", djs, DJS))
+    such ext = js_lijst(groep(r"var TOEGESTANE_EXT = \[([^\]]*)\]", djs, DJS))
     amaze ext == bijlagen.TOEGESTANE_EXT, "TOEGESTANE_EXT in {DJS} is {ext}, bijlagen.doge zegt {bijlagen.TOEGESTANE_EXT}; pas {DJS} aan"
     such max_bytes = int(groep("var MAX_BYTES = ([0-9]+)", djs, DJS))
     amaze max_bytes == bijlagen.MAX_BYTES, "MAX_BYTES in {DJS} is {max_bytes}, bijlagen.doge zegt {bijlagen.MAX_BYTES}; pas {DJS} aan"
@@ -74,7 +74,7 @@ wow
 
 such test_doge_versie_formaat:
     such regel = lees(DOGE_VERSIE).trim()
-    amaze hunt.test("^[0-9]+\\.[0-9]+\\.[0-9]+ [0-9a-f]\{64\}$", regel), "{DOGE_VERSIE} moet '<semver> <sha256 in 64 hex>' zijn, is '{regel}'; pas {DOGE_VERSIE} aan"
+    amaze hunt.test(r"^[0-9]+\.[0-9]+\.[0-9]+ [0-9a-f]{64}$", regel), "{DOGE_VERSIE} moet '<semver> <sha256 in 64 hex>' zijn, is '{regel}'; pas {DOGE_VERSIE} aan"
 wow
 
 such test_doge_versie_enige_bron:

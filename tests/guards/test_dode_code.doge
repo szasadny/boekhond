@@ -3,7 +3,7 @@ so hunt
 so broncode
 
 so MAIN = "main.doge"
-so TOKEN_PATROON = "\\.?[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)?"
+so TOKEN_PATROON = r"\.?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?"
 
 such module_naam much pad:
     such b = fetch.basename(pad)
@@ -25,7 +25,7 @@ such verzamel much pad, regels, bronnen, lokaal, extern:
     such namen = {}
     for r in broncode.code_regels(regels):
         for t in hunt.find_all(TOKEN_PATROON, broncode.zonder_strings(r[1])):
-            if broncode.begint(t, "."):
+            if t.starts_with("."):
                 continue
             such delen = t.split(".")
             voeg_toe(namen, delen[0], r[0])
