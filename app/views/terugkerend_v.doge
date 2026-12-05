@@ -1,0 +1,98 @@
+so "../../web/html.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so TITEL = "Terugkerende kosten"
+so KOPPEN = ["Leverancier", "Omschrijving", "Bedrag ex", "Rekening", "Btw-code", "Dag", "Vanaf", "Actie"]
+so RECHTS = [2, 5]
+so BIJSCHRIFT = "Kostensjablonen"
+so DEACTIVEER_TITEL = "Kostensjabloon deactiveren"
+so KOERS_UITLEG = "Dollarbedragen worden bij het boeken omgerekend met de actuele Wise-koers. Koers en dollarbedrag worden bij de journaalpost bewaard."
+
+such dialoog_id much id:
+    return "deactiveer-" + id
+wow
+
+such sjabloon_naam much s:
+    return "{s["leverancier"]}: {s["omschrijving"]}"
+wow
+
+such verborgen_naam much s:
+    return html.el("span", " sjabloon " + sjabloon_naam(s), {"class": "visually-hidden"})
+wow
+
+such actie much s:
+    if not s["actief"]:
+        such knop = html.knop(["Activeren", verborgen_naam(s)])
+        return ["inactief ", html.formulier(paden.terugkerend_activeer(s["id"]), "post", knop, attrs = {"class": "inline"})]
+    return html.opener(dialoog_id(s["id"]), ["Deactiveren", verborgen_naam(s)])
+wow
+
+such deactiveer_knop much s:
+    return "Sjabloon {sjabloon_naam(s)} deactiveren"
+wow
+
+such dialoog much s:
+    such tekst = meldingen.sjabloon_deactiveren_vraag(s["leverancier"], s["omschrijving"])
+    return onderdelen_v.bevestig(dialoog_id(s["id"]), DEACTIVEER_TITEL, tekst, paden.terugkerend_deactiveer(s["id"]), deactiveer_knop(s))
+wow
+
+such lijst much rijen:
+    such cellen = [[s["leverancier"], s["omschrijving"], s["bedrag"], s["kosten_rek"], s["btw"], s["dag"], s["vanaf"], actie(s)] for s in rijen]
+    such tabel = html.tabel(KOPPEN, cellen, RECHTS, bijschrift = BIJSCHRIFT)
+    return [html.tabel_regio(BIJSCHRIFT, tabel), [dialoog(s) for s in rijen if s["actief"]]]
+wow
+
+such genereer_formulier:
+    return html.formulier(paden.TERUGKEREND_GENEREER, "post", html.knop("Genereer nu"))
+wow
+
+such resultaat_van much res:
+    if res == none:
+        return none
+    such samenvatting = html.el("p", meldingen.boek_samenvatting(res["geboekt"], len(res["fouten"])))
+    return [samenvatting, [onderdelen_v.fout(f["reden"]) for f in res["fouten"]]]
+wow
+
+such toevoeg_formulier much model, invoer, fout:
+    such rek_opties = onderdelen_v.met_leeg(model["rekening_opties"], meldingen.KIES_KOSTENREKENING_OPTIE)
+    such btw_opties = onderdelen_v.met_leeg(model["btw_opties"], meldingen.STANDAARD_VAN_KOSTENREKENING_OPTIE)
+    such max_dag = model["max_dag"]
+    such velden = [
+        html.veld("leverancier", "Leverancier", "text", invoer.get("leverancier", ""), fout),
+        html.veld("omschrijving", "Omschrijving", "text", invoer.get("omschrijving", ""), fout),
+        html.veld("bedrag_ex", "Bedrag excl. btw (in gekozen valuta)", "text", invoer.get("bedrag_ex", ""), fout, {"required": true, "inputmode": "decimal"}),
+        html.keuze("valuta", "Valuta", model["valuta_opties"], invoer.get("valuta", model["standaard_valuta"]), fout),
+        html.keuze("kosten_rek", "Kostenrekening", rek_opties, invoer.get("kosten_rek", ""), fout, {"required": true}),
+        html.keuze("btw_code", "Btw-code", btw_opties, invoer.get("btw_code", ""), fout),
+        html.veld("dag", "Dag van de maand (1-{max_dag})", "number", invoer.get("dag", "1"), fout, {"required": true, "min": 1, "max": max_dag}),
+        html.veld("vanaf", "Vanaf (maand)", "month", invoer.get("vanaf", model["standaard_vanaf"]), fout, {"required": true}),
+        html.knop("Toevoegen"),
+    ]
+    return html.formulier(paden.TERUGKEREND, "post", velden, fout)
+wow
+
+# fout hoort bij het toevoegformulier, actiefout bij (de)activeren of genereren, resultaat bij een geslaagde genereer.
+such pagina much model, invoer = {}, fout = none, actiefout = none, resultaat = none:
+    such inhoud = [
+        onderdelen_v.fout(actiefout.message) if actiefout != none else none,
+        resultaat_van(resultaat),
+        html.el("h1", TITEL),
+        lijst(model["rijen"]),
+        genereer_formulier(),
+        html.el("h2", "Nieuw sjabloon"),
+        html.el("p", KOERS_UITLEG),
+        toevoeg_formulier(model, invoer, fout),
+        onderdelen_v.btw_legenda(model["legenda"]),
+    ]
+    return layout_v.pagina(TITEL, inhoud, paden.TERUGKEREND)
+wow
+
+such bevestig_pagina much s:
+    such tekst = meldingen.sjabloon_deactiveren_vraag(s["leverancier"], s["omschrijving"])
+    such inhoud = onderdelen_v.bevestig_inhoud(DEACTIVEER_TITEL, tekst, paden.terugkerend_deactiveer(s["id"]), deactiveer_knop(s), paden.TERUGKEREND)
+    return layout_v.pagina(DEACTIVEER_TITEL, inhoud, paden.TERUGKEREND)
+wow
+wow

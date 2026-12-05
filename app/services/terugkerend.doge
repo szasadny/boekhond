@@ -43,28 +43,43 @@ such geldige_maand much m:
         return false
 wow
 
-such voeg_toe much store, sjabloon:
+# Een Fout uit een gedeelde check wijst het formulierveld aan.
+such met_veld much veld, check:
+    pls
+        return check()
+    oh no err!
+        if not isa(err, fouten.Ongeldig) or err.veld != none:
+            bonk err
+        bonk fouten.Ongeldig(err.message, veld = veld)
+wow
+
+# De opgeloste code gaat mee op het sjabloon: een latere wijziging van de rekening raakt het niet.
+such btw_code_van much store, sjabloon:
     such rek_lijst = rekeningen.alle(store)
-    rekeningen.kostenrekening(rek_lijst, sjabloon["kosten_rek"])
-    # De opgeloste code gaat mee op het sjabloon: een latere wijziging van de rekening raakt het niet.
-    such code = journaal.inkoop_btw_code(rek_lijst, sjabloon["kosten_rek"], sjabloon["btw_code"])
-    sjabloon["btw_code"] = code
-    if btw.controleer_code(code)["soort"] != "inkoop":
-        bonk fouten.Ongeldig(meldingen.verkoopcode_op_sjabloon(code))
+    such rek = sjabloon["kosten_rek"]
+    met_veld("kosten_rek", much: rekeningen.kostenrekening(rek_lijst, rek))
+    such code = met_veld("btw_code", much: journaal.inkoop_btw_code(rek_lijst, rek, sjabloon["btw_code"]))
+    if met_veld("btw_code", much: btw.controleer_code(code))["soort"] != "inkoop":
+        bonk fouten.Ongeldig(meldingen.verkoopcode_op_sjabloon(code), veld = "btw_code")
+    return code
+wow
+
+such voeg_toe much store, sjabloon:
+    sjabloon["btw_code"] = btw_code_van(store, sjabloon)
     # Decimal of canonieke string; opgeslagen als string.
-    such bedrag = geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"])))
+    such bedrag = met_veld("bedrag_ex", much: geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"]))))
     if bedrag <= dec("0"):
-        bonk fouten.Ongeldig(meldingen.BEDRAG_NIET_POSITIEF)
+        bonk fouten.Ongeldig(meldingen.BEDRAG_NIET_POSITIEF, veld = "bedrag_ex")
     sjabloon["bedrag_ex"] = str(bedrag)
     such dag = sjabloon["dag"]
-    if dag < 1 or dag > MAX_DAG:
-        bonk fouten.Ongeldig(meldingen.dag_buiten_bereik(MAX_DAG))
+    if type(dag) != "Int" or dag < 1 or dag > MAX_DAG:
+        bonk fouten.Ongeldig(meldingen.dag_buiten_bereik(MAX_DAG), veld = "dag")
     if not geldige_maand(sjabloon["vanaf"]):
         such vf = sjabloon["vanaf"]
-        bonk fouten.Ongeldig(meldingen.ongeldige_vanaf_maand(vf))
+        bonk fouten.Ongeldig(meldingen.ongeldige_vanaf_maand(vf), veld = "vanaf")
     such val = valuta_van(sjabloon)
     if not wisselkoers.VALUTA.contains(val):
-        bonk fouten.Ongeldig(meldingen.onbekende_valuta(val))
+        bonk fouten.Ongeldig(meldingen.onbekende_valuta(val), veld = "valuta")
     sjabloon["valuta"] = val
     such lijst = alle(store)
     such id = store.nieuw_id("s")
@@ -73,6 +88,34 @@ such voeg_toe much store, sjabloon:
     lijst.append(sjabloon)
     store.commit(collectie.TERUGKEREND, lijst, auditacties.AANGEMAAKT, "kostensjabloon", id, sjabloon)
     return sjabloon
+wow
+
+such overzicht_rij much s:
+    such bedrag = geld.formatteer(geld.bedrag(s["bedrag_ex"]))
+    return {
+        "id": s["id"],
+        "leverancier": s["leverancier"],
+        "omschrijving": s["omschrijving"],
+        "bedrag": "{valuta_van(s)} {bedrag}",
+        "kosten_rek": s["kosten_rek"],
+        "btw": btw.label(s["btw_code"]),
+        "dag": s["dag"],
+        "vanaf": s["vanaf"],
+        "actief": s["actief"],
+    }
+wow
+
+such overzicht much store:
+    return {
+        "rijen": [overzicht_rij(s) for s in alle(store)],
+        "rekening_opties": rekeningen.kosten_opties(store),
+        "btw_opties": btw.opties("inkoop"),
+        "legenda": btw.legenda("inkoop"),
+        "valuta_opties": [[v, v] for v in wisselkoers.VALUTA],
+        "standaard_valuta": geld.EUR,
+        "max_dag": MAX_DAG,
+        "standaard_vanaf": store.vandaag()[0:7],
+    }
 wow
 
 # Nooit verwijderen (bewaarplicht). Weigerregels in activering; none = onbekend id.

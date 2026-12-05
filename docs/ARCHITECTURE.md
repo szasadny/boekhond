@@ -154,7 +154,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `rekeningen_h`, `rekeningen_v` | Rekeningschema page, add, (de)activate with a bevestigdialoog |
 | `layout_v` | Nav, page and print layout, error page |
 | `onderdelen_v` | Foutbanner, btw-legenda, bevestigdialoog and its no-JS page, lege optie |
-| `terugkerend_h` | Kostensjablonen page, add, (de)activate, generate |
+| `terugkerend_h`, `terugkerend_v` | Kostensjablonen page, add, (de)activate with a bevestigdialoog, generate |
 | `afhandeling` | `Afhandeling`: one request to response Bytes, never raises; crash log without the message |
 | `http` | Request parsing, `bouw_response`, response helpers, `serveer`, `verbinding` |
 | `router` | `Router`: method + pattern, path params, 404/405 |

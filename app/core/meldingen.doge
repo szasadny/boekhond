@@ -36,6 +36,7 @@ so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
 so INTERNE_FOUT = "interne fout"
 so GEEN_OPTIE = "(geen)"
 so KIES_KOSTENREKENING_OPTIE = "(kies kostenrekening)"
+so STANDAARD_VAN_KOSTENREKENING_OPTIE = "standaard van de kostenrekening"
 so ANNULEREN = "Annuleren"
 so TERMIJN_VERSTREKEN = "Termijn verstreken."
 so BTW_LEGENDA_VRAAG = "Wat betekenen de btw-codes?"
@@ -318,5 +319,10 @@ wow
 such rekening_deactiveren_vraag much nummer, naam:
     such vraag = "Rekening {nummer} {naam} deactiveren?"
     return vraag + " Daarna kun je er niet meer op boeken. Bestaande boekingen blijven staan en je kunt de rekening later weer activeren."
+wow
+
+such sjabloon_deactiveren_vraag much leverancier, omschrijving:
+    such vraag = "Sjabloon {leverancier}: {omschrijving} deactiveren?"
+    return vraag + " Daarna worden er geen nieuwe maandposten meer geboekt. Bestaande posten blijven staan en je kunt het sjabloon later weer activeren."
 wow
 wow

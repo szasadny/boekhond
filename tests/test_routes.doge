@@ -41,7 +41,7 @@ such test_routes_onbekend_id_is_404:
         such st = verwerk(s, "GET", pad)["status"]
         amaze st == 404, "GET {pad} gaf {st}"
         n += 1
-    amaze n == 3
+    amaze n == 2
     fixtures.schoon(NAAM)
 wow
 
@@ -52,6 +52,16 @@ such test_routes_rekening_deactiveren_alleen_post:
     amaze get["status"] == 405
     amaze get["headers"]["Allow"] == "POST"
     amaze verwerk(s, "POST", pad)["status"] == 200
+    fixtures.schoon(NAAM)
+wow
+
+such test_routes_kostensjabloon_deactiveren_alleen_post:
+    such s = fixtures.verse_store(NAAM)
+    such pad = paden.terugkerend_deactiveer("s-1")
+    such get = verwerk(s, "GET", pad)
+    amaze get["status"] == 405
+    amaze get["headers"]["Allow"] == "POST"
+    amaze verwerk(s, "POST", pad)["status"] == 404
     fixtures.schoon(NAAM)
 wow
 

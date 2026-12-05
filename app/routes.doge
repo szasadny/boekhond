@@ -50,7 +50,6 @@ so ROUTES = [
     ["POST", paden.MOLLIE_AFGEHANDELD, mollie_h.afgehandeld],
     ["GET", paden.TERUGKEREND, terugkerend_h.lijst],
     ["POST", paden.TERUGKEREND, terugkerend_h.toevoegen],
-    ["GET", paden.TERUGKEREND_DEACTIVEER, terugkerend_h.deactiveer_bevestig],
     ["POST", paden.TERUGKEREND_DEACTIVEER, terugkerend_h.deactiveer],
     ["POST", paden.TERUGKEREND_ACTIVEER, terugkerend_h.activeer],
     ["POST", paden.TERUGKEREND_GENEREER, terugkerend_h.genereer],

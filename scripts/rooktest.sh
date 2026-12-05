@@ -42,7 +42,6 @@ declare -A AFWIJKENDE_STATUS=(
 ONBEKENDE_IDS=(
     /journaal/rook-onbekend
     /bijlagen/rook-onbekend
-    /terugkerend/rook-onbekend/deactiveer
 )
 
 SECURITY_KOPPEN=(
@@ -158,6 +157,7 @@ for route in "${ONBEKENDE_IDS[@]}"; do
     verwacht "GET $route" 404 "$(status "$base$route")"
 done
 verwacht "POST /rekeningen/rook-onbekend/deactiveer" 404 "$(status -X POST "${POST_KOPPEN[@]}" "$base/rekeningen/rook-onbekend/deactiveer")"
+verwacht "POST /terugkerend/rook-onbekend/deactiveer" 404 "$(status -X POST "${POST_KOPPEN[@]}" "$base/terugkerend/rook-onbekend/deactiveer")"
 
 verwacht "POST /internal/run-recurring zonder token" 403 "$(status -X POST "$base/internal/run-recurring")"
 
