@@ -3,44 +3,13 @@ so pack
 so nap
 so "lib/datum.doge"
 so "web/http.doge"
-so "web/static.doge"
-so "web/herkomst.doge"
+so "web/afhandeling.doge"
 so "app/core/config.doge"
 so "app/core/paden.doge"
 so "app/core/meldingen.doge"
 so "app/routes.doge"
 so "app/store/store.doge"
 so "app/services/rekeningen.doge"
-
-# Geen login: single-user achter LAN/VPN. State gaat via req["ctx"]: de router roept
-# handler(req) positioneel aan en closures bereiken de bootstate niet.
-
-such begint_met much s, voorvoegsel:
-    if len(s) < len(voorvoegsel):
-        return false
-    return s[0:len(voorvoegsel)] == voorvoegsel
-wow
-
-# Alles in één pls/oh no: een fout geeft een schone 500 en de verwerk-loop sneuvelt nooit.
-such afhandel much req, r, winkel, cfg:
-    pls
-        if req.has("afgewezen"):
-            return http.bouw_response(req["afgewezen"])
-        such reden = herkomst.weiger_reden(req, cfg["toegestane_hosts"])
-        if reden != none:
-            return http.bouw_response(http.tekst_response(403, reden))
-        such pad = req["path"]
-        such resp = none
-        if begint_met(pad, paden.STATIC_PREFIX):
-            very resp = static.bedien(config.STATIC_MAP, pad[len(paden.STATIC_PREFIX):], req["headers"])
-        else:
-            req["ctx"] = {"store": winkel, "config": cfg}
-            very resp = r.verwerk(req)
-        return http.bouw_response(resp, req["method"] == "HEAD")
-    oh no err!
-        bark "verzoekfout: " + err.message
-        return http.bouw_response(http.tekst_response(500, meldingen.INTERNE_FOUT))
-wow
 
 # Pups delen geen state: loopback-HTTP naar /internal/run-recurring is het enige kanaal.
 # Fouten blijven binnen de lus zodat de pup nooit sneuvelt.
@@ -65,7 +34,12 @@ such start:
         bark melding
     such winkel = store.Store(cfg["data_dir"], datum.Klok())
     rekeningen.seed(winkel)
-    such r = routes.maak_router()
+    # Geen login (LAN/VPN-only); handlers krijgen de bootstate via req["ctx"].
+    such ctx = {"store": winkel, "config": cfg}
+    such afh = afhandeling.Afhandeling(
+        router = routes.maak_router(), ctx = ctx, hosts = cfg["toegestane_hosts"],
+        static_prefix = paden.STATIC_PREFIX, static_map = config.STATIC_MAP, interne_fout = meldingen.INTERNE_FOUT,
+    )
     such host = cfg["bind_host"]
     such listener = howl.listen(host, cfg["poort"])
     such p = cfg["poort"]
@@ -76,7 +50,7 @@ such start:
     pack.zoom(http.serveer, [listener, verzoeken, routes.BODY_CAPS])
     while true:
         such item = pack.sniff(verzoeken)
-        pack.drop(item[1], afhandel(item[0], r, winkel, cfg))
+        pack.drop(item[1], afh.verwerk(item[0]))
 wow
 
 start()

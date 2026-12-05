@@ -4,7 +4,8 @@ so broncode
 so CATCH_PATROON = "^( *)oh no(?: ([A-Za-z_][A-Za-z0-9_]*))?!$"
 # Buitenste lussen die nooit mogen sneuvelen; dagtaak vangt per stap.
 so TOEGESTAAN = [
-    ["main.doge", "afhandel"],
+    ["web/afhandeling.doge", "Afhandeling.verwerk"],
+    ["web/afhandeling.doge", "Afhandeling.fout_response"],
     ["main.doge", "scheduler_lus"],
     ["web/http.doge", "serveer"],
     ["web/http.doge", "verbinding"],

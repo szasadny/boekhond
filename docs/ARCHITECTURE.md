@@ -53,6 +53,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
 | Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
 | Boot, the scheduler pup and the request loop | `main.doge` |
+| Handling one request: refusal, herkomst, static, router, the catch-all 500 | `web/afhandeling.doge` |
 | HTTP/1.1 parsing, responses, security headers, connection pups | `web/http.doge` |
 | Other domain-free HTTP plumbing: routing, form and multipart decoding, static files | `web/` (see the module index) |
 | HTML building and escaping | `web/html.doge` |
@@ -76,7 +77,6 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 **Parked ideas.** Waiting for Doge releases; do not build them or a stopgap:
 - A view layer in app/views/ (`_v` suffix, imports only `web/html.doge`, `app/core/` and `lib/`) with an `Html` value type; it replaces `weergave` and the HTML in handlers (issue #11). `tests/guards/test_lagen.doge` already knows the layer.
 - Typed domain errors instead of `bonk` + `fouten.is_domein` (issue #10).
-- A native starts_with: `afhandel` and `begint_met` move from `main.doge` to a new web/afhandeling.doge, and `broncode.begint`/`eindigt` go (issue #9).
 
 ## 2. Topology
 
@@ -84,13 +84,13 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekhond binary
          accept pup (http.serveer) ─▶ one pup per connection (http.verbinding): parse, send, close
                                             │ bowl [req, antwoord-bowl]
-         main thread loop (main.start) ─▶ afhandel: herkomst → static | router → handler → service → store
+         main thread loop (main.start) ─▶ Afhandeling.verwerk: herkomst → static | router → handler → service → store
          scheduler pup (main.scheduler_lus) ─ 06:00 ─▶ POST loopback /internal/run-recurring ─▶ dagtaak
          data/ volume: *.dson (atomic), audit.dsonl (append), uploads/, import/
 ```
 
 - **Pups:** connection pups only do socket I/O; every request is handled single-threaded on main via the `verzoeken` bowl. Pups share no state.
-- **Request loop:** `main.afhandel` sends a parse refusal (`afgewezen`: 400/411/413/431) as-is, runs `herkomst.weiger_reden`, serves `paden.STATIC_PREFIX` via `static.bedien`, else sets `req["ctx"]` and calls the router; one outer catch renders a 500.
+- **Request loop:** `Afhandeling.verwerk` (`web/afhandeling.doge`) sends a parse refusal (`afgewezen`: 400/411/413/431) as-is, runs `herkomst.weiger_reden`, serves `paden.STATIC_PREFIX` via `static.bedien`, else sets `req["ctx"]` and calls the router; one outer catch renders a 500 (an optional `fout_antwoord` hook may map the error first). HEAD never gets a body.
 - **Scheduler and dagtaak:** started only with an `INTERN_TOKEN`; `intern_h.run_recurring` checks a loopback peer plus the token header and runs `dagtaak.draai` (Mollie-sync, terugkerende kosten, import-scan), each step idempotent and caught on its own.
 - **Herkomst:** 403 for a `Host` outside `TOEGESTANE_HOSTS` (loopback always passes) and for an unsafe method whose `Sec-Fetch-Site` or `Origin` is cross-site.
 - **Headers:** `http.bouw_response` adds `VEILIGHEIDSKOPPEN` to every response: CSP `default-src 'self'` with `frame-ancestors 'none'` and Trusted Types (`require-trusted-types-for 'script'`, `trusted-types 'none'`), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP and CORP `same-origin`. Caching: HTML and assets `no-cache` (assets with an ETag, 304 on match), downloads and exports `no-store`.
@@ -99,7 +99,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 
 | Laag | Pad | Verantwoordelijk | Must NOT |
 | --- | --- | --- | --- |
-| Boot | `main.doge` | Config, store, seed, router, pups, request loop, scheduler loop | Hold business logic; be imported |
+| Boot | `main.doge` | Config, store, seed, router, pups, request loop (wires `Afhandeling`), scheduler loop | Hold business logic; be imported |
 | Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
 | Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, services, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input) and `weergave` (page chrome) | Call a store method; compute btw; build HTML outside `web/html.doge`; import `web/html.doge` or `weergave` directly (baselined until app/views/) |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
@@ -112,7 +112,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 
 | Module | What it is for |
 | --- | --- |
-| `main` | Boot, `afhandel`, `scheduler_lus`, `start` |
+| `main` | Boot, `scheduler_lus`, `start` |
 | `routes` | Route table, body caps, router construction |
 | `config` | `.env` loading (real env wins), defaults, startup warnings |
 | `paden` | Route paths, URL builders (`vul`, `met_tijdvak`, `met_jaar`), asset paths |
@@ -152,6 +152,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `rapporten_h` | Report pages and CSV |
 | `rekeningen_h` | Rekeningschema page, add, (de)activate |
 | `terugkerend_h` | Kostensjablonen page, add, (de)activate, generate |
+| `afhandeling` | `Afhandeling`: one request to response Bytes, never raises; crash log without the message |
 | `http` | Request parsing, `bouw_response`, response helpers, `serveer`, `verbinding` |
 | `router` | `Router`: method + pattern, path params, 404/405 |
 | `forms` | `decode`, `enkel`, `geheel` |
@@ -229,7 +230,7 @@ Language facts, not preferences; read before a structural change.
 | Uploads | `app/services/bijlagen.doge` | Extension allow-list, size cap, magic bytes, generated name; download via a route, never `/static/` |
 | External HTTP | `app/services/extern_api.doge` | Only `howl.request` besides the scheduler loopback in `main.doge`; tests use `tests/fakes.doge` |
 | Scheduler | `main.doge` + `app/services/dagtaak.doge` | Loopback POST only; each step idempotent and caught on its own |
-| Logging | `main.doge`, `web/http.doge`, `app/services/dagtaak.doge` | `bark` to stdout; never a secret or request body |
+| Logging | `main.doge`, `web/http.doge`, `web/afhandeling.doge`, `app/services/dagtaak.doge` | `bark` to stdout; never a secret or request body |
 | Headers | `web/http.doge` | `VEILIGHEIDSKOPPEN` on every response; strict CSP, so no inline script or style |
 
 ## 7. Modularity contract

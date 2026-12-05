@@ -87,7 +87,7 @@ such test_niet_gewijzigd_zonder_body:
     amaze ("ETag: \"abc\"{teksten.CRLF}" in txt)
     amaze "Content-Length" not in txt
     amaze "{teksten.CRLF}Content-Type:" not in txt
-    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
+    amaze txt.ends_with("{teksten.CRLF}{teksten.CRLF}")
 wow
 
 such test_csp_staat_geen_inline_toe:
@@ -213,7 +213,7 @@ wow
 such test_head_response_zonder_body:
     such txt = http.bouw_response(http.html_response("€"), true).decode()
     amaze ("Content-Length: 3{teksten.CRLF}" in txt)
-    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
+    amaze txt.ends_with("{teksten.CRLF}{teksten.CRLF}")
     amaze "€" not in txt
 wow
 

@@ -1,0 +1,139 @@
+so fetch
+so "../web/afhandeling.doge"
+so "../web/http.doge"
+so "../lib/teksten.doge"
+so fixtures
+
+so NAAM = "afhandeling"
+so HOSTS = ["boek.lan"]
+so PREFIX = "/static/"
+so INTERNE_FOUT = "interne fout, probeer opnieuw"
+so GEHEIM = "geheim-detail"
+so CTX_WAARDE = {"store": "winkel", "config": "cfg"}
+
+many NepRouter:
+    such init much resp = none, fout = none:
+        self.resp = resp
+        self.fout = fout
+        self.gezien = none
+    wow
+
+    such verwerk much req:
+        self.gezien = req
+        if self.fout != none:
+            bonk self.fout
+        return self.resp
+    wow
+wow
+
+such afhandeling_met much router, fout_antwoord = none:
+    return afhandeling.Afhandeling(
+        router = router, ctx = CTX_WAARDE, hosts = HOSTS, static_prefix = PREFIX, static_map = fixtures.map(NAAM),
+        interne_fout = INTERNE_FOUT, fout_antwoord = fout_antwoord,
+    )
+wow
+
+such verzoek much methode, pad, host = "boek.lan":
+    return fixtures.req(none, methode, pad, {"headers": {"host": [host]}})
+wow
+
+such tekst_van much router, req, fout_antwoord = none:
+    return afhandeling_met(router, fout_antwoord).verwerk(req).decode()
+wow
+
+such weiger_antwoord much err:
+    return http.tekst_response(400, "ongeldig verzoek")
+wow
+
+such geen_antwoord much err:
+    return none
+wow
+
+such kapot_antwoord much err:
+    bonk "hook " + GEHEIM
+wow
+
+such is_interne_fout much txt:
+    return txt.starts_with("HTTP/1.1 500 Internal Server Error") and txt.ends_with(INTERNE_FOUT) and GEHEIM not in txt
+wow
+
+such test_afhandeling_normale_200:
+    such router = NepRouter(http.html_response("<p>hallo</p>"))
+    such txt = tekst_van(router, verzoek("GET", "/journaal"))
+    amaze txt.starts_with("HTTP/1.1 200 OK")
+    amaze txt.ends_with("<p>hallo</p>")
+    amaze ("Content-Security-Policy: " in txt)
+wow
+
+such test_afhandeling_parse_weigering_ongewijzigd:
+    such router = NepRouter(http.html_response("nee"))
+    such txt = tekst_van(router, http.afgewezen(413, "verzoek te groot"))
+    amaze txt.starts_with("HTTP/1.1 413 Payload Too Large")
+    amaze txt.ends_with("verzoek te groot")
+    amaze router.gezien == none
+wow
+
+such test_afhandeling_onbekende_host_403:
+    such router = NepRouter(http.html_response("nee"))
+    such txt = tekst_van(router, verzoek("GET", "/journaal", "evil.example"))
+    amaze txt.starts_with("HTTP/1.1 403 Forbidden")
+    amaze txt.ends_with("host niet toegestaan")
+    amaze router.gezien == none
+wow
+
+such test_afhandeling_static_bestand_en_traversal:
+    fixtures.schoon(NAAM)
+    fetch.make_dir(fixtures.map(NAAM))
+    fetch.write(fetch.join(fixtures.map(NAAM), "app.css"), "kleur: rood")
+    such router = NepRouter(http.html_response("nee"))
+    such txt = tekst_van(router, verzoek("GET", "/static/app.css"))
+    amaze txt.starts_with("HTTP/1.1 200 OK")
+    amaze ("Content-Type: text/css" in txt)
+    amaze txt.ends_with("kleur: rood")
+    amaze tekst_van(router, verzoek("GET", "/static/../main.doge")).starts_with("HTTP/1.1 404 Not Found")
+    amaze router.gezien == none
+    fixtures.schoon(NAAM)
+wow
+
+such test_afhandeling_zet_ctx_voor_router:
+    such router = NepRouter(http.html_response("ok"))
+    such req = verzoek("POST", "/journaal/bank")
+    amaze req[fixtures.CTX] != CTX_WAARDE
+    tekst_van(router, req)
+    amaze router.gezien[fixtures.CTX] == CTX_WAARDE
+    amaze router.gezien["path"] == "/journaal/bank"
+wow
+
+such test_afhandeling_crash_wordt_500_zonder_lek:
+    such txt = tekst_van(NepRouter(none, GEHEIM), verzoek("GET", "/journaal"))
+    amaze is_interne_fout(txt)
+wow
+
+such test_afhandeling_hook_geeft_antwoord:
+    such txt = tekst_van(NepRouter(none, GEHEIM), verzoek("GET", "/journaal"), weiger_antwoord)
+    amaze txt.starts_with("HTTP/1.1 400 Bad Request")
+    amaze txt.ends_with("ongeldig verzoek")
+    amaze GEHEIM not in txt
+wow
+
+such test_afhandeling_hook_zonder_antwoord_geeft_500:
+    such txt = tekst_van(NepRouter(none, GEHEIM), verzoek("GET", "/journaal"), geen_antwoord)
+    amaze is_interne_fout(txt)
+wow
+
+such test_afhandeling_hook_die_crasht_geeft_500:
+    such txt = tekst_van(NepRouter(none, GEHEIM), verzoek("GET", "/journaal"), kapot_antwoord)
+    amaze is_interne_fout(txt)
+wow
+
+such test_afhandeling_head_zonder_body:
+    such ok = tekst_van(NepRouter(http.html_response("<p>hallo</p>")), verzoek("HEAD", "/journaal"))
+    amaze ok.starts_with("HTTP/1.1 200 OK")
+    amaze ok.ends_with("{teksten.CRLF}{teksten.CRLF}")
+    such fout = tekst_van(NepRouter(none, GEHEIM), verzoek("HEAD", "/journaal"))
+    amaze fout.starts_with("HTTP/1.1 500 Internal Server Error")
+    amaze fout.ends_with("{teksten.CRLF}{teksten.CRLF}")
+    amaze INTERNE_FOUT not in fout
+wow
+
+wow

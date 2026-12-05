@@ -35,7 +35,7 @@ such test_bewaar_geldig_pdf:
     amaze m["bestandsnaam_origineel"] == "factuur.pdf"
     amaze m["mime"] == "application/pdf"
     amaze m["grootte_bytes"] == 5
-    amaze m["pad"][0:8] == "uploads/"
+    amaze m["pad"].starts_with("uploads/")
     amaze ("/b-1.pdf" in m["pad"])
     amaze fetch.exists(fetch.join(s.dir, m["pad"]))
     fixtures.schoon("bijlagen")

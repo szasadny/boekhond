@@ -62,7 +62,7 @@ such test_audit_historie_plus_import_event:
     such voor = doel.laad_audit()
     overdracht.importeer(doel, overdracht.exporteer(bron))
     such na = doel.laad_audit()
-    amaze na[0:len(voor)] == voor
+    amaze na.starts_with(voor)
     amaze (bron.laad_audit() in na)
     such regels = na.trim().split("\n")
     such laatste = dson.parse(regels[len(regels) - 1])
