@@ -30,8 +30,8 @@ Update, backup, secrets en reverse proxy: [docs/PRODUCTION.md](docs/PRODUCTION.m
 ```sh
 scripts/test.sh                   # volledige pipeline, gelijk aan CI
 scripts/test.sh --doge            # fmt + check + guards + tests
-scripts/doge check <file> >/dev/null
-scripts/doge test tests
+scripts/doge check <paths>        # stil bij succes
+scripts/doge test tests/test_<module>.doge
 npm ci && npm run build           # Dogescript static/djs/ → static/js/
 ```
 

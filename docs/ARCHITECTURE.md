@@ -77,7 +77,6 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 - A view layer in app/views/ (`_v` suffix, imports only `web/html.doge`, `app/core/` and `lib/`) with an `Html` value type; it replaces `weergave` and the HTML in handlers (issue #11). `tests/guards/test_lagen.doge` already knows the layer.
 - Typed domain errors instead of `bonk` + `fouten.is_domein` (issue #10).
 - A native starts_with: `afhandel` and `begint_met` move from `main.doge` to a new web/afhandeling.doge, and `broncode.begint`/`eindigt` go (issue #9).
-- A silent `doge check` and `doge check` per directory (issues #12, #13); unique nested function names (issue #15).
 
 ## 2. Topology
 
@@ -202,18 +201,15 @@ Extend these before writing a new helper; three equal lines are the trigger to e
 
 Language facts, not preferences; read before a structural change.
 
-1. **No import alias, and equal basenames collide.** Hence the `_h` suffix on handlers (a handler imports the service of the same name) and unique basenames that are never a stdlib name.
+1. **A stem is the module name.** Boekhond uses no `aka` alias, so a handler that imports the service of the same name carries the `_h` suffix, and a stem is never a stdlib name.
 2. **Imports resolve stdlib → sibling `name.doge` → string path;** module files hold only definitions, so all wiring lives in `main.doge`.
-3. **Keyword arguments only on compile-time known functions** (top-level, constructor, imported module function); pass positionally to methods, stored functions and builtins. Defaults are literals only.
-4. **Decimal and Float never mix** (`TypeError`), and `dson.emit` of a Decimal is a `TypeError`: amounts are stored as strings.
-5. **Pups deep-copy and share nothing;** bowls are the only shared handle and a socket passed to a pup moves. Hence one main loop and loopback HTTP for the scheduler.
-6. **Handlers reach boot state through `req["ctx"]`,** because the router calls `handler(req)` positionally and top-level handlers cannot capture `start()` locals.
-7. **Binary bodies use `recv_bytes`/`send_bytes`;** `recv` is Str-typed and counts characters.
-8. **Dict keys are Str** (a status map is keyed `"404"`); a literal brace in a string is `\{`, and an interpolation cannot contain a nested string literal.
-9. **`nap` has no date arithmetic;** all date math lives in `lib/datum.doge`.
-10. **Nested function names must be unique per file under `doge test`;** a clash makes the last one win and captures go `none`.
-11. **A local named like an imported module shadows it.**
-12. **`doge test` runs every zero-arg `test_*` function;** helpers never start with `test`. `doge check` prints the AST on success and takes one file.
+3. **Decimal and Float never mix** (`TypeError`), and `dson.emit` of a Decimal is a `TypeError`: amounts are stored as strings.
+4. **Pups deep-copy and share nothing;** bowls are the only shared handle and a socket passed to a pup moves. Hence one main loop and loopback HTTP for the scheduler.
+5. **Handlers reach boot state through `req["ctx"]`,** because the router calls `handler(req)` positionally and top-level handlers cannot capture `start()` locals.
+6. **Binary bodies use `recv_bytes`/`send_bytes`;** `recv` is Str-typed and counts characters.
+7. **`nap` has no date arithmetic;** all date math lives in `lib/datum.doge`.
+8. **A local named like an imported module shadows it.**
+9. **`doge test` runs a file's top-level code, then every zero-arg `test_*` function;** helpers never start with `test`.
 
 ## 6. Cross-cutting concerns
 
@@ -240,7 +236,7 @@ Language facts, not preferences; read before a structural change.
 
 Every change satisfies all rules; `scripts/test.sh --guards` runs them.
 
-1. Imports follow the §3 table (`TOEGESTAAN`; tests may import anything); no cycles; unique basenames, never a stdlib name; `_h` only in `app/handlers/`; no local shadows a module; nested function names unique per file. Enforced by `tests/guards/test_lagen.doge`.
+1. Imports follow the §3 table (`TOEGESTAAN`; tests may import anything); no cycles; unique basenames, never a stdlib name; `_h` only in `app/handlers/`; no local shadows a module; no `aka` alias. Enforced by `tests/guards/test_lagen.doge`.
 2. File ≤ 300 code lines (tests ≤ 500), function ≤ 40, line ≤ 160; imports and constants before the first function. Enforced by `tests/guards/test_omvang.doge`.
 3. Comments at most two lines; no rule or section citations, issue numbers, history, TODO or banners. Enforced by `tests/guards/test_commentaar.doge`.
 4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags, path literals, btw literals; no store call in a handler, no `bonk` literal, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.

@@ -121,7 +121,7 @@ Run from the repo root; `scripts/doge` is the pinned toolchain, never a stale gl
 
 - `scripts/test.sh`: everything, same stages as CI (fmt, check, guards, tests, js, audit, jscpd, semgrep, gitleaks, docker).
 - `scripts/test.sh --doge` (fmt + check + guards + tests), `--guards` (guards only), `--stage X` (one stage), `--skip X` (all but X).
-- `scripts/doge check <file> >/dev/null`: fastest feedback; `check` dumps the AST on stdout. `scripts/doge fmt --check <file>` audits one file per call (no directories); `scripts/doge fmt "$PWD/<file>"` rewrites in place. `scripts/doge test tests` runs every zero-arg `test_*` function (`amaze` assertions).
+- `scripts/doge check <paths>`: fastest feedback, silent when clean; CI adds `--deny-warnings`. `scripts/doge fmt --check <paths>` audits files and directories, `scripts/doge fmt <paths>` rewrites in place. `scripts/doge test <paths>` runs every zero-arg `test_*` function (`amaze` assertions).
 - **Guards are ratchets:** a guard fails on a new violation and also when its baseline in `tests/guards/baseline/<guard>/<path>.txt` could be lower. Then lower the baseline in the same change; never raise one without the user's approval.
 - Shared test data comes from `tests/fixtures.doge`, external services from `tests/fakes.doge`; never real network calls. Helper functions must **not** start with `test` (the runner would execute them).
 - Fiscale rekenregels get table-driven tests with hand-checked expected values.

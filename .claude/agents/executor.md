@@ -27,7 +27,7 @@ You implement exactly one plan step for Boekhond, a Dutch btw-boekhoudapp writte
 
 ## Verify, in this order
 
-1. Per touched `.doge` file: `scripts/doge check <file> >/dev/null && scripts/doge fmt --check <file>`.
+1. The touched `.doge` files: `scripts/doge check --deny-warnings <files> && scripts/doge fmt --check <files>`.
 2. `scripts/test.sh --guards`, then `scripts/test.sh --doge`.
 3. The tests the orchestrator named, plus any test you added.
 4. `git status --short` shows only the paths of your step.
