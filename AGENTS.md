@@ -89,9 +89,12 @@ scripts/                # test.sh (local CI parity), doge (pinned toolchain), ro
 .gitleaks.toml          # gitleaks config for the secret scan
 data/                   # runtime state (gitignored): *.dson, uploads/, import/, audit.dsonl
 docs/                   # ARCHITECTURE, DATA-MODEL, PRODUCTION: the on-demand reference set
+CLAUDE.md, GEMINI.md    # only import AGENTS.md (Claude Code, Gemini CLI)
 .agents/skills/         # canonical repo skills: writing-doge, modern-web-guidance, maintaining-docs
-.claude/                # CLAUDE.md imports AGENTS.md; agents/ (executor, explorer); skills/ symlinks to .agents/skills/
-.codex/                 # config.toml + agents/ (executor, explorer), pointing at .claude/agents/
+.agents/roles/          # tool-neutral agent roles: executor, explorer
+.claude/                # agents/ adapters (executor, explorer); skills/ symlinks to .agents/skills/
+.codex/                 # config.toml + agents/ adapters (executor, explorer)
+.gemini/                # agents/ adapters (executor, explorer)
 ```
 
 ## Key entities
@@ -160,10 +163,12 @@ Plan → executor step → review. Read only the files you touch plus their dire
 
 ## Agents
 
-- **Orchestrator** (main session; Codex: GPT-5.6-Sol via `.codex/config.toml`): scopes, plans, delegates, reviews every diff against the plan and the Hard Rules, merges. Trivial one-file fixes it does itself.
-- **`executor`**: implements one plan step; role in `.claude/agents/executor.md`. Give it the exact files, the pattern to copy and the tests to run; it does not see your conversation.
-- **`explorer`**: read-only research with a self-contained handoff; role in `.claude/agents/explorer.md`.
-- Codex loads the same role files via `.codex/agents/*.toml` (`max_depth = 1`: no nested delegation). Claude Code: `.claude/CLAUDE.md` only imports this file.
+Tool-neutral: Claude Code, Codex and Gemini CLI each load this file (`CLAUDE.md` and `GEMINI.md` only import it) and the skills in `.agents/skills/`.
+
+- **Orchestrator** (the main session): scopes, plans, delegates, reviews every diff against the plan and the Hard Rules, merges. Trivial one-file fixes it does itself.
+- **`executor`**: implements one plan step; role in `.agents/roles/executor.md`. Give it the exact files, the pattern to copy and the tests to run; it does not see your conversation.
+- **`explorer`**: read-only research with a self-contained handoff; role in `.agents/roles/explorer.md`.
+- Each tool has a thin adapter per role that only sets model, tools or sandbox and points at the role: `.claude/agents/`, `.codex/agents/` (plus `.codex/config.toml`), `.gemini/agents/`. Subagents never delegate further.
 
 ## Maintaining these docs
 

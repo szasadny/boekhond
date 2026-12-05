@@ -1,3 +1,0 @@
-# Boekhond
-
-@../AGENTS.md
