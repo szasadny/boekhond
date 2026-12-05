@@ -11,7 +11,9 @@ so DATA_MODEL = "docs/DATA-MODEL.md"
 so JOURNAAL = "app/services/journaal.doge"
 so BUDGETTEN = {AGENTS: 180, ARCHITECTURE: 280, DATA_MODEL: 260, "docs/PRODUCTION.md": 160, "README.md": 60}
 so LOSSE_DOCS = [AGENTS, "README.md"]
-so DOC_MAPPEN = ["docs/", ".claude/agents/", ".agents/skills/writing-doge/", ".agents/skills/maintaining-docs/"]
+so DOC_MAPPEN = ["docs/", ".agents/roles/", ".claude/agents/", ".gemini/agents/", ".agents/skills/writing-doge/", ".agents/skills/maintaining-docs/"]
+so IMPORTBESTANDEN = ["CLAUDE.md", "GEMINI.md"]
+so ADAPTERS = [".claude/agents/\{rol}.md", ".gemini/agents/\{rol}.md", ".codex/agents/\{rol}.toml"]
 # Runtime-state onder data/ en gitignored build-output staan niet in git; <…> en {…} zijn placeholders.
 so UITGEZONDERD = ["data/", "static/js/"]
 so PLACEHOLDER = "[<\{]"
@@ -237,6 +239,37 @@ such test_docs_datamodel_enums:
     amaze len(bronnen) > 0, "geen BRON_-constanten gevonden in {JOURNAAL}; pas deze guard aan"
     such fouten = set_fouten("bron", bronnen, enum_waarden(rs, "journaal.BRON_*"), DATA_MODEL + " enum journaal.BRON_*")
     broncode.rapport(fouten + set_fouten("type", rekeningen.TYPES, enum_waarden(rs, "rekeningen.TYPES"), DATA_MODEL + " enum rekeningen.TYPES"))
+wow
+
+# Elke rol heeft per tool een adapter die naar de rol wijst; de importbestanden laden alleen AGENTS.md.
+such adapter_fouten much rollen, lees:
+    such fouten = []
+    for pad in IMPORTBESTANDEN:
+        if lees(pad) != "@AGENTS.md\n":
+            fouten.append("{pad} hoort alleen @AGENTS.md te bevatten")
+    for rol in rollen:
+        for sjabloon in ADAPTERS:
+            such adapter = sjabloon.replace("\{rol}", rol)
+            such inhoud = lees(adapter)
+            if inhoud == none or ".agents/roles/{rol}.md" not in inhoud:
+                fouten.append("{adapter} wijst niet naar .agents/roles/{rol}.md")
+    return fouten
+wow
+
+such lees_of_none much pad:
+    return fetch.read(pad) if fetch.exists(pad) else none
+wow
+
+such test_docs_agent_adapters:
+    such rollen = [naam.replace(".md", "") for naam in sorted(fetch.list(".agents/roles")) if naam.ends_with(".md")]
+    amaze len(rollen) > 0, "geen rollen in .agents/roles/"
+    broncode.rapport(adapter_fouten(rollen, lees_of_none))
+    such nep = {"CLAUDE.md": "@AGENTS.md\n", "GEMINI.md": "x", ".claude/agents/a.md": "`.agents/roles/a.md`", ".codex/agents/a.toml": ".agents/roles/b.md"}
+    amaze adapter_fouten(["a"], much pad: nep.get(pad)) == [
+        "GEMINI.md hoort alleen @AGENTS.md te bevatten",
+        ".gemini/agents/a.md wijst niet naar .agents/roles/a.md",
+        ".codex/agents/a.toml wijst niet naar .agents/roles/a.md",
+    ]
 wow
 
 such test_docs_paden_en_tekst_regels:
