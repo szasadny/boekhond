@@ -5,35 +5,19 @@ such zoek much xs, sleutel, waarde:
     return none
 wow
 
-such ondiep much d:
-    such uit = {}
-    for k in d:
-        uit[k] = d[k]
-    return uit
-wow
-
 such kopie_rijen much xs:
-    such uit = []
-    for x in xs:
-        uit.append(ondiep(x))
-    return uit
+    return [x.copy() for x in xs]
 wow
 
 # Ondiep: geneste waarden blijven gedeeld met het origineel.
 such met much d, sleutel, waarde:
-    such uit = ondiep(d)
+    such uit = d.copy()
     uit[sleutel] = waarde
     return uit
 wow
 
 # Stabiel oplopend en dan omgekeerd: bij gelijke sleutel gaat het laatst ingevoegde element voor.
 such aflopend_op much xs, sleutel:
-    such waarde_van much x:
-        return x[sleutel]
-    wow
-    such uit = xs[:]
-    uit.sort(waarde_van)
-    uit.reverse()
-    return uit
+    return sorted(xs, key = much x: x[sleutel])[::-1]
 wow
 wow

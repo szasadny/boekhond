@@ -9,9 +9,8 @@ so "../core/meldingen.doge"
 such claims much store:
     such m = {}
     for p in journaal.alle(store):
-        if p.has("bijlage_ids"):
-            for bid in p["bijlage_ids"]:
-                m[bid] = p["id"]
+        for bid in p.get("bijlage_ids", []):
+            m[bid] = p["id"]
     return m
 wow
 

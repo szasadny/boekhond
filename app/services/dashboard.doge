@@ -1,3 +1,4 @@
+so nerd
 so rapporten
 so tijdvak
 so journaal
@@ -10,21 +11,12 @@ so RECENT = 5
 
 # Ratio via Decimal-integerdeling + int(), nooit via Float.
 such staven much paren:
-    such maxv = dec("0")
-    for p in paren:
-        such a = p[1]
-        if a < 0:
-            very a = 0 - a
-        if a > maxv:
-            very maxv = a
+    such maxv = max([dec("0")] + [nerd.abs(p[1]) for p in paren])
     such uit = []
     for p in paren:
-        such w = p[1]
-        if w < 0:
-            very w = 0 - w
         such pct = 0
         if maxv > dec("0"):
-            very pct = int((w * 100) // maxv)
+            very pct = int((nerd.abs(p[1]) * 100) // maxv)
         uit.append({"label": p[0], "pct": pct, "bedrag": p[1], "negatief": p[1] < 0})
     return uit
 wow

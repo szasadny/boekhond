@@ -94,10 +94,6 @@ such bijlage_rijen much store, ids:
     return uit
 wow
 
-such veld_of_none much p, veld:
-    return p[veld] if p.has(veld) else none
-wow
-
 such detail much store, id:
     such posten = journaal.alle(store)
     such p = journaal.zoek_post(posten, id)
@@ -108,12 +104,12 @@ such detail much store, id:
         "datum": p["datum"],
         "omschrijving": p["omschrijving"],
         "bron": p["bron"],
-        "relatie": p["relatie"] if p.has("relatie") else "",
-        "correctie_van": veld_of_none(p, "correctie_van"),
-        "correctie_van_datum": veld_of_none(p, "correctie_van_datum"),
+        "relatie": p.get("relatie", ""),
+        "correctie_van": p.get("correctie_van"),
+        "correctie_van_datum": p.get("correctie_van_datum"),
         "status": post_status(p, journaal.storno_index(posten), journaal.refund_index(posten)),
         "regels": regel_rijen(store, p["regels"]),
-        "bijlagen": bijlage_rijen(store, p["bijlage_ids"] if p.has("bijlage_ids") else []),
+        "bijlagen": bijlage_rijen(store, p.get("bijlage_ids", [])),
     }
 wow
 

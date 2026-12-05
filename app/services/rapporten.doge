@@ -23,11 +23,7 @@ such netto_per_rekening much posten, van, tot:
             continue
         for r in p["regels"]:
             such nr = r["rekening"]
-            such netto = geld.netto(r)
-            if saldi.has(nr):
-                saldi[nr] = saldi[nr] + netto
-            else:
-                saldi[nr] = netto
+            saldi[nr] = saldi.get(nr, dec("0")) + geld.netto(r)
     return saldi
 wow
 
@@ -51,8 +47,6 @@ such winst_verlies much store, j:
     such m = rekeningen.per_nummer(store)
     such omzet = []
     such kosten = []
-    such totaal_omzet = dec("0")
-    such totaal_kosten = dec("0")
     for nr in saldi:
         if not m.has(nr):
             continue
@@ -60,12 +54,11 @@ such winst_verlies much store, j:
         such netto = saldi[nr]
         such naam = rk["naam"]
         if rk["type"] == rekeningen.TYPE_OMZET:
-            such bedrag = 0 - netto
-            omzet.append({"nummer": nr, "naam": naam, "bedrag": bedrag})
-            very totaal_omzet = totaal_omzet + bedrag
+            omzet.append({"nummer": nr, "naam": naam, "bedrag": 0 - netto})
         elif rk["type"] == rekeningen.TYPE_KOSTEN:
             kosten.append({"nummer": nr, "naam": naam, "bedrag": netto})
-            very totaal_kosten = totaal_kosten + netto
+    such totaal_omzet = dec("0") + sum([o["bedrag"] for o in omzet])
+    such totaal_kosten = dec("0") + sum([k["bedrag"] for k in kosten])
     such resultaat = totaal_omzet - totaal_kosten
     return {"omzet": omzet, "totaal_omzet": totaal_omzet, "kosten": kosten, "totaal_kosten": totaal_kosten, "resultaat": resultaat}
 wow
@@ -77,8 +70,6 @@ such balans much store, j:
     such activa = []
     such passiva = []
     such ev = []
-    such totaal_activa = dec("0")
-    such totaal_passiva_ev = dec("0")
     such cumulatief = dec("0")
     for nr in saldi:
         such netto = saldi[nr]
@@ -91,20 +82,16 @@ such balans much store, j:
         such soort = rk["type"]
         if soort == rekeningen.TYPE_ACTIVA:
             activa.append({"nummer": nr, "naam": naam, "bedrag": netto})
-            very totaal_activa = totaal_activa + netto
         elif soort == rekeningen.TYPE_PASSIVA:
-            such b = 0 - netto
-            passiva.append({"nummer": nr, "naam": naam, "bedrag": b})
-            very totaal_passiva_ev = totaal_passiva_ev + b
+            passiva.append({"nummer": nr, "naam": naam, "bedrag": 0 - netto})
         elif soort == rekeningen.TYPE_EIGEN_VERMOGEN:
-            such b2 = 0 - netto
-            ev.append({"nummer": nr, "naam": naam, "bedrag": b2})
-            very totaal_passiva_ev = totaal_passiva_ev + b2
+            ev.append({"nummer": nr, "naam": naam, "bedrag": 0 - netto})
         elif soort == rekeningen.TYPE_OMZET or soort == rekeningen.TYPE_KOSTEN:
             very cumulatief = cumulatief - netto
     such resultaat = winst_verlies(store, j)["resultaat"]
     such resultaat_voorgaand = cumulatief - resultaat
-    very totaal_passiva_ev = totaal_passiva_ev + cumulatief
+    such totaal_activa = dec("0") + sum([a["bedrag"] for a in activa])
+    such totaal_passiva_ev = dec("0") + sum([b["bedrag"] for b in passiva + ev]) + cumulatief
     such klopt = geld.rond2(totaal_activa) == geld.rond2(totaal_passiva_ev)
     return {
         "activa": activa, "passiva": passiva, "eigen_vermogen": ev, "resultaat": resultaat, "resultaat_voorgaand": resultaat_voorgaand,
@@ -116,9 +103,7 @@ wow
 such jaaroverzicht much store, j:
     such posten = journaal.alle(store)
     such kwartalen = []
-    such jaar_saldo = 0
-    such kw = 1
-    while kw <= 4:
+    for kw in range(1, 5):
         such c = aangifte.cijfers(store, j, kw)
         such rij = {
             "kwartaal": kw,
@@ -128,8 +113,7 @@ such jaaroverzicht much store, j:
             "status": c["status"],
         }
         kwartalen.append(rij)
-        very jaar_saldo = jaar_saldo + c[btw.SALDO]
-        very kw = kw + 1
+    such jaar_saldo = sum([k[btw.SALDO] for k in kwartalen])
     such wv = winst_verlies(store, j)
     such vrij = btw.vrijgestelde_omzet(posten, j)
     return {"jaar": j, "kwartalen": kwartalen, "wv": wv, "vrijgestelde_omzet": vrij, "jaar_saldo": jaar_saldo}

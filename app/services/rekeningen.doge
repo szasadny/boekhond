@@ -70,10 +70,7 @@ such per_nummer much store:
 wow
 
 such zoek much lijst, nummer:
-    for r in lijst:
-        if r["nummer"] == nummer:
-            return r
-    return none
+    return lijsten.zoek(lijst, "nummer", nummer)
 wow
 
 such kostenrekening much lijst, nummer:

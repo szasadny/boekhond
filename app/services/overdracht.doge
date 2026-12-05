@@ -98,7 +98,7 @@ such lees_audit much audit:
     for regel in audit.split("\n"):
         if regel.trim() != "":
             dson.parse(regel)
-    if audit != "" and audit[len(audit) - 1] != "\n":
+    if audit != "" and not audit.ends_with("\n"):
         return audit + "\n"
     return audit
 wow
@@ -118,9 +118,8 @@ such lees much tekst:
 wow
 
 such leeg_als_none much collecties, naam:
-    if not collecties.has(naam) or collecties[naam] == none:
-        return []
-    return collecties[naam]
+    such c = collecties.get(naam)
+    return [] if c == none else c
 wow
 
 # Rekeningschema en instellingen van deze instance worden vervangen door die uit de bundel.
@@ -145,7 +144,7 @@ such importeer much store, tekst:
     for bijlage in leeg_als_none(collecties, collectie.BIJLAGEN):
         store.bewaar_bestand(bijlage["pad"], b["bestanden"][bijlage["id"]])
     for naam in COLLECTIES:
-        if collecties.has(naam) and collecties[naam] != none:
+        if collecties.get(naam) != none:
             store.bewaar(naam, collecties[naam])
     return aantallen
 wow

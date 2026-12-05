@@ -25,11 +25,10 @@ such dotenv much pad:
         return d
     for regel in fetch.read(pad).split("\n"):
         such r = regel.trim()
-        if r == "" or r[0] == "#" or "=" not in r:
+        such i = r.index_of("=")
+        if r.starts_with("#") or i == none:
             continue
-        such sleutel = r.split("=")[0].trim()
-        such waarde = r[len(r.split("=")[0]) + 1:].trim()
-        d[sleutel] = teksten.ontquote(waarde)
+        d[r[0:i].trim()] = teksten.ontquote(r[i + 1:].trim())
     return d
 wow
 
@@ -46,24 +45,20 @@ such ruwe_waarden much pad:
     return uit
 wow
 
-such waarde_van much w, sleutel, standaard = none:
-    return w[sleutel] if w.has(sleutel) else standaard
-wow
-
 such uit_waarden much w:
-    such intern_token = waarde_van(w, INTERN_TOKEN)
+    such intern_token = w.get(INTERN_TOKEN)
     # Leeg moet als ontbrekend gelden: crypto.same("", "") zou een request zonder token toelaten.
     if intern_token != none and intern_token.trim() == "":
         intern_token = none
-    such hosts = waarde_van(w, TOEGESTANE_HOSTS)
+    such hosts = w.get(TOEGESTANE_HOSTS)
     such toegestane_hosts = hosts.split(",") if hosts != none else []
     return {
-        "poort": int(waarde_van(w, POORT, STANDAARD_POORT)),
-        "data_dir": waarde_van(w, DATA_DIR, STANDAARD_DATA_DIR),
-        "mollie_key": waarde_van(w, MOLLIE_API_KEY),
+        "poort": int(w.get(POORT, STANDAARD_POORT)),
+        "data_dir": w.get(DATA_DIR, STANDAARD_DATA_DIR),
+        "mollie_key": w.get(MOLLIE_API_KEY),
         "intern_token": intern_token,
-        "wise_token": waarde_van(w, WISE_API_TOKEN),
-        "bind_host": waarde_van(w, BIND_HOST, STANDAARD_BIND_HOST),
+        "wise_token": w.get(WISE_API_TOKEN),
+        "bind_host": w.get(BIND_HOST, STANDAARD_BIND_HOST),
         "toegestane_hosts": toegestane_hosts,
     }
 wow

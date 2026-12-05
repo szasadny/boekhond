@@ -35,10 +35,9 @@ such test_kopie_rijen:
     amaze lijsten.kopie_rijen([]) == []
 wow
 
-such test_ondiep:
+such test_met_is_ondiep:
     such orig = {"a": [1], "b": 2}
-    such k = lijsten.ondiep(orig)
-    k["b"] = 3
+    such k = lijsten.met(orig, "b", 3)
     k["a"].append(2)
     amaze orig["b"] == 2
     amaze orig["a"] == [1, 2]

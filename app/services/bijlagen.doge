@@ -1,5 +1,6 @@
 so hunt
 so "../../lib/teksten.doge"
+so "../../lib/lijsten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -19,10 +20,7 @@ such geldig_pad much id, pad:
 wow
 
 such zoek much lijst, id:
-    for b in lijst:
-        if b["id"] == id:
-            return b
-    return none
+    return lijsten.zoek(lijst, "id", id)
 wow
 
 such alle much store:
@@ -119,7 +117,7 @@ such scan_import much store:
     such geimporteerd = 0
     such overgeslagen = []
     for naam in store.import_lijst():
-        if naam[0:1] == ".":
+        if naam.starts_with("."):
             continue
         pls
             such data = store.laad_bestand("import/{naam}")

@@ -32,20 +32,17 @@ such zoek much store, id:
     return zoek_post(alle(store), id)
 wow
 
-such uiterste much store, richting:
-    such uit = none
-    for p in alle(store):
-        if uit == none or (datum.sleutel(p["datum"]) - datum.sleutel(uit)) * richting > 0:
-            very uit = p["datum"]
-    return uit
+such uiterste much store, kies:
+    such data = [p["datum"] for p in alle(store)]
+    return kies(data, key = datum.sleutel) if len(data) > 0 else none
 wow
 
 such vroegste much store:
-    return uiterste(store, -1)
+    return uiterste(store, min)
 wow
 
 such laatste much store:
-    return uiterste(store, 1)
+    return uiterste(store, max)
 wow
 
 such in_tijdvak much post, j, kw:
@@ -66,11 +63,8 @@ such regel much rekening, debet = "", credit = "", btw_code = none:
 wow
 
 such balans_klopt much regels:
-    such debet = dec("0")
-    such credit = dec("0")
-    for r in regels:
-        very debet = debet + geld.bedrag(r["debet"])
-        very credit = credit + geld.bedrag(r["credit"])
+    such debet = dec("0") + sum([geld.bedrag(r["debet"]) for r in regels])
+    such credit = dec("0") + sum([geld.bedrag(r["credit"]) for r in regels])
     return geld.rond2(debet) == geld.rond2(credit)
 wow
 
@@ -98,7 +92,7 @@ such controleer_regel much r, rek_lijst, soort, storno:
         bonk meldingen.bedrag_te_groot(nr, geld.formatteer(geld.MAX_BEDRAG))
     if btw.heeft_code(r):
         btw.controleer_code(r["btw_code"], soort)
-    if r.has("btw_bedrag") and r["btw_bedrag"] != none:
+    if r.get("btw_bedrag") != none:
         if not btw.heeft_code(r) or not btw.factuur_btw_geldig(bedrag, r["btw_code"], geld.bedrag(r["btw_bedrag"])):
             bonk meldingen.ongeldig_btw_bedrag(nr)
     return bedrag
@@ -117,11 +111,9 @@ such controleer_post much post, rek_lijst, aangiften, vandaag:
         bonk meldingen.TE_WEINIG_REGELS
     if not balans_klopt(post["regels"]):
         bonk meldingen.POST_BALANCEERT_NIET
-    such soort = SOORT_PER_BRON[post["bron"]] if SOORT_PER_BRON.has(post["bron"]) else none
-    such storno = post.has("storno_van") and post["storno_van"] != none
-    such totaal = dec("0")
-    for r in post["regels"]:
-        very totaal = totaal + controleer_regel(r, rek_lijst, soort, storno)
+    such soort = SOORT_PER_BRON.get(post["bron"])
+    such storno = post.get("storno_van") != none
+    such totaal = dec("0") + sum([controleer_regel(r, rek_lijst, soort, storno) for r in post["regels"]])
     if totaal <= dec("0"):
         bonk meldingen.POST_ZONDER_BEDRAG
     if soort == "inkoop":
@@ -247,7 +239,7 @@ wow
 such geboekte_sleutels much store, veld:
     such uit = []
     for p in alle(store):
-        if p.has(veld) and p[veld] != none:
+        if p.get(veld) != none:
             uit.append(p[veld])
     return uit
 wow
@@ -273,18 +265,18 @@ such storno_post much oorspronkelijke_post, datum_s:
     such oid = oorspronkelijke_post["id"]
     such regels = []
     for r in oorspronkelijke_post["regels"]:
-        such gespiegeld = regel(r["rekening"], r["credit"], r["debet"], r["btw_code"] if r.has("btw_code") else none)
+        such gespiegeld = regel(r["rekening"], r["credit"], r["debet"], r.get("btw_code"))
         if r.has("btw_bedrag"):
             gespiegeld["btw_bedrag"] = r["btw_bedrag"]
         regels.append(gespiegeld)
-    such rel = oorspronkelijke_post["relatie"] if oorspronkelijke_post.has("relatie") else ""
+    such rel = oorspronkelijke_post.get("relatie", "")
     return lijsten.met(nieuwe_post(datum_s, "Storno van {oid}", rel, regels, BRON_MEMORIAAL), "storno_van", oid)
 wow
 
 such storno_index much lijst:
     such idx = {}
     for p in lijst:
-        if p.has("storno_van") and p["storno_van"] != none:
+        if p.get("storno_van") != none:
             idx[p["storno_van"]] = p["id"]
     return idx
 wow
@@ -293,9 +285,9 @@ wow
 such refund_index much lijst:
     such idx = {}
     for p in lijst:
-        if p.has("refund_van") and p["refund_van"] != none:
+        if p.get("refund_van") != none:
             idx[p["refund_van"]] = p["id"]
-        if p.has("terugbetaald_via") and len(p["terugbetaald_via"]) > 0:
+        if len(p.get("terugbetaald_via", [])) > 0:
             idx[p["id"]] = p["terugbetaald_via"][0]
     return idx
 wow
@@ -307,9 +299,9 @@ wow
 
 such weigering_met_index much post, gestorneerd, terugbetaald:
     such pid = post["id"]
-    if post.has("storno_van") and post["storno_van"] != none:
+    if post.get("storno_van") != none:
         return {"soort": STATUS_STORNO_VAN, "ref": post["storno_van"]}
-    if post.has("mollie_refund_id") and post["mollie_refund_id"] != none:
+    if post.get("mollie_refund_id") != none:
         return {"soort": STATUS_REFUND, "ref": post["mollie_refund_id"]}
     if gestorneerd.has(pid):
         return {"soort": STATUS_GESTORNEERD, "ref": gestorneerd[pid]}

@@ -56,10 +56,10 @@ wow
 
 # Geen koersconversie: een niet-EUR bedrag als euro boeken vervalst rubriek 1a.
 such vreemde_valuta much bedrag:
-    such cur = bedrag["currency"] if bedrag.has("currency") else "?"
+    such cur = bedrag.get("currency", "?")
     if cur == VALUTA:
         return none
-    such waarde = bedrag["value"] if bedrag.has("value") else ""
+    such waarde = bedrag.get("value", "")
     return "{cur} {waarde}"
 wow
 
@@ -140,7 +140,7 @@ wow
 such betaal_index much posten:
     such idx = {}
     for p in posten:
-        if p.has("mollie_payment_id") and p["mollie_payment_id"] != none:
+        if p.get("mollie_payment_id") != none:
             idx[p["mollie_payment_id"]] = p["id"]
     return idx
 wow
@@ -254,13 +254,13 @@ wow
 
 such laatste_sync much store:
     such inst = instellingen(store)
-    return inst["mollie_laatste_sync"] if inst.has("mollie_laatste_sync") else none
+    return inst.get("mollie_laatste_sync")
 wow
 
 # Geweigerde items die de gebruiker met de hand heeft geboekt.
 such afgehandeld much store:
     such inst = instellingen(store)
-    return inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
+    return inst.get("mollie_afgehandeld", [])
 wow
 
 such afgehandelde_ids much store:
@@ -276,7 +276,7 @@ such markeer_afgehandeld much store, soort, id:
     if len(id) > MAX_ID_LENGTE or not hunt.test("^[A-Za-z0-9_]+$", id):
         bonk meldingen.ONGELDIG_MOLLIE_ID
     such inst = instellingen(store)
-    such lijst = inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
+    such lijst = inst.get("mollie_afgehandeld", [])
     for a in lijst:
         if a["id"] == id:
             return false

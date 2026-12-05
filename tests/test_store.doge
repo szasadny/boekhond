@@ -59,8 +59,9 @@ wow
 
 such test_geen_tmp_restant:
     such s = fixtures.kale_store("data")
+    s.bewaar("proef", [1])
     s.bewaar("proef", [1, 2])
-    amaze not fetch.exists(fetch.join(s.dir, "proef.dson.tmp"))
+    amaze fetch.list(s.dir) == ["proef.dson"]
     fixtures.schoon("data")
 wow
 
@@ -69,7 +70,7 @@ such test_bewaar_en_laad_bestand:
     such data = bytes([37, 80, 68, 70, 0, 255, 10])
     s.bewaar_bestand("uploads/2026/b-1.pdf", data)
     amaze fetch.exists(fetch.join(s.dir, "uploads/2026/b-1.pdf"))
-    amaze not fetch.exists(fetch.join(s.dir, "uploads/2026/b-1.pdf.tmp"))
+    amaze fetch.list(fetch.join(s.dir, "uploads/2026")) == ["b-1.pdf"]
     such terug = s.laad_bestand("uploads/2026/b-1.pdf")
     amaze terug.hex() == data.hex()
     fixtures.schoon("data")
@@ -80,7 +81,7 @@ such test_commit_alle_een_write_audit_per_event:
     such events = [{"actie": "aangemaakt", "entiteit": "proef", "id": "p-1", "data": {}}, {"actie": "aangemaakt", "entiteit": "proef", "id": "p-2", "data": {}}]
     s.commit_alle("proef", [1, 2], events)
     amaze s.laad("proef", none) == [1, 2]
-    amaze not fetch.exists(fetch.join(s.dir, "proef.dson.tmp"))
+    amaze fetch.list(s.dir) == ["audit.dsonl", "proef.dson"]
     such regels = fetch.read(fetch.join(s.dir, "audit.dsonl")).trim().split("\n")
     amaze len(regels) == 2
     amaze dson.parse(regels[1])["id"] == "p-2"

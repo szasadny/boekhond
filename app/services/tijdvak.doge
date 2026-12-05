@@ -63,8 +63,8 @@ wow
 such jaar_bereik much vandaag, vroegste:
     such huidig = datum.jaar(vandaag)
     such min_j = huidig - JAREN_TERUG
-    if vroegste != none and datum.jaar(vroegste) < min_j:
-        very min_j = datum.jaar(vroegste)
+    if vroegste != none:
+        very min_j = min([min_j, datum.jaar(vroegste)])
     return [min_j, huidig + JAREN_VOORUIT]
 wow
 
@@ -106,8 +106,8 @@ such openstaande much store, vandaag, vroegste:
     such aangiften = alle(store)
     such hoog = nummer_van(vandaag) - 1
     such laag = hoog
-    if vroegste != none and nummer_van(vroegste) < laag:
-        very laag = nummer_van(vroegste)
+    if vroegste != none:
+        very laag = min([hoog, nummer_van(vroegste)])
     such uit = []
     for n in range(laag, hoog + 1):
         such j, kw = datum.uit_kwartaal_nummer(n)

@@ -13,7 +13,7 @@ such lees_koers much data:
     pls
         such eerste = data[0]
         very koers = dec(eerste["rate"])
-        if eerste.has("time") and eerste["time"] != none:
+        if eerste.get("time") != none:
             very tijd = str(eerste["time"])
     oh no err!
         if not extern_api.ANTWOORDFOUTEN.contains(err.type):
@@ -36,7 +36,7 @@ wow
 
 # Zonder WISE_API_TOKEN none; terugkerend.genereer meldt dat per vreemde-valutasjabloon.
 such bron much cfg:
-    return Wise(cfg["wise_token"]) if cfg.has("wise_token") and cfg["wise_token"] != none else none
+    return Wise(cfg["wise_token"]) if cfg.get("wise_token") != none else none
 wow
 
 # Koersbron voor terugkerend.genereer: koers(van, naar) -> {koers, tijd, bron}.
