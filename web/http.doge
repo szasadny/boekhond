@@ -68,7 +68,7 @@ such lees_request_line much conn:
     pls
         very regel = howl.recv_line(conn, MAX_KOPPEN)
     oh no err!
-        if err.type != "IOError" or is_timeout(err):
+        if not isa(err, IOError) or is_timeout(err):
             bonk err
         if regel_te_lang(err):
             return afgewezen(431, "request-line te groot")
@@ -107,7 +107,7 @@ such lees_headers much conn:
         pls
             very h = howl.recv_line(conn, MAX_KOPPEN - kopbytes + 1)
         oh no err!
-            if err.type != "IOError" or is_timeout(err):
+            if not isa(err, IOError) or is_timeout(err):
                 bonk err
             if regel_te_lang(err):
                 return afgewezen(431, "headers te groot")
@@ -128,7 +128,7 @@ such lees_body much conn, headers, cap:
     pls
         very n = int(headers["content-length"][0])
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
     if n > cap:
         return afgewezen(413, "verzoek te groot")
@@ -143,7 +143,7 @@ such lees_body much conn, headers, cap:
     pls
         return {"body": buf.decode()}
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return afgewezen(400, "ongeldige tekencodering")
 wow
@@ -261,7 +261,7 @@ such peer_host much conn:
         such info = howl.peer(conn)
         return info["host"]
     oh no err!
-        if err.type != "IOError":
+        if not isa(err, IOError):
             bonk err
         return none
 wow

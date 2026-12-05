@@ -1,5 +1,6 @@
 so rekeningen
 so terugkerend
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so REKENING = "rekening"
@@ -11,7 +12,7 @@ such bevestiging much store, soort, id:
         return rekeningen.zoek(rekeningen.alle(store), id)
     if soort == KOSTENSJABLOON:
         return terugkerend.zoek(terugkerend.alle(store), id)
-    bonk meldingen.onbekende_activeringssoort(soort)
+    bonk fouten.Ongeldig(meldingen.onbekende_activeringssoort(soort))
 wow
 
 # Nooit verwijderen (bewaarplicht): deactiveren bewaart de historie. none bij een onbekend id.
@@ -21,11 +22,11 @@ such deactiveer much store, soort, id:
     if soort == KOSTENSJABLOON:
         return terugkerend.deactiveer(store, id)
     if rekeningen.SYSTEEM.contains(id):
-        bonk meldingen.systeemrekening(id)
+        bonk fouten.Conflict(meldingen.systeemrekening(id))
     such sjabloon = terugkerend.gebruikt_rekening(store, id)
     if sjabloon != none:
         such oms = sjabloon["omschrijving"]
-        bonk meldingen.rekening_in_sjabloon(id, oms)
+        bonk fouten.Conflict(meldingen.rekening_in_sjabloon(id, oms))
     return rekeningen.deactiveer(store, id)
 wow
 
@@ -39,7 +40,7 @@ such activeer much store, soort, id:
     such rek = rekeningen.zoek(rekeningen.alle(store), item["kosten_rek"])
     if rek == none or not rek["actief"]:
         such nr = item["kosten_rek"]
-        bonk meldingen.kostenrekening_eerst_activeren(nr)
+        bonk fouten.Conflict(meldingen.kostenrekening_eerst_activeren(nr))
     return terugkerend.activeer(store, id)
 wow
 wow

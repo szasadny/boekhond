@@ -5,10 +5,10 @@ so wisselkoers
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 # Dag max 28 houdt de boekdatum geldig in korte maanden.
 so MAX_DAG = 28
@@ -38,7 +38,7 @@ such geldige_maand much m:
         such mm = int(m[5:7])
         return int(m[0:4]) >= 0 and mm >= 1 and mm <= 12
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return false
 wow
@@ -50,21 +50,21 @@ such voeg_toe much store, sjabloon:
     such code = journaal.inkoop_btw_code(rek_lijst, sjabloon["kosten_rek"], sjabloon["btw_code"])
     sjabloon["btw_code"] = code
     if btw.controleer_code(code)["soort"] != "inkoop":
-        bonk meldingen.verkoopcode_op_sjabloon(code)
+        bonk fouten.Ongeldig(meldingen.verkoopcode_op_sjabloon(code))
     # Decimal of canonieke string; opgeslagen als string.
     such bedrag = geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"])))
     if bedrag <= dec("0"):
-        bonk meldingen.BEDRAG_NIET_POSITIEF
+        bonk fouten.Ongeldig(meldingen.BEDRAG_NIET_POSITIEF)
     sjabloon["bedrag_ex"] = str(bedrag)
     such dag = sjabloon["dag"]
     if dag < 1 or dag > MAX_DAG:
-        bonk meldingen.dag_buiten_bereik(MAX_DAG)
+        bonk fouten.Ongeldig(meldingen.dag_buiten_bereik(MAX_DAG))
     if not geldige_maand(sjabloon["vanaf"]):
         such vf = sjabloon["vanaf"]
-        bonk meldingen.ongeldige_vanaf_maand(vf)
+        bonk fouten.Ongeldig(meldingen.ongeldige_vanaf_maand(vf))
     such val = valuta_van(sjabloon)
     if not wisselkoers.VALUTA.contains(val):
-        bonk meldingen.onbekende_valuta(val)
+        bonk fouten.Ongeldig(meldingen.onbekende_valuta(val))
     sjabloon["valuta"] = val
     such lijst = alle(store)
     such id = store.nieuw_id("s")
@@ -119,7 +119,7 @@ such omgerekend much s, koersbron:
     pls
         very k = koersbron.koers(val, geld.EUR)
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         return {"fout": meldingen.sjabloon_koers_mislukt(val, oms, err.message)}
     such vreemd = geld.rond2(bedrag)
@@ -146,7 +146,7 @@ such boek_maand much store, s, maand, sleutel, koersbron:
     pls
         journaal.bewaar(store, maandpost(s, maand, sleutel, bedrag))
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         store.audit(auditacties.TERUGKEREND_MISLUKT, "kostensjabloon", s["id"], {"reden": err.message})
         return meldingen.sjabloon_geweigerd(s["omschrijving"], err.message)

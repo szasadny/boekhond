@@ -16,6 +16,6 @@ such leeg much naam:
         return {}
     if ALLE.contains(naam):
         return []
-    bonk ONBEKEND + ": " + naam
+    bonk ValueError(ONBEKEND + ": " + naam)
 wow
 wow

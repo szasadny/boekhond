@@ -8,6 +8,7 @@ so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so BALANS_TYPES = [rekeningen.TYPE_ACTIVA, rekeningen.TYPE_PASSIVA, rekeningen.TYPE_EIGEN_VERMOGEN]
@@ -165,10 +166,10 @@ wow
 such dien_in much store, j, kw:
     controleer(store, j, kw)
     if tijdvak.is_ingediend(tijdvak.alle(store), j, kw):
-        bonk meldingen.tijdvak_al_ingediend(kw, j)
+        bonk fouten.Conflict(meldingen.tijdvak_al_ingediend(kw, j))
     such grenzen = datum.kwartaal_grenzen(j, kw)
     if datum.sleutel(store.vandaag()) <= datum.sleutel(grenzen[1]):
-        bonk meldingen.tijdvak_niet_afgelopen(kw, j)
+        bonk fouten.Conflict(meldingen.tijdvak_niet_afgelopen(kw, j))
     such snap = btw.rubrieken(journaal.alle(store), j, kw)
     return tijdvak.leg_vast(store, j, kw, snap)
 wow

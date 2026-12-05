@@ -1,5 +1,6 @@
 so http
 so "../lib/teksten.doge"
+so "../lib/fouten.doge"
 
 # Body blijft rauwe Bytes; tekstvelden komen eruit als forms-Dict, bestanden als
 # List<Dict>{name, filename, content_type, data:Bytes}.
@@ -13,7 +14,7 @@ such grens_uit_content_type much ct:
         such s = stuk.trim()
         if s.lower().starts_with("boundary="):
             return teksten.ontquote(s[9:].trim(), "\"")
-    bonk GEEN_BOUNDARY
+    bonk fouten.Ongeldig(GEEN_BOUNDARY)
 wow
 
 such parse_part_headers much blok:
@@ -36,14 +37,14 @@ such parse_part_headers much blok:
     return {"naam": naam, "filename": filename, "content_type": content_type}
 wow
 
-# Een bonk (geen ValueError) zodat handlers een kapotte upload als 400 tonen.
+# Een Ongeldig (geen ValueError) zodat handlers een kapotte upload als 400 tonen.
 such tekst much b:
     pls
         return b.decode()
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
-        bonk ONGELDIGE_TEKST
+        bonk fouten.Ongeldig(ONGELDIGE_TEKST)
 wow
 
 such parse much body, boundary:

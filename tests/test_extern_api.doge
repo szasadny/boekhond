@@ -1,5 +1,6 @@
 so json
 so "../app/services/extern_api.doge"
+so "../lib/fouten.doge"
 so fixtures
 
 such antwoord much status, body:
@@ -24,7 +25,7 @@ such test_lees_antwoord_status_bonkt:
         extern_api.lees_antwoord(extern_api.MOLLIE, antwoord(401, "\{\}"), {})
     wow
     such err = fixtures.vang(lees_401)
-    amaze err.type == "Bonk"
+    amaze isa(err, fouten.ExternFout)
     amaze err.message == "Mollie API gaf status 401"
     such lees_503:
         extern_api.lees_antwoord(extern_api.WISE, antwoord(503, ""), extern_api.DECIMAAL)
@@ -38,7 +39,7 @@ such test_lees_antwoord_ongeldige_json_bonkt:
             extern_api.lees_antwoord(extern_api.MOLLIE, antwoord(200, body), {})
         wow
         such err = fixtures.vang(lees)
-        amaze err.type == "Bonk"
+        amaze isa(err, fouten.ExternFout)
         amaze err.message == "ongeldig antwoord van Mollie"
         such lees_wise:
             extern_api.lees_antwoord(extern_api.WISE, antwoord(200, body), extern_api.DECIMAAL)
@@ -51,7 +52,7 @@ such test_onbereikbaar_bonkt_zonder_url:
         extern_api.haal_json(extern_api.MOLLIE, "k", "http://127.0.0.1:1/v2/payments", {})
     wow
     such err = fixtures.vang(haal)
-    amaze err.type == "Bonk"
+    amaze isa(err, fouten.ExternFout)
     amaze err.message == "Mollie is niet bereikbaar"
 wow
 
@@ -70,14 +71,14 @@ such deel_door_nul:
 wow
 
 such domein_bonk:
-    bonk "x"
+    bonk fouten.Ongeldig("x")
 wow
 
 # Alleen fouten uit een afwijkend antwoord worden een melding; een bug houdt zijn eigen type (500).
 such test_antwoordfouten:
-    amaze extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(ongeldige_json).type)
-    amaze extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(ontbrekende_sleutel).type)
-    amaze not extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(deel_door_nul).type)
-    amaze not extern_api.ANTWOORDFOUTEN.contains(fixtures.vang(domein_bonk).type)
+    amaze fixtures.vang(ongeldige_json).type in extern_api.ANTWOORDFOUTEN
+    amaze fixtures.vang(ontbrekende_sleutel).type in extern_api.ANTWOORDFOUTEN
+    amaze fixtures.vang(deel_door_nul).type not in extern_api.ANTWOORDFOUTEN
+    amaze fixtures.vang(domein_bonk).type not in extern_api.ANTWOORDFOUTEN
 wow
 wow

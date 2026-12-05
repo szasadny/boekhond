@@ -3,6 +3,7 @@ so "../../web/html.doge"
 so "../services/overdracht.doge"
 so weergave
 so invoer_h
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 so "../core/paden.doge"
 
@@ -52,14 +53,14 @@ such importeer much req:
     pls
         such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_EXPORTBESTAND, meldingen.GEEN_EXPORTBESTAND)
         if len(bestanden) == 0:
-            bonk meldingen.GEEN_EXPORTBESTAND
+            bonk fouten.Ongeldig(meldingen.GEEN_EXPORTBESTAND)
         such tekst = ""
         pls
             very tekst = bestanden[0]["data"].decode()
         oh no err!
-            if err.type != "ValueError":
+            if not isa(err, ValueError):
                 bonk err
-            bonk meldingen.EXPORT_GEEN_TEKSTBESTAND
+            bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_TEKSTBESTAND)
         very melding = import_melding(overdracht.importeer(store, tekst))
     oh no err!
         return http.html_response(weergave.render(TITEL, inhoud_van(store, weergave.domeinfout(err))), 400)

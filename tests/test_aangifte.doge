@@ -4,6 +4,7 @@ so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
 so "../app/services/mollie.doge"
 so "../app/handlers/aangifte_h.doge"
+so "../lib/fouten.doge"
 so fakes
 so fixtures
 so voorbeeld_journaal
@@ -347,7 +348,7 @@ such test_dien_in_ongeldig_tijdvak_schrijft_niets:
             aangifte.dien_in(s, jk[0], jk[1])
         oh no err!
             very gevangen = true
-            amaze err.type == "Bonk"
+            amaze isa(err, fouten.Ongeldig)
         amaze gevangen
     amaze len(tijdvak.alle(s)) == 0
     fixtures.schoon("aangifte")

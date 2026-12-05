@@ -1,6 +1,7 @@
 so nerd
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so HOOG_21 = "hoog_21"
@@ -106,7 +107,7 @@ wow
 
 such info much code:
     if not CODES.has(code):
-        bonk meldingen.onbekende_btw_code(code)
+        bonk fouten.Ongeldig(meldingen.onbekende_btw_code(code))
     return CODES[code]
 wow
 
@@ -121,7 +122,7 @@ wow
 such controleer_code much code, soort = none:
     such c = info(code)
     if soort != none and c["soort"] != soort:
-        bonk meldingen.verkeerde_btw_soort(code, c["soort"], soort)
+        bonk fouten.Ongeldig(meldingen.verkeerde_btw_soort(code, c["soort"], soort))
     return c
 wow
 

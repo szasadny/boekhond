@@ -74,12 +74,12 @@ doge.toml               # manifest, entry = main.doge ([dependencies] header req
 package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs → static/js/; dogescript library-API)
 main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups → web/afhandeling)
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
-app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties, fouten
+app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties
 web/                    # generic HTTP micro-framework (HTTP/1.1 parse, request afhandeling, router, forms, multipart, html escaping, herkomst, static; never imports app/)
 app/handlers/           # one <resource>_h.doge per resource + weergave.doge (shared view helpers) + invoer_h.doge (request input, req["ctx"]); _h avoids the service-import name clash
 app/services/           # business logic: btw, journaal, boekingen, rekeningen, activering, bijlagen, koppeling, mollie, mollie_api, wisselkoers, extern_api, tijdvak, aangifte, rapporten, dashboard, terugkerend, overdracht, dagtaak
 app/store/              # store.doge (atomic DSON + audit, injected clock), collectie.doge (collection names + empty defaults)
-lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten
+lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten, fouten (error classes)
 static/djs/ , static/js/, static/   # Dogescript source, compiled output (gitignored), css/favicon
 tests/                  # doge test, mirrors app/: test_<module>.doge; shared fixtures.doge, fakes.doge, voorbeeld_*.doge
 tests/guards/           # guards (lagen, omvang, commentaar, eigenaarschap, collecties, vangnet, meldingen, routetabel, pariteit, tests, dode_code, docs); broncode.doge parses; baselines in baseline/<guard>/
@@ -112,7 +112,7 @@ One DSON collection each; fields and invariants in [docs/DATA-MODEL.md](docs/DAT
 ## Conventions
 
 - **Doge style:** four-space indent, `doge fmt` clean, `doge check` before every run; module files hold only definitions; every function/object and the file itself closes with `wow`.
-- **Errors:** services `bonk` domain errors; the outer request loop catches everything and renders a 500 without leaking internals.
+- **Errors:** services `bonk` a `lib/fouten.doge` class (`Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout`) with a `meldingen` text; handlers show a `Fout` and re-raise the rest; the outer request loop renders a 500 without leaking internals.
 - **Language:** identifiers in Dutch domain terms where the wet uses them (boeking, rubriek, tijdvak); user-facing copy in het Nederlands, kort en zakelijk, geen em-dashes of AI-marketingtoon. **Technical terms and jargon stay English**; never verdutchen (no "opslag", "persistentie", "domeinvrij"). Mixed Dutch prose with English jargon is the house style.
 - **Comments:** default is none. Write one only when a reader would otherwise make a mistake: a fiscal rule, a non-obvious invariant, a language quirk. One line, two at most; no multi-line essays, no docstring-style param lists, no section banners. Never restate what the code or the function name says, re-explain AGENTS.md/docs (no "Hard Rule N"/"§0" citations as decoration), narrate a change ("nu", "fix", "voorheen"), or cite QA/finding IDs. Tests: a one-line hand-check of the expected value is enough. When in doubt, leave it out.
 - **Dates:** `YYYY-MM-DD` strings everywhere; all date math via `lib/datum.doge` (`nap` has no date arithmetic).

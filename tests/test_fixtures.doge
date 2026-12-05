@@ -10,6 +10,7 @@ so "../app/services/terugkerend.doge"
 so "../app/handlers/bijlagen_h.doge"
 so "../web/forms.doge"
 so "../web/multipart.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
@@ -135,14 +136,14 @@ wow
 
 such test_fout_van_en_vang:
     such bonkt:
-        bonk "kapot"
+        bonk fouten.Ongeldig("kapot")
     wow
     such lukt:
         return 7
     wow
     amaze fixtures.fout_van(bonkt) == "kapot"
     amaze fixtures.fout_van(lukt) == none
-    amaze fixtures.vang(bonkt).type == "Bonk"
+    amaze isa(fixtures.vang(bonkt), fouten.Ongeldig)
     amaze fixtures.vang(lukt) == none
     amaze fixtures.waarde_of_fout(lukt) == 7
     amaze fixtures.waarde_of_fout(bonkt) == "kapot"

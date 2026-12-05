@@ -48,7 +48,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | A route path, URL builder or asset path | `app/core/paden.doge` |
 | A user-facing message or a `bonk` text | `app/core/meldingen.doge` |
 | An audit action name (never renamed) | `app/core/auditacties.doge` |
-| Telling a domain error from a crash | `app/core/fouten.doge` `is_domein` |
+| An error meant for the user | A `lib/fouten.doge` class; any other error is a crash |
 | An env key, a non-secret default or a config constant | `app/core/config.doge` |
 | A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
 | Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
@@ -104,7 +104,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, services, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input) and `weergave` (page chrome) | Call a store method; compute btw; build HTML outside `web/html.doge`; import `web/html.doge` or `weergave` directly (baselined until app/views/) |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
 | Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
-| Core | `app/core/` | Config, paths, messages, audit actions, error check; imports `app/core/`, `lib/` | Import services, store or `web/` |
+| Core | `app/core/` | Config, paths, messages, audit actions; imports `app/core/`, `lib/` | Import services, store or `web/` |
 | Web | `web/` | Domain-free HTTP micro-framework; imports `web/`, `lib/` | Import `app/` |
 | Lib | `lib/` | Domain-free helpers; imports `lib/` | Import `app/` or `web/` |
 
@@ -118,7 +118,6 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `paden` | Route paths, URL builders (`vul`, `met_tijdvak`, `met_jaar`), asset paths |
 | `meldingen` | Every user-facing text: constants, functions for interpolated texts |
 | `auditacties` | Audit action names |
-| `fouten` | `is_domein`: a `bonk` versus a crash |
 | `store` | `Store`: `lees`/`laad`, `bewaar`, `commit`/`commit_alle`, `audit`, `nieuw_id`, files, import-map |
 | `collectie` | Collection names, `leeg`, `ALLE`, `ADMINISTRATIE` |
 | `btw` | `CODES`, `RUBRIEKEN`, `PORTAAL`, splitting, rubrieken, specificatie, suppletie |
@@ -165,6 +164,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `csv` | `bouw`, `rij` |
 | `lijsten` | `zoek`, `met`, `kopie_rijen`, `aflopend_op` |
 | `teksten` | `CRLF`, `ontquote`, `extensie` |
+| `fouten` | `Fout` (message + optional `veld`) and its kinds `Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout` |
 
 ### Cross-cutting helpers: reuse first
 
@@ -172,7 +172,8 @@ Extend these before writing a new helper; three equal lines are the trigger to e
 
 - **`lib/datum.doge`:** `controleer`, `jaar`/`maand`/`kwartaal`, `in_kwartaal`, `kwartaal_grenzen`, `vorig_kwartaal`/`volgend_kwartaal`, `kwartaal_label`, `laatste_dag_van_maand`, `laatste_dag_maand_na_kwartaal`, `maand_kort`, `sleutel`, `jaar_later_sleutel`, `lokale_datum`, `seconden_tot_uur`.
 - **`lib/geld.doge`:** `parse` (NL input), `bedrag` (store string or empty side), `waarde` (canonical string), `rond2`, `binnen_grens`, `formatteer`, `formatteer_euro`, `netto`, `EUR`.
-- **`app/core/`:** `paden.*` builders, `meldingen.*`, `auditacties.*`, `fouten.is_domein`.
+- **`lib/fouten.doge`:** `Ongeldig`, `NietGevonden`, `Conflict` (`Vergrendeld`), `ExternFout`; `isa(err, fouten.Fout)` tells them from a crash.
+- **`app/core/`:** `paden.*` builders, `meldingen.*`, `auditacties.*`.
 - **Handler side:** `invoer_h.*` for every request read; `weergave.render`/`kaal`/`domeinfout`/`kale_400`; `http.html_response`/`redirect`/`download_response`/`csv_response`.
 
 ## 4. Persistence
@@ -224,7 +225,7 @@ Language facts, not preferences; read before a structural change.
 | Money | `lib/geld.doge` | Decimal from parse to store string; handlers parse, services receive Decimals |
 | Btw | `app/services/btw.doge` | The only file that computes btw or names a btw-code or rubriek literal |
 | Tijdvak | `app/services/tijdvak.doge` | One lock check (`controleer_open`) for every write into a period |
-| Errors | `app/core/fouten.doge` + `weergave.domeinfout` | Services `bonk` a `meldingen` text; handlers show a domain error, re-raise the rest; the request loop renders a 500 |
+| Errors | `lib/fouten.doge` + `weergave.domeinfout` | Services `bonk` a `lib/fouten.doge` class with a `meldingen` text; handlers show a `Fout`, re-raise the rest; the request loop renders a 500 |
 | Escaping | `web/html.doge` | Every value through `escape` or a builder; only `web/html.doge` writes tags |
 | CSV | `lib/csv.doge` | `;`-separated, formula cells neutralised; services shape the rows |
 | Uploads | `app/services/bijlagen.doge` | Extension allow-list, size cap, magic bytes, generated name; download via a route, never `/static/` |
@@ -240,7 +241,7 @@ Every change satisfies all rules; `scripts/test.sh --guards` runs them.
 1. Imports follow the §3 table (`TOEGESTAAN`; tests may import anything); no cycles; unique basenames, never a stdlib name; `_h` only in `app/handlers/`; no local shadows a module; no `aka` alias. Enforced by `tests/guards/test_lagen.doge`.
 2. File ≤ 300 code lines (tests ≤ 500), function ≤ 40, line ≤ 160; imports and constants before the first function. Enforced by `tests/guards/test_omvang.doge`.
 3. Comments at most two lines; no rule or section citations, issue numbers, history, TODO or banners. Enforced by `tests/guards/test_commentaar.doge`.
-4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags, path literals, btw literals; no store call in a handler, no `bonk` literal, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.
+4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags, path literals, btw literals; no store call in a handler, `bonk` only a `fouten` class or a caught error, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.
 5. A collection is read and written only by its owner (§4). Enforced by `tests/guards/test_collecties.doge`.
 6. Catches are narrow; only the outer loops catch everything. Enforced by `tests/guards/test_vangnet.doge`.
 7. Every message is unique and used. Enforced by `tests/guards/test_meldingen.doge`.
@@ -258,13 +259,13 @@ Ratchet guards accept a baseline in `tests/guards/baseline/<guard>/<path>.txt` t
 | --- | --- |
 | `store.lees(collectie.JOURNAAL)` in `aangifte.doge` | `journaal.alle(store)` |
 | `"<p>" + tekst + "</p>"` in a handler | A `web/html.doge` builder or `weergave.fout` |
-| `bonk "Onbekende rekening"` | `bonk meldingen.onbekende_rekening(nr)` |
+| `bonk "Onbekende rekening"` | `bonk fouten.Ongeldig(meldingen.onbekende_rekening(nr))` |
 | `"/journaal/" + id` | `paden.journaal_post(id)` |
 | `env.get("MOLLIE_API_KEY")` in a service | `cfg["mollie_key"]` from `config.laad` |
 | `bedrag * 21 / 100` outside `btw.doge` | `btw.btw_bedrag(ex, code)` |
 | `float(x)` or `nap.now()` in a service | `geld.bedrag(x)`; `store.vandaag()` |
 | `howl.request(...)` in `mollie.doge` | `extern_api.haal_json(...)` |
-| `oh no err!` that swallows everything | `if not fouten.is_domein(err): bonk err` |
+| `oh no err!` that swallows everything | `if not isa(err, fouten.Fout): bonk err` |
 | `store.laad("journaal", [])` | `collectie.JOURNAAL` inside the owner |
 
 ## 8. Maintenance

@@ -1,5 +1,6 @@
 so hunt
 so nap
+so fouten
 
 so TIJDZONE = "Europe/Amsterdam"
 so MAAND_DAGEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -44,9 +45,9 @@ wow
 
 such controleer much d:
     if d == none or d == "":
-        bonk DATUM_ONTBREEKT
+        bonk fouten.Ongeldig(DATUM_ONTBREEKT)
     if not is_geldig(d):
-        bonk ongeldige_datum(d)
+        bonk fouten.Ongeldig(ongeldige_datum(d))
 wow
 
 such jaar much d:
@@ -115,7 +116,7 @@ wow
 
 such maand_kort much m:
     if m < 1 or m > 12:
-        bonk ONGELDIGE_MAAND
+        bonk ValueError(ONGELDIGE_MAAND)
     return MAANDEN_KORT[m - 1]
 wow
 

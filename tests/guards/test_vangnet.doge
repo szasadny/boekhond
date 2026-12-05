@@ -11,7 +11,7 @@ so TOEGESTAAN = [
     ["web/http.doge", "verbinding"],
     ["app/services/dagtaak.doge", "voer_uit"],
 ]
-so HINT = "vang smal: lees \{x}.type, roep fouten.is_domein(\{x}) of weergave.domeinfout(\{x}) aan, of begin het blok met bonk \{x}"
+so HINT = "vang smal: test isa(\{x}, Klasse) of lees \{x}.type, roep weergave.domeinfout(\{x}) aan, of begin het blok met bonk \{x}"
 
 such toegestaan much pad, functie:
     for t in TOEGESTAAN:
@@ -42,7 +42,7 @@ such smal much x, blok:
         such kaal = broncode.strings_van(code)["code"]
         if hunt.test(r"\b" + x + r"\.type\b", kaal):
             return true
-        if ("fouten.is_domein(" + x + ")") in kaal or ("weergave.domeinfout(" + x + ")") in kaal:
+        if ("isa(" + x + ",") in kaal or ("weergave.domeinfout(" + x + ")") in kaal:
             return true
     return false
 wow
@@ -87,11 +87,18 @@ wow
 
 such test_vangnet_smal:
     amaze smal("err", ["        return weergave.render(\"T\", weergave.domeinfout(err))"])
-    amaze smal("err", ["        if not fouten.is_domein(err):", "            bonk err"])
+    amaze smal("err", ["        if err.type not in ANTWOORDFOUTEN:", "            bonk err"])
     amaze smal("e", ["        bonk e"])
     amaze not smal("err", ["        return weergave.fout(err.message)"])
     amaze not smal("err", ["        return weergave.domeinfout(ander)"])
     amaze not smal(none, ["        bonk err"])
+wow
+
+such test_vangnet_smal_via_isa:
+    amaze smal("err", ["        if not isa(err, fouten.Fout):", "            bonk err"])
+    amaze smal("e", ["        if isa(e, ValueError):", "            return none"])
+    amaze not smal("err", ["        if isa(ander, ValueError):", "            return none"])
+    amaze not smal("err", ["        if fouten.is_fout(err):", "            return none"])
 wow
 
 such test_vangnet_kale_catch_is_breed:

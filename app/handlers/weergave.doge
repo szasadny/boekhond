@@ -3,9 +3,9 @@ so "../../web/http.doge"
 so "../services/btw.doge"
 so "../services/rekeningen.doge"
 so "../../lib/datum.doge"
+so "../../lib/fouten.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 so ASSETS = {"css": paden.CSS, "js": paden.JS, "icoon": paden.ICOON}
 so LINKS = [
@@ -61,19 +61,19 @@ such fout much bericht:
     return "<p class=\"fout\">{html.escape(bericht)}</p>"
 wow
 
-# Alleen een bonk is een melding voor de gebruiker; elke andere fout hoort in de 500 van de request-loop.
+# Alleen een Fout is een melding voor de gebruiker; elke andere fout hoort in de 500 van de request-loop.
 such domeinfout much err:
-    if not fouten.is_domein(err):
+    if not isa(err, fouten.Fout):
         bonk err
     return fout(err.message)
 wow
 
-# Een domeinfout wordt een kale 400 met de melding; elke andere fout gaat naar de 500 van de request-loop.
+# Een Fout wordt een kale 400 met de melding; elke andere fout gaat naar de 500 van de request-loop.
 such kale_400 much werk:
     pls
         return werk()
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         return http.tekst_response(400, err.message)
 wow

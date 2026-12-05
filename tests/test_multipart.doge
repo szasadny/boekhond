@@ -1,4 +1,5 @@
 so "../lib/teksten.doge"
+so "../lib/fouten.doge"
 so "../web/multipart.doge"
 so fixtures
 
@@ -45,7 +46,7 @@ such bonkt_bij_parse much body:
     pls
         multipart.parse(body, "B")
     oh no err!
-        return err.type == "Bonk"
+        return isa(err, fouten.Ongeldig)
     return false
 wow
 

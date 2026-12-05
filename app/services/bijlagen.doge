@@ -1,10 +1,10 @@
 so hunt
 so "../../lib/teksten.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 so TOEGESTANE_EXT = ["pdf", "png", "jpg", "jpeg"]
 so MAX_BYTES = 10485760
@@ -37,17 +37,17 @@ wow
 such valideer much part:
     such naam = part["filename"]
     if naam == none or naam.trim() == "":
-        bonk meldingen.KIES_BESTAND
+        bonk fouten.Ongeldig(meldingen.KIES_BESTAND)
     such ext = teksten.extensie(naam)
     if not TOEGESTANE_EXT.contains(ext):
-        bonk meldingen.bestandstype_niet_toegestaan(ext)
+        bonk fouten.Ongeldig(meldingen.bestandstype_niet_toegestaan(ext))
     such grootte = len(part["data"])
     if grootte == 0:
-        bonk meldingen.LEEG_BESTAND
+        bonk fouten.Ongeldig(meldingen.LEEG_BESTAND)
     if grootte > MAX_BYTES:
-        bonk meldingen.bestand_te_groot(grootte, MAX_BYTES)
+        bonk fouten.Ongeldig(meldingen.bestand_te_groot(grootte, MAX_BYTES))
     if not inhoud_past(ext, part["data"]):
-        bonk meldingen.ongeldige_inhoud(ext)
+        bonk fouten.Ongeldig(meldingen.ongeldige_inhoud(ext))
     return ext
 wow
 
@@ -87,7 +87,7 @@ wow
 # Eerst alles valideren, dan pas opslaan: één fout bestand laat geen half opgeslagen batch achter.
 such bewaar_alle much store, parts, bron:
     if len(parts) == 0:
-        bonk meldingen.KIES_BESTAND
+        bonk fouten.Ongeldig(meldingen.KIES_BESTAND)
     for p in parts:
         valideer(p)
     such uit = []
@@ -126,7 +126,7 @@ such scan_import much store:
             store.import_verwijder(naam)
             very geimporteerd = geimporteerd + 1
         oh no err!
-            if fouten.is_domein(err):
+            if isa(err, fouten.Fout):
                 sla_over(store, naam, err.message)
                 overgeslagen.append({"naam": naam, "reden": err.message})
             else:

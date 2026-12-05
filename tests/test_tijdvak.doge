@@ -1,6 +1,7 @@
 so "../app/services/tijdvak.doge"
 so "../app/services/aangifte.doge"
 so "../app/services/journaal.doge"
+so "../lib/fouten.doge"
 so fixtures
 so voorbeeld_journaal
 
@@ -264,7 +265,7 @@ such test_controleer_open:
         tijdvak.controleer_open(aangiften, "2026-07-01")
     wow
     amaze fixtures.fout_van(open_q4) == none
-    amaze fixtures.vang(dicht_q3).type == "Bonk"
+    amaze isa(fixtures.vang(dicht_q3), fouten.Vergrendeld)
     amaze fixtures.fout_van(dicht_q3) == "tijdvak Q3-2026 is ingediend en vergrendeld"
 wow
 

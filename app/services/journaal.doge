@@ -4,6 +4,7 @@ so tijdvak
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -76,31 +77,31 @@ wow
 such controleer_regel much r, rek_lijst, soort, storno:
     such nr = r["rekening"]
     if nr == "" or nr == none:
-        bonk meldingen.REGEL_ZONDER_REKENING
+        bonk fouten.Ongeldig(meldingen.REGEL_ZONDER_REKENING)
     such rek = rekeningen.zoek(rek_lijst, nr)
     if rek == none:
-        bonk meldingen.onbekende_rekening(nr)
+        bonk fouten.Ongeldig(meldingen.onbekende_rekening(nr))
     if not rek["actief"] and not storno:
-        bonk meldingen.rekening_inactief(nr)
+        bonk fouten.Ongeldig(meldingen.rekening_inactief(nr))
     such heeft_debet = is_gevuld(r["debet"])
     if heeft_debet == is_gevuld(r["credit"]):
-        bonk meldingen.een_bedrag_per_regel(nr)
+        bonk fouten.Ongeldig(meldingen.een_bedrag_per_regel(nr))
     such bedrag = geld.bedrag(r["debet"] if heeft_debet else r["credit"])
     if bedrag < dec("0"):
-        bonk meldingen.negatief_bedrag(nr)
+        bonk fouten.Ongeldig(meldingen.negatief_bedrag(nr))
     if not geld.binnen_grens(bedrag):
-        bonk meldingen.bedrag_te_groot(nr, geld.formatteer(geld.MAX_BEDRAG))
+        bonk fouten.Ongeldig(meldingen.bedrag_te_groot(nr, geld.formatteer(geld.MAX_BEDRAG)))
     if btw.heeft_code(r):
         btw.controleer_code(r["btw_code"], soort)
     if r.get("btw_bedrag") != none:
         if not btw.heeft_code(r) or not btw.factuur_btw_geldig(bedrag, r["btw_code"], geld.bedrag(r["btw_bedrag"])):
-            bonk meldingen.ongeldig_btw_bedrag(nr)
+            bonk fouten.Ongeldig(meldingen.ongeldig_btw_bedrag(nr))
     return bedrag
 wow
 
 such controleer_boekdatum much d, vandaag:
     if datum.sleutel(d) > datum.jaar_later_sleutel(vandaag):
-        bonk meldingen.boekdatum_te_ver(d)
+        bonk fouten.Ongeldig(meldingen.boekdatum_te_ver(d))
 wow
 
 such controleer_post much post, rek_lijst, aangiften, vandaag:
@@ -108,14 +109,14 @@ such controleer_post much post, rek_lijst, aangiften, vandaag:
     datum.controleer(d)
     controleer_boekdatum(d, vandaag)
     if len(post["regels"]) < 2:
-        bonk meldingen.TE_WEINIG_REGELS
+        bonk fouten.Ongeldig(meldingen.TE_WEINIG_REGELS)
     if not balans_klopt(post["regels"]):
-        bonk meldingen.POST_BALANCEERT_NIET
+        bonk fouten.Ongeldig(meldingen.POST_BALANCEERT_NIET)
     such soort = SOORT_PER_BRON.get(post["bron"])
     such storno = post.get("storno_van") != none
     such totaal = dec("0") + sum([controleer_regel(r, rek_lijst, soort, storno) for r in post["regels"]])
     if totaal <= dec("0"):
-        bonk meldingen.POST_ZONDER_BEDRAG
+        bonk fouten.Ongeldig(meldingen.POST_ZONDER_BEDRAG)
     if soort == "inkoop":
         for r in post["regels"]:
             if btw.heeft_code(r):
@@ -164,7 +165,7 @@ such koppel_bijlage much store, post_id, bijlage_id:
     such lijst = alle(store)
     such post = zoek_post(lijst, post_id)
     if post == none:
-        bonk meldingen.onbekende_journaalpost(post_id)
+        bonk fouten.NietGevonden(meldingen.onbekende_journaalpost(post_id))
     tijdvak.controleer_open(tijdvak.alle(store), post["datum"])
     if not post.has("bijlage_ids"):
         post["bijlage_ids"] = []
@@ -193,15 +194,15 @@ such inkoop_btw_code much rek_lijst, kosten_rek, code:
         return code
     such rek = rekeningen.zoek(rek_lijst, kosten_rek)
     if rek == none:
-        bonk meldingen.KIES_KOSTENREKENING
+        bonk fouten.Ongeldig(meldingen.KIES_KOSTENREKENING)
     if not btw.heeft_code(rek):
-        bonk meldingen.kies_btw_code(kosten_rek)
+        bonk fouten.Ongeldig(meldingen.kies_btw_code(kosten_rek))
     return rek["btw_code"]
 wow
 
 such prive_post much datum_s, omschrijving, rekening, bedrag, kant:
     if rekening == rekeningen.REK_PRIVE:
-        bonk meldingen.prive_als_tegenrekening(rekeningen.REK_PRIVE)
+        bonk fouten.Ongeldig(meldingen.prive_als_tegenrekening(rekeningen.REK_PRIVE))
     such b = str(geld.rond2(bedrag))
     such regels = []
     if kant == KANT_STORTING:
@@ -218,10 +219,10 @@ wow
 such privegebruik_post much datum_s, grondslag_ex:
     datum.controleer(datum_s)
     if datum.kwartaal(datum_s) != btw.PRIVEGEBRUIK_KWARTAAL:
-        bonk meldingen.PRIVEGEBRUIK_ALLEEN_IN_Q4
+        bonk fouten.Ongeldig(meldingen.PRIVEGEBRUIK_ALLEEN_IN_Q4)
     such ex = geld.rond2(grondslag_ex)
     if ex <= 0:
-        bonk meldingen.GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF
+        bonk fouten.Ongeldig(meldingen.GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF)
     such bb = btw.btw_bedrag(ex, btw.PRIVE_GEBRUIK)
     such totaal = geld.rond2(ex + bb)
     such regels = []
@@ -252,9 +253,9 @@ wow
 such markeer_correctie much store, post, van_id:
     such orig = zoek(store, van_id)
     if orig == none:
-        bonk meldingen.onbekende_journaalpost(van_id)
+        bonk fouten.Ongeldig(meldingen.onbekende_journaalpost(van_id))
     if tijdvak.is_open(tijdvak.alle(store), orig["datum"]):
-        bonk meldingen.post_niet_in_ingediend_tijdvak(van_id)
+        bonk fouten.Ongeldig(meldingen.post_niet_in_ingediend_tijdvak(van_id))
     post["correctie_van"] = van_id
     post["correctie_van_datum"] = orig["datum"]
     return post
@@ -326,10 +327,10 @@ such storneer much store, post_id, datum_s:
     such lijst = alle(store)
     such orig = zoek_post(lijst, post_id)
     if orig == none:
-        bonk meldingen.onbekende_journaalpost(post_id)
+        bonk fouten.NietGevonden(meldingen.onbekende_journaalpost(post_id))
     such weigering = storno_weigering(lijst, orig)
     if weigering != none:
-        bonk weigering_melding(post_id, weigering)
+        bonk fouten.Conflict(weigering_melding(post_id, weigering))
     return bewaar(store, storno_post(orig, datum_s))
 wow
 wow

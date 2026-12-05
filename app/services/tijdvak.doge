@@ -1,5 +1,6 @@
 so btw
 so "../../lib/datum.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -38,7 +39,7 @@ wow
 
 such controleer_open much aangiften, d:
     if not is_open(aangiften, d):
-        bonk meldingen.tijdvak_vergrendeld(datum.kwartaal(d), datum.jaar(d))
+        bonk fouten.Vergrendeld(meldingen.tijdvak_vergrendeld(datum.kwartaal(d), datum.jaar(d)))
 wow
 
 such leg_vast much store, j, kw, snap:
@@ -71,12 +72,12 @@ wow
 such controleer_jaar much j, vandaag, vroegste:
     such bereik = jaar_bereik(vandaag, vroegste)
     if j < bereik[0] or j > bereik[1]:
-        bonk meldingen.ongeldig_jaar(j, bereik[0], bereik[1])
+        bonk fouten.Ongeldig(meldingen.ongeldig_jaar(j, bereik[0], bereik[1]))
 wow
 
 such controleer much j, kw, vandaag, vroegste:
     if kw < 1 or kw > 4:
-        bonk meldingen.ongeldig_kwartaal(kw)
+        bonk fouten.Ongeldig(meldingen.ongeldig_kwartaal(kw))
     controleer_jaar(j, vandaag, vroegste)
 wow
 

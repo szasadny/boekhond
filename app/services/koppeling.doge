@@ -2,6 +2,7 @@ so journaal
 so bijlagen
 so tijdvak
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 # bijlage-id -> post-id volgens de posten. Koppelen schrijft de post eerst, dus die kant is
@@ -56,7 +57,7 @@ wow
 such koppel much store, bijlage_id, post_id:
     such b = bijlagen.zoek(bijlagen.alle(store), bijlage_id)
     if b == none:
-        bonk meldingen.onbekende_bijlage(bijlage_id)
+        bonk fouten.NietGevonden(meldingen.onbekende_bijlage(bijlage_id))
     such huidig = b["journaalpost_id"]
     if huidig == none:
         such geclaimd = claims(store)
@@ -67,7 +68,7 @@ such koppel much store, bijlage_id, post_id:
     if huidig == post_id:
         return b
     if huidig != none:
-        bonk meldingen.bijlage_al_gekoppeld(bijlage_id, huidig)
+        bonk fouten.Conflict(meldingen.bijlage_al_gekoppeld(bijlage_id, huidig))
     journaal.koppel_bijlage(store, post_id, bijlage_id)
     return bijlagen.koppel_post(store, bijlage_id, post_id)
 wow

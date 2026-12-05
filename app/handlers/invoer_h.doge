@@ -1,6 +1,7 @@
 so "../../web/forms.doge"
 so "../../web/multipart.doge"
 so "../../lib/geld.doge"
+so "../../lib/fouten.doge"
 
 such store much req:
     return req["ctx"]["store"]
@@ -33,7 +34,7 @@ such tijdvak_keuze much req, standaard:
             very j = int(tv[0:4])
             very kw = int(tv[5:6])
         oh no err!
-            if err.type != "ValueError":
+            if not isa(err, ValueError):
                 bonk err
             very j = standaard[0]
             very kw = standaard[1]
@@ -48,9 +49,9 @@ wow
 
 such upload_bestanden much req, geen_upload, leeg:
     if not req["headers"].has("content-type"):
-        bonk geen_upload
+        bonk fouten.Ongeldig(geen_upload)
     if len(req["body"]) == 0:
-        bonk leeg
+        bonk fouten.Ongeldig(leeg)
     such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
     return multipart.parse(req["body"], grens)["bestanden"]
 wow

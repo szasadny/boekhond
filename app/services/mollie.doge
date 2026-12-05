@@ -8,10 +8,10 @@ so mollie_api
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 so VALUTA = "EUR"
 so MAX_ID_LENGTE = 64
@@ -42,13 +42,13 @@ such gebrek much item, velden, datumveld:
     pls
         dec(extern_api.veld(item, ["amount", "value"]))
     oh no err!
-        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
+        if err.type not in extern_api.ANTWOORDFOUTEN:
             bonk err
         return "amount"
     pls
         datum.lokale_datum(item[datumveld])
     oh no err!
-        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
+        if err.type not in extern_api.ANTWOORDFOUTEN:
             bonk err
         return datumveld
     return none
@@ -74,7 +74,7 @@ such naar_post much item, spec:
     such vv = vreemde_valuta(item["amount"])
     if vv != none:
         such valutafout = spec["valutafout"]
-        bonk valutafout(vv, VALUTA)
+        bonk fouten.Ongeldig(valutafout(vv, VALUTA))
     such incl = dec(item["amount"]["value"])
     such delen = btw.verkoop_splits(incl)
     such kant = "debet" if spec["gespiegeld"] else "credit"
@@ -104,7 +104,7 @@ such probeer_post much store, post, ctx, soort, id, mislukt:
         journaal.controleer_post(post, ctx["rek_lijst"], ctx["aangiften"], ctx["vandaag"])
         return true
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         meld_mislukt(store, soort, id, err.message, mislukt)
         return false
@@ -272,9 +272,9 @@ wow
 
 such markeer_afgehandeld much store, soort, id:
     if not SPECS.has(soort):
-        bonk meldingen.ONBEKEND_SOORT_MOLLIE_ITEM
+        bonk fouten.Ongeldig(meldingen.ONBEKEND_SOORT_MOLLIE_ITEM)
     if len(id) > MAX_ID_LENGTE or not hunt.test("^[A-Za-z0-9_]+$", id):
-        bonk meldingen.ONGELDIG_MOLLIE_ID
+        bonk fouten.Ongeldig(meldingen.ONGELDIG_MOLLIE_ID)
     such inst = instellingen(store)
     such lijst = inst.get("mollie_afgehandeld", [])
     for a in lijst:

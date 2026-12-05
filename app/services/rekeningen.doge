@@ -4,6 +4,7 @@ so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 
 so TYPE_ACTIVA = "activa"
 so TYPE_PASSIVA = "passiva"
@@ -76,11 +77,11 @@ wow
 such kostenrekening much lijst, nummer:
     such rek = zoek(lijst, nummer)
     if rek == none:
-        bonk meldingen.onbekende_kostenrekening(nummer)
+        bonk fouten.Ongeldig(meldingen.onbekende_kostenrekening(nummer))
     if not rek["actief"]:
-        bonk meldingen.kostenrekening_inactief(nummer)
+        bonk fouten.Ongeldig(meldingen.kostenrekening_inactief(nummer))
     if rek["type"] != TYPE_KOSTEN:
-        bonk meldingen.geen_kostenrekening(nummer)
+        bonk fouten.Ongeldig(meldingen.geen_kostenrekening(nummer))
     return rek
 wow
 
@@ -93,19 +94,19 @@ such voeg_toe much store, invoer:
         "actief": true,
     }
     if rekening["nummer"] == "":
-        bonk meldingen.REKENINGNUMMER_VERPLICHT
+        bonk fouten.Ongeldig(meldingen.REKENINGNUMMER_VERPLICHT)
     # Het nummer staat in URL-paden (/rekeningen/{nummer}/deactiveer).
     if not hunt.test("^[0-9]+$", rekening["nummer"]):
-        bonk meldingen.REKENINGNUMMER_ALLEEN_CIJFERS
+        bonk fouten.Ongeldig(meldingen.REKENINGNUMMER_ALLEEN_CIJFERS)
     if rekening["naam"] == "":
-        bonk meldingen.REKENINGNAAM_VERPLICHT
+        bonk fouten.Ongeldig(meldingen.REKENINGNAAM_VERPLICHT)
     if not TYPES.contains(rekening["type"]):
         such t = rekening["type"]
-        bonk meldingen.onbekend_rekeningtype(t)
+        bonk fouten.Ongeldig(meldingen.onbekend_rekeningtype(t))
     such lijst = alle(store)
     if zoek(lijst, rekening["nummer"]) != none:
         such n = rekening["nummer"]
-        bonk meldingen.rekeningnummer_bestaat(n)
+        bonk fouten.Conflict(meldingen.rekeningnummer_bestaat(n))
     if rekening["btw_code"] != none:
         btw.controleer_code(rekening["btw_code"])
     lijst.append(rekening)

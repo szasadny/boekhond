@@ -1,0 +1,24 @@
+# Een Fout draagt een melding voor de gebruiker; elke andere fout is een crash.
+many Fout much Error:
+    such init much bericht, veld = none:
+        super.init(bericht)
+        self.veld = veld
+    wow
+wow
+
+many Ongeldig much Fout:
+wow
+
+many NietGevonden much Fout:
+wow
+
+many Conflict much Fout:
+wow
+
+many Vergrendeld much Conflict:
+wow
+
+many ExternFout much Fout:
+wow
+
+wow

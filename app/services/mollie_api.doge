@@ -1,4 +1,5 @@
 so extern_api
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so BASIS = "https://api.mollie.com/v2"
@@ -16,11 +17,11 @@ such haal_alle much haal, key, url, soort:
     such paginas = 0
     while volgende != none:
         if paginas >= MAX_PAGINAS:
-            bonk meldingen.mollie_te_veel_paginas(soort, MAX_PAGINAS)
+            bonk fouten.ExternFout(meldingen.mollie_te_veel_paginas(soort, MAX_PAGINAS))
         such data = haal(key, volgende)
         such items = extern_api.veld(data, ["_embedded", soort])
         if items == none:
-            bonk meldingen.MOLLIE_ONGELDIG_ANTWOORD
+            bonk fouten.ExternFout(meldingen.MOLLIE_ONGELDIG_ANTWOORD)
         for x in items:
             uit.append(x)
         very paginas = paginas + 1

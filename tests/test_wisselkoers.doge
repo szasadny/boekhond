@@ -1,5 +1,6 @@
 so "../app/services/wisselkoers.doge"
 so "../app/services/extern_api.doge"
+so "../lib/fouten.doge"
 so fixtures
 
 so WISE_BODY = "[\{\"rate\":0.86215,\"source\":\"USD\",\"target\":\"EUR\",\"time\":\"2026-10-24T06:00:12+0000\"\}]"
@@ -76,7 +77,7 @@ such test_wise_onbereikbaar_bonkt:
         wisselkoers.haal_koers("t", "http://127.0.0.1:1/v1/rates?source=USD&target=EUR")
     oh no e!
         very err = e
-    amaze err.type == "Bonk"
+    amaze isa(err, fouten.ExternFout)
     amaze err.message == "Wise is niet bereikbaar"
 wow
 

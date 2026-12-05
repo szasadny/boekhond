@@ -1,6 +1,7 @@
 so "../app/handlers/weergave.doge"
 so "../app/services/tijdvak.doge"
 so "../app/services/aangifte.doge"
+so "../lib/fouten.doge"
 so fakes
 so fixtures
 
@@ -55,10 +56,10 @@ such test_kale_400_geeft_niet_domeinfout_door:
     fixtures.schoon("weergave")
 wow
 
-such test_domeinfout_alleen_bonk:
+such test_domeinfout_alleen_fout:
     such html = ""
     pls
-        bonk "rekening is inactief: 4000"
+        bonk fouten.Ongeldig("rekening is inactief: 4000")
     oh no err!
         very html = weergave.domeinfout(err)
     amaze html == "<p class=\"fout\">rekening is inactief: 4000</p>"

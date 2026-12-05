@@ -6,6 +6,7 @@ so btw
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so EXPORT_KOPPEN = ["datum", "post", "omschrijving", "rekening", "debet", "credit", "btw_code", "bron"]
@@ -165,7 +166,7 @@ such memoriaal_regels much invoer:
         if r["debet"] == none and r["credit"] == none:
             continue
         if r["rekening"] == "":
-            bonk meldingen.REGEL_MET_BEDRAG_ZONDER_REKENING
+            bonk fouten.Ongeldig(meldingen.REGEL_MET_BEDRAG_ZONDER_REKENING)
         such code = none if r["btw_code"] == "" else r["btw_code"]
         such nieuw = journaal.regel(r["rekening"], canoniek(r["debet"]), canoniek(r["credit"]), code)
         if r["btw_bedrag"] != none:

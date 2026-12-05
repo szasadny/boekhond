@@ -1,4 +1,5 @@
 so hunt
+so fouten
 
 # Sanity-grens tegen tikfouten en overflow-achtige invoer; geen fiscale grens.
 so MAX_BEDRAG = dec("999999999.99")
@@ -39,21 +40,21 @@ wow
 such parse much tekst:
     such t = tekst.trim()
     if t == "":
-        bonk BEDRAG_ONTBREEKT
+        bonk fouten.Ongeldig(BEDRAG_ONTBREEKT)
     very t = t.replace("€", "")
     very t = t.replace(" ", "")
     if "," in t:
         very t = t.replace(".", "")
         very t = t.replace(",", ".")
     elif hunt.test("^-?[0-9]\{1,3\}(\\.[0-9]\{3\})+$", t):
-        bonk ambigu_bedrag(tekst)
+        bonk fouten.Ongeldig(ambigu_bedrag(tekst))
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", t):
-        bonk ongeldig_bedrag(tekst)
+        bonk fouten.Ongeldig(ongeldig_bedrag(tekst))
     if hunt.test("\\.[0-9]\{3,\}$", t):
-        bonk te_veel_decimalen(tekst)
+        bonk fouten.Ongeldig(te_veel_decimalen(tekst))
     such b = dec(t)
     if not binnen_grens(b):
-        bonk te_groot(tekst)
+        bonk fouten.Ongeldig(te_groot(tekst))
     return b
 wow
 
@@ -64,9 +65,9 @@ wow
 # Canonieke store-string ("1234.50"), geen NL-invoer; daarvoor is parse.
 such waarde much s:
     if s == none or s.trim() == "":
-        bonk BEDRAG_ONTBREEKT
+        bonk fouten.Ongeldig(BEDRAG_ONTBREEKT)
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", s):
-        bonk ongeldig_bedrag(s)
+        bonk fouten.Ongeldig(ongeldig_bedrag(s))
     return dec(s)
 wow
 
@@ -79,7 +80,7 @@ wow
 such formatteer_euro much n:
     such hele = int(n)
     if hele != n:
-        bonk GEEN_HELE_EUROS
+        bonk ValueError(GEEN_HELE_EUROS)
     return "{hele:_}".replace("_", ".")
 wow
 
