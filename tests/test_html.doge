@@ -122,16 +122,16 @@ such test_tabel_voet:
 wow
 
 such test_staafgrafiek:
-    such g = html.oud_staafgrafiek("Omzet", [["jan", 100, "1.000", ""], ["feb", 50, "500", "negatief"]])
+    such g = str(html.staafgrafiek("Omzet", [["jan", 100, "1.000", ""], ["feb", 50, "500", "negatief"]]))
     amaze ("<figure class=\"grafiek\">" in g)
     amaze ("<figcaption>Omzet</figcaption>" in g)
     amaze ("width=\"100%\"" in g)
     amaze "style=" not in g
     amaze ("class=\"balk negatief\"" in g)
     amaze ("jan" in g)
-    such x = html.oud_staafgrafiek("t", [["<b>", 10, "v", ""]])
+    such x = str(html.staafgrafiek("t", [["<b>", 10, "v", ""]]))
     amaze ("&lt;b&gt;" in x)
-    such leeg = html.oud_staafgrafiek("Leeg", [])
+    such leeg = str(html.staafgrafiek("Leeg", []))
     amaze ("<figure class=\"grafiek\">" in leeg)
 wow
 such test_tabel_regio:

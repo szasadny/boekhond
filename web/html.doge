@@ -300,7 +300,4 @@ such oud_knop much tekst, soort = "submit":
     return str(knop(tekst, soort))
 wow
 
-such oud_staafgrafiek much titel, rijen:
-    return str(staafgrafiek(titel, rijen))
-wow
 wow
