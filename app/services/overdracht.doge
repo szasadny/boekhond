@@ -30,6 +30,10 @@ such is_leeg much store:
     return true
 wow
 
+such overzicht much store:
+    return {"leeg": is_leeg(store)}
+wow
+
 such exporteer much store:
     such collecties = {}
     for naam in COLLECTIES:
@@ -147,5 +151,18 @@ such importeer much store, tekst:
         if collecties.get(naam) != none:
             store.bewaar(naam, collecties[naam])
     return aantallen
+wow
+
+such importeer_upload much store, bestanden:
+    if len(bestanden) == 0:
+        bonk fouten.Ongeldig(meldingen.GEEN_EXPORTBESTAND)
+    such tekst = ""
+    pls
+        very tekst = bestanden[0]["data"].decode()
+    oh no err!
+        if not isa(err, ValueError):
+            bonk err
+        bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_TEKSTBESTAND)
+    return importeer(store, tekst)
 wow
 wow

@@ -378,8 +378,8 @@ such test_refund_voor_betaal_post_wordt_later_gekoppeld:
     amaze opnieuw["geboekt"] == 0
     amaze mollie.boek_items(s, [refund_voor("re_1", "tr_1", "12.10")], mollie.REFUND)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 2
-    such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
-    amaze ("<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>" in h)
+    such rij = mollie.overzicht(s, fixtures.config(s.dir))["posten"][0]
+    amaze rij == {"datum": rp["datum"], "omschrijving": "Refund re_1", "bedrag": dec("-12.10"), "payment_id": "tr_1"}
     fixtures.schoon(NAAM)
 wow
 
@@ -453,21 +453,21 @@ such test_kapotte_refund_blokkeert_batch_niet:
     fixtures.schoon(NAAM)
 wow
 
-such test_inkomsten_toont_refund_negatief_met_payment:
+such test_overzicht_refund_negatief_met_payment:
     such s = fixtures.verse_store(NAAM)
     betaald_en_terugbetaald(s, "12.10")
-    such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
-    amaze ("<td>SaaS abonnement</td><td class=\"num\">12,10</td><td>tr_1</td>" in h)
-    amaze ("<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>" in h)
+    such posten = mollie.overzicht(s, fixtures.config(s.dir))["posten"]
+    amaze [[p["omschrijving"], p["bedrag"], p["payment_id"]] for p in posten] == [["SaaS abonnement", dec("12.10"), "tr_1"], ["Refund re_1", dec("-12.10"), "tr_1"]]
     fixtures.schoon(NAAM)
 wow
 
-such test_overzicht_laatste_sync:
+such test_overzicht_laatste_sync_en_key:
     such s = fixtures.verse_store(NAAM)
-    amaze "<p>Nog niet gesynct.</p>" in mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
+    such zonder = mollie.overzicht(s, fixtures.config(s.dir))
+    amaze zonder["laatste_sync"] == none and not zonder["kan_syncen"]
     mollie.onthoud_sync(s)
-    such d = datum.vandaag()
-    amaze "<p>Laatste Mollie-sync: {d}.</p>" in mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
+    such met = mollie.overzicht(s, fixtures.config(s.dir, {"mollie_key": "test_x"}))
+    amaze met["laatste_sync"] == datum.vandaag() and met["kan_syncen"]
     fixtures.schoon(NAAM)
 wow
 
@@ -492,6 +492,7 @@ such test_afgehandeld_item_overgeslagen:
     such res = mollie.boek_items(s, lijst, mollie.PAYMENT)
     amaze res["geweigerd"] == ["tr_v (USD 30.00)"]
     amaze res["geweigerd_items"] == [{"soort": "mollie-payment", "id": "tr_v", "bedrag": "USD 30.00"}]
+    amaze mollie.samenvatting(res)["geweigerd_items"] == res["geweigerd_items"]
     amaze res["overgeslagen"] == 1
     amaze len(fixtures.audit_regels(s, "mollie-geweigerd")) == 3
     amaze len(s.laad("journaal", [])) == 0
@@ -535,17 +536,11 @@ such test_afgehandeld_handler:
     amaze resp["status"] == 200
     amaze "tr_u is als afgehandeld gemarkeerd." in resp["body"]
     amaze "<td>mollie-payment</td><td>tr_u</td>" in resp["body"]
+    amaze mollie.overzicht(s, fixtures.config(s.dir))["afgehandeld"][0]["id"] == "tr_u"
     such fout = mollie_h.afgehandeld(fixtures.post(s, "/mollie/afgehandeld", "soort=mollie-payment&id=%3Cb%3E"))
     amaze fout["status"] == 400
     amaze "ongeldig Mollie-id" in fout["body"]
     amaze "<b>" not in fout["body"]
     fixtures.schoon(NAAM)
-wow
-
-such test_afhandel_formulier_escapet:
-    such h = mollie_h.afhandel_formulieren([{"soort": "mollie-payment", "id": "tr_<x>", "bedrag": "USD 1.00"}])
-    amaze "action=\"/mollie/afgehandeld\" method=\"post\"" in h
-    amaze "value=\"tr_&lt;x&gt;\"" in h
-    amaze "tr_<x>" not in h
 wow
 wow

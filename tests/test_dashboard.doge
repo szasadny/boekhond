@@ -1,4 +1,3 @@
-so "../app/handlers/weergave.doge"
 so "../app/handlers/dashboard_h.doge"
 so "../app/services/dashboard.doge"
 so "../app/services/journaal.doge"
@@ -11,15 +10,6 @@ so voorbeeld_bijlagen
 
 such pdf_bijlage much s:
     return bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
-wow
-
-such test_openstaand_banner_termijn:
-    such laat = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "te_laat": true}])
-    amaze ("<p class=\"banner te-laat\">" in laat)
-    amaze (weergave.termijn_markering(true) in laat)
-    such optijd = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}])
-    amaze ("<p class=\"banner\">" in optijd)
-    amaze "Termijn verstreken." not in optijd
 wow
 
 # Op datum, nieuwste eerst; gelijke datum: laatst ingevoegd eerst.

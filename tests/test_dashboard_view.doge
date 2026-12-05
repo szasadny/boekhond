@@ -1,0 +1,49 @@
+so "../app/views/dashboard_v.doge"
+
+such staaf much label, pct, bedrag:
+    return {"label": label, "pct": pct, "bedrag": dec(bedrag), "negatief": dec(bedrag) < 0}
+wow
+
+such model much openstaand = []:
+    such recent = [{"id": "j-2", "datum": "2026-03-01", "omschrijving": "Factuur <maart>"}]
+    such omzet = [staaf("jan", 0, "0"), staaf("mrt", 100, "1000.00")]
+    such m = {"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "openstaand": openstaand, "omzet": omzet, "recent": recent, "inbox": 3}
+    m["btw_saldo"] = [staaf("Q1", 100, "-21.50")]
+    m["kosten"] = []
+    return m
+wow
+
+such test_banner_termijn_verstreken_en_overige_tijdvakken:
+    such lijst = [{"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "te_laat": true}, {"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}]
+    such p = str(dashboard_v.openstaand_banner(lijst))
+    such verwacht = "<p class=\"banner te-laat\">Aangifte Q1-2026 nog indienen, uiterlijk 2026-04-30. <strong class=\"fout\">Termijn verstreken.</strong>"
+    amaze (verwacht + " Ook nog niet ingediend: Q2-2026. <a href=\"/aangifte\">Naar aangifte</a></p>" in p)
+wow
+
+such test_banner_op_tijd_zonder_markering:
+    such p = str(dashboard_v.openstaand_banner([{"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}]))
+    amaze p == "<p class=\"banner\">Aangifte Q2-2026 nog indienen, uiterlijk 2026-07-31. <a href=\"/aangifte\">Naar aangifte</a></p>"
+    amaze dashboard_v.openstaand_banner([]) == none
+wow
+
+such test_pagina_kop_inbox_en_posten:
+    such p = str(dashboard_v.pagina(model()))
+    amaze ("<title>Overzicht · Boekhond</title>" in p)
+    amaze ("<a href=\"/\" class=\"actief\" aria-current=\"page\">Overzicht</a>" in p)
+    amaze ("<main id=\"inhoud\" class=\"breed\">\n<h1>Overzicht Q1-2026</h1><p><a href=\"/inbox\">Inbox (3)</a></p>" in p)
+    amaze ("<p>Uiterste indiendatum: 2026-04-30</p>" in p)
+    amaze ("<h2>Laatste posten</h2><ul><li>2026-03-01: <a href=\"/journaal/j-2\">Factuur &lt;maart&gt;</a></li></ul>" in p)
+    amaze "banner" not in p
+wow
+
+such test_grafieken_als_svg_figuren:
+    such p = str(dashboard_v.pagina(model()))
+    amaze ("<div class=\"grafieken\"><figure class=\"grafiek\"><figcaption>Omzet per maand 2026</figcaption>" in p)
+    amaze ("<figcaption>Btw-saldo per kwartaal 2026</figcaption>" in p)
+    amaze ("<figcaption>Kosten per categorie 2026</figcaption></figure>" in p)
+    amaze ("<rect class=\"balk \" width=\"100%\" height=\"100%\" rx=\"3\"></rect>" in p)
+    amaze ("<span class=\"balk-label\">mrt</span>" in p and "<span class=\"balk-waarde\">1.000,00</span>" in p)
+    amaze ("<rect class=\"balk negatief\" width=\"100%\"" in p and "<span class=\"balk-waarde\">-21,50</span>" in p)
+    amaze ("<svg class=\"balk-svg\" aria-hidden=\"true\">" in p)
+wow
+wow

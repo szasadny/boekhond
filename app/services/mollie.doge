@@ -307,7 +307,7 @@ such samenvatting much res:
             such tekst = s[1]
             regels.append([s[0], tekst(res[s[0]].join(", "))])
     such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
-    return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels}
+    return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels, "geweigerd_items": res["geweigerd_items"]}
 wow
 
 such payment_id much p, payment_van:
@@ -337,7 +337,9 @@ such post_rijen much posten:
     return rijen
 wow
 
-such overzicht much store:
-    return {"posten": post_rijen(journaal.alle(store)), "laatste_sync": laatste_sync(store), "afgehandeld": afgehandeld(store)}
+such overzicht much store, cfg:
+    such o = {"posten": post_rijen(journaal.alle(store)), "laatste_sync": laatste_sync(store), "afgehandeld": afgehandeld(store)}
+    o["kan_syncen"] = bron(cfg) != none
+    return o
 wow
 wow

@@ -1,0 +1,38 @@
+so "../app/views/overdracht_v.doge"
+so "../lib/fouten.doge"
+
+such test_lege_instance_toont_importformulier:
+    such p = str(overdracht_v.pagina({"leeg": true}))
+    amaze ("<title>Export en import · Boekhond</title>" in p)
+    amaze ("<a href=\"/overdracht\" class=\"actief\" aria-current=\"page\">" in p)
+    amaze ("<main id=\"inhoud\">\n<h1>Export en import</h1><h2>Exporteren</h2>" in p)
+    amaze ("<p><a href=\"/overdracht/export.json\">Export downloaden</a></p>" in p)
+    amaze ("<form action=\"/overdracht/import\" method=\"post\" enctype=\"multipart/form-data\">" in p)
+    amaze ("<label>Exportbestand (.json)<input type=\"file\" name=\"export\" accept=\".json,application/json\" required id=\"veld-export\"></label>" in p)
+    amaze "name=\"bestand\"" not in p
+    amaze "formulierfout" not in p
+wow
+
+such test_gevulde_instance_zonder_formulier:
+    such p = str(overdracht_v.pagina({"leeg": false}))
+    amaze ("<p>Deze instance heeft al een administratie." in p)
+    amaze "/overdracht/import" not in p
+wow
+
+such test_importfout_markeert_het_bestandsveld:
+    such p = str(overdracht_v.pagina({"leeg": true}, fout = fouten.Ongeldig("geen <json>")))
+    amaze ("<form action=\"/overdracht/import\" method=\"post\" enctype=\"multipart/form-data\">\n<p id=\"formulierfout\" class=\"fout\" role=\"alert\">geen &lt;json&gt;</p>" in p)
+    amaze ("id=\"veld-export\" aria-invalid=\"true\" aria-describedby=\"formulierfout\">" in p)
+wow
+
+such test_fout_zonder_formulier_als_banner:
+    such p = str(overdracht_v.pagina({"leeg": false}, fout = fouten.Conflict("al gevuld")))
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">al gevuld</p><h1>" in p)
+    amaze "formulierfout" not in p
+wow
+
+such test_geslaagde_import_meldt_aantallen:
+    such p = str(overdracht_v.pagina({"leeg": false}, aantallen = {"journaal": 4, "bijlagen": 2, "terugkerend": 1, "aangiften": 0}))
+    amaze ("<main id=\"inhoud\">\n<p>Import geslaagd: 4 journaalposten, 2 bijlagen, 1 kostensjablonen, 0 aangiften.</p><h1>" in p)
+wow
+wow

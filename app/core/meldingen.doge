@@ -253,6 +253,10 @@ such mollie_post_geweigerd much ids:
     return "Niet geboekt, post geweigerd: {ids}."
 wow
 
+such mollie_gemarkeerd much id:
+    return "{id} is als afgehandeld gemarkeerd."
+wow
+
 such wise_status much status:
     return "Wise API gaf status {status}"
 wow

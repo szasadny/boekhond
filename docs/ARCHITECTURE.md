@@ -144,12 +144,12 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `weergave` | Str page helpers for handlers without a view: render, fout, kwartaal-nav, btw-opties |
 | `aangifte_h` | Aangifte pages, indienen, print, CSV, privégebruik |
 | `bijlagen_h` | Upload, inbox, scan, koppel, download |
-| `dashboard_h` | Overzicht page |
+| `dashboard_h`, `dashboard_v` | Overzicht page |
 | `health_h` | `/health` |
 | `intern_h` | `/internal/run-recurring` with token and loopback check |
 | `journaal_h` | Journaal list, detail, inkoop, bank, memoriaal, storno, CSV |
-| `mollie_h` | Inkomsten page, sync, afgehandeld |
-| `overdracht_h` | Overdracht page, export, import |
+| `mollie_h`, `mollie_v` | Inkomsten page, sync, afgehandeld |
+| `overdracht_h`, `overdracht_v` | Overdracht page, export, import |
 | `rapporten_h` | Report pages and CSV |
 | `rekeningen_h`, `rekeningen_v` | Rekeningschema page, add, (de)activate with a bevestigdialoog |
 | `layout_v` | Nav, page and print layout, error page |

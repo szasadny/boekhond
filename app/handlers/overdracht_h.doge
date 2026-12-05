@@ -1,38 +1,15 @@
 so "../../web/http.doge"
-so "../../web/html.doge"
 so "../services/overdracht.doge"
-so weergave
+so "../views/overdracht_v.doge"
+so "../core/meldingen.doge"
 so invoer_h
 so antwoord_h
-so "../../lib/fouten.doge"
-so "../core/meldingen.doge"
-so "../core/paden.doge"
 
-# Het uploadveld heet bewust niet "bestand": boekhond.js checkt dat veld op de
-# bijlagen-allow-list en zou een .json weigeren.
-
-so TITEL = "Export en import"
 so JSON = "application/json"
 so MAX_IMPORT_BYTES = overdracht.MAX_IMPORT_BYTES
 
-such import_formulier:
-    such veld = html.oud_bestand("export", "Exportbestand (.json)", ".json,application/json", true)
-    return html.oud_formulier(paden.OVERDRACHT_IMPORT, "post", [veld, html.oud_knop("Export importeren")], "multipart/form-data")
-wow
-
-such inhoud_van much store, melding:
-    such link = html.oud_link(paden.OVERDRACHT_EXPORT, "Export downloaden")
-    such exp = "<h2>Exporteren</h2><p>Eén bestand met de volledige administratie: journaal, rekeningschema, instellingen, kostensjablonen, aangiften, bijlagen en het audit-log. Importeer het op een andere instance.</p><p>{link}</p>"
-    such imp = "<h2>Importeren</h2>"
-    if overdracht.is_leeg(store):
-        very imp = imp + "<p>Alleen op een instance zonder administratie. Het rekeningschema en de instellingen van deze instance worden vervangen door die uit de export.</p>" + import_formulier()
-    else:
-        very imp = imp + "<p>Deze instance heeft al een administratie. Importeren kan alleen op een lege instance; er wordt nooit iets overschreven.</p>"
-    return "{melding}<h1>{TITEL}</h1>{exp}{imp}"
-wow
-
 such pagina much req:
-    return http.html_response(weergave.render(TITEL, inhoud_van(invoer_h.store(req), "")))
+    return antwoord_h.html(overdracht_v.pagina(overdracht.overzicht(invoer_h.store(req))))
 wow
 
 such export_json much req:
@@ -40,31 +17,14 @@ such export_json much req:
     return http.download_response(naam, JSON, overdracht.exporteer(invoer_h.store(req)))
 wow
 
-such import_melding much aantallen:
-    such j = aantallen["journaal"]
-    such b = aantallen["bijlagen"]
-    such t = aantallen["terugkerend"]
-    such a = aantallen["aangiften"]
-    return "<p>{meldingen.import_geslaagd(j, b, t, a)}</p>"
-wow
-
 such importeer much req:
     such store = invoer_h.store(req)
-    such melding = ""
+    such aantallen = none
     pls
         such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_EXPORTBESTAND, meldingen.GEEN_EXPORTBESTAND)
-        if len(bestanden) == 0:
-            bonk fouten.Ongeldig(meldingen.GEEN_EXPORTBESTAND)
-        such tekst = ""
-        pls
-            very tekst = bestanden[0]["data"].decode()
-        oh no err!
-            if not isa(err, ValueError):
-                bonk err
-            bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_TEKSTBESTAND)
-        very melding = import_melding(overdracht.importeer(store, tekst))
+        very aantallen = overdracht.importeer_upload(store, bestanden)
     oh no err!
-        return antwoord_h.formulierfout(err, much fout: weergave.render(TITEL, inhoud_van(store, weergave.fout(fout.message))))
-    return http.html_response(weergave.render(TITEL, inhoud_van(store, melding)))
+        return antwoord_h.formulierfout(err, much fout: overdracht_v.pagina(overdracht.overzicht(store), fout = fout))
+    return antwoord_h.html(overdracht_v.pagina(overdracht.overzicht(store), aantallen = aantallen))
 wow
 wow

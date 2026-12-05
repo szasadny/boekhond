@@ -213,6 +213,32 @@ such test_weigert_onverwachte_structuur_zonder_details:
     fixtures.schoon("overdracht_doel")
 wow
 
+such upload_fout much s, bestanden:
+    such importeer:
+        overdracht.importeer_upload(s, bestanden)
+    wow
+    return fixtures.fout_van(importeer)
+wow
+
+such test_importeer_upload_weigert_zonder_of_binair_bestand:
+    such doel = fixtures.verse_store("overdracht_doel")
+    amaze overdracht.overzicht(doel) == {"leeg": true}
+    amaze upload_fout(doel, []) == "geen exportbestand geüpload"
+    amaze upload_fout(doel, [{"filename": "x.json", "data": bytes([255, 254])}]) == "geen geldige export: geen tekstbestand"
+    amaze overdracht.is_leeg(doel)
+    fixtures.schoon("overdracht_doel")
+wow
+
+such test_importeer_upload_neemt_eerste_bestand:
+    such bron = gevulde_bron()
+    such doel = fixtures.verse_store("overdracht_doel")
+    such data = bytes(overdracht.exporteer(bron))
+    amaze overdracht.importeer_upload(doel, [{"filename": "e.json", "data": data}, {"filename": "x", "data": bytes([255])}])["journaal"] == 1
+    amaze overdracht.overzicht(doel) == {"leeg": false}
+    fixtures.schoon("overdracht_bron")
+    fixtures.schoon("overdracht_doel")
+wow
+
 such test_handler_export_en_import:
     such bron = gevulde_bron()
     such resp = overdracht_h.export_json(fixtures.req(bron, "GET", "/overdracht/export.json"))
