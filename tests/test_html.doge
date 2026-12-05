@@ -77,13 +77,13 @@ such test_formulier_en_veld:
 wow
 
 such test_bestand_veld:
-    such b = html.oud_bestand("bewijs", "Inkoopbewijs", ".pdf,.png")
+    such b = str(html.bestand("bewijs", "Inkoopbewijs", ".pdf,.png"))
     amaze ("<label>Inkoopbewijs<input type=\"file\" name=\"bewijs\"" in b)
     amaze ("accept=\".pdf,.png\"" in b)
 wow
 
 such test_formulier_enctype:
-    such f = html.oud_formulier("/upload", "post", [html.oud_bestand("bewijs", "Bewijs")], "multipart/form-data")
+    such f = html.oud_formulier("/upload", "post", [str(html.bestand("bewijs", "Bewijs"))], "multipart/form-data")
     amaze ("method=\"post\" enctype=\"multipart/form-data\"" in f)
     such g = html.oud_formulier("/x", "post", [])
     amaze ("<form action=\"/x\" method=\"post\">" in g)

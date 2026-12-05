@@ -271,10 +271,6 @@ such oud_select much naam, opties, gekozen:
     return str(el("select", os, {"name": str(naam)}))
 wow
 
-such oud_bestand much naam, label, accept = "", verplicht = false:
-    return str(bestand(naam, label, accept, verplicht))
-wow
-
 such oud_formulier much actie, methode, velden, enctype = "":
     return str(formulier(actie, methode, Html(velden.join("\n")), attrs = {"enctype": enctype if enctype != "" else none}))
 wow
