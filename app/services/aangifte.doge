@@ -1,5 +1,6 @@
 so btw
 so journaal
+so boekingen
 so rekeningen
 so tijdvak
 so mollie
@@ -36,7 +37,7 @@ such suppletie_signaal much posten, aangiften, j, kw:
         netto[tv] = netto.get(tv, dec("0")) + btw.post_effect(p)
         very aantal = aantal + 1
     such s = btw.suppletie(netto)
-    return {"bedrag": s["bedrag"], "aantal": aantal, "verplicht": s["verplicht"]}
+    return {"bedrag": s["bedrag"], "aantal": aantal, "verplicht": s["verplicht"], "termijn_weken": btw.SUPPLETIE_TERMIJN_WEKEN}
 wow
 
 # Een ingediend record en een open berekening krijgen dezelfde vorm, met elke rubriek uit RUBRIEKEN.
@@ -83,6 +84,15 @@ such overzicht much store, j, kw, vandaag:
     return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
 wow
 
+# kies(standaard) geeft het gevraagde [j, kw]; standaard is het te-doen tijdvak.
+such gekozen much store, kies, vandaag:
+    return kies(tijdvak.te_doen(store, vandaag, journaal.vroegste(store)))
+wow
+
+such overzicht_gekozen much store, kies, vandaag:
+    return overzicht(store, many gekozen(store, kies, vandaag), vandaag)
+wow
+
 such overzicht_uit much store, b, j, kw:
     such posten = b["posten"]
     such vandaag = b["vandaag"]
@@ -97,6 +107,7 @@ such overzicht_uit much store, b, j, kw:
         "ingediend": ingediend,
         "ingediend_op": c["ingediend_op"],
         "rubrieken": c["rubrieken"],
+        "rubriek_rijen": [lijsten.met(c["rubrieken"][code], "code", code) for code in btw.RUBRIEKEN],
         "verschuldigd": c[btw.VERSCHULDIGD],
         "voorbelasting": c[btw.VOORBELASTING],
         "saldo": c[btw.SALDO],
@@ -105,6 +116,7 @@ such overzicht_uit much store, b, j, kw:
         "icp": btw.icp_vereist(posten, j, kw),
         "suppletie": suppletie_signaal(posten, b["aangiften"], j, kw),
         "uitleg": u,
+        "btw_regels": btw_regels(u),
         "afronding": afronding_rijen(c, u),
         "heeft_verlegd": heeft_verlegd(u),
         "aansluiting": none if ingediend else aansluiting_uit(store, posten, j, kw, spec),
@@ -138,6 +150,16 @@ such doen much store, config, j, kw, vandaag:
     }
 wow
 
+such doen_gekozen much store, config, kies, vandaag:
+    return doen(store, config, many gekozen(store, kies, vandaag), vandaag)
+wow
+
+# Een boeking pakt nooit stil een ander tijdvak dan het formulier noemt.
+such boek_privegebruik much store, j, kw, datum_s, grondslag:
+    controleer(store, j, kw)
+    return boekingen.boek_privegebruik(store, datum_s, grondslag)
+wow
+
 such lijst much store:
     such uit = []
     for a in tijdvak.alle(store):
@@ -148,6 +170,10 @@ wow
 such print much store, j, kw:
     such b = basis(store, j, kw, store.vandaag())
     return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers_uit(b["posten"], b["aangiften"], j, kw))}
+wow
+
+such print_gekozen much store, kies:
+    return print(store, many gekozen(store, kies, store.vandaag()))
 wow
 
 # Machine-leesbaar: hele euro's zonder duizendtallen-punt.
@@ -161,6 +187,10 @@ such export much store, j, kw:
     for totaal in [btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO]:
         rijen.append([totaal, "", str(c[totaal])])
     return {"naam": "aangifte-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
+wow
+
+such export_gekozen much store, kies:
+    return export(store, many gekozen(store, kies, store.vandaag()))
 wow
 
 such dien_in much store, j, kw:
@@ -214,6 +244,16 @@ such heeft_verlegd much u:
     return false
 wow
 
+such btw_regels much u:
+    such uit = []
+    for sp in u["posten"]:
+        for r in sp["regels"]:
+            such rij = {"datum": sp["datum"], "omschrijving": sp["omschrijving"], "label": btw.label(r["code"])}
+            rij.update(r)
+            uit.append(rij)
+    return uit
+wow
+
 # Btw-betaling of -teruggave raakt alleen balansrekeningen en hoort niet in de aansluiting.
 such is_afrekening much post, reks:
     for r in post["regels"]:
@@ -240,6 +280,8 @@ such aansluiting_uit much store, posten, j, kw, spec:
         "geboekt_voor": geboekt_voor,
         "verschil_voor": verschil_voor,
         "klopt": verschil_af == 0 and verschil_voor == 0,
+        "rekening_af": rekeningen.REK_AF_TE_DRAGEN,
+        "rekening_voor": rekeningen.REK_VOORBELASTING,
     }
 wow
 wow

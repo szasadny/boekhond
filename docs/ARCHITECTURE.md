@@ -142,7 +142,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `invoer_h` | Request input helpers |
 | `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, the `fout_antwoord` hook (HTML error page) |
 | `weergave` | Str page helpers for handlers without a view: render, fout, kwartaal-nav, btw-opties |
-| `aangifte_h` | Aangifte pages, indienen, print, CSV, privégebruik |
+| `aangifte_h`, `aangifte_v` | Aangifte overzicht, doen (privégebruik), dien-in bevestigpagina, historie, print, CSV |
 | `bijlagen_h`, `bijlagen_v` | Upload, inbox, scan, koppel, download |
 | `dashboard_h`, `dashboard_v` | Overzicht page |
 | `health_h` | `/health` |

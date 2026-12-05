@@ -1,6 +1,9 @@
 so "../app/views/onderdelen_v.doge"
 so "../web/html.doge"
 so "../app/services/btw.doge"
+so "../app/services/tijdvak.doge"
+so fakes
+so fixtures
 
 such test_fout_escapet:
     amaze str(onderdelen_v.fout("<b>mis</b>")) == "<p class=\"fout\">&lt;b&gt;mis&lt;/b&gt;</p>"
@@ -48,6 +51,22 @@ such test_btw_legenda_alle_codes:
     such h = str(onderdelen_v.btw_legenda(btw.legenda("alle")))
     amaze ("Omzet 21%" in h)
     amaze ("Geen btw" in h)
+wow
+
+such test_kwartaal_nav_over_jaargrens_en_bereik:
+    such s = fixtures.kale_store("onderdelen", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such j = 2026
+    such v = s.vandaag()
+    such midden = str(onderdelen_v.kwartaal_nav("/journaal", tijdvak.buren(j, 1, v, none)))
+    amaze ("<a href=\"/journaal?j={j - 1}&amp;kw=4\">← Q4-{j - 1}</a>" in midden)
+    amaze ("<a href=\"/journaal?j={j}&amp;kw=2\">Q2-{j} →</a>" in midden)
+    such onder = str(onderdelen_v.kwartaal_nav("/aangifte", tijdvak.buren(j - 1, 1, v, none)))
+    amaze "←" not in onder
+    amaze ("/aangifte?j={j - 1}&amp;kw=2" in onder)
+    such boven = str(onderdelen_v.kwartaal_nav("/aangifte", tijdvak.buren(j + 1, 4, v, none)))
+    amaze "→" not in boven
+    amaze ("/aangifte?j={j + 1}&amp;kw=3" in boven)
+    fixtures.schoon("onderdelen")
 wow
 
 wow
