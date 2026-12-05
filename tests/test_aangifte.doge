@@ -456,14 +456,14 @@ wow
 # Vandaag 2026-10-26: zonder geldige keuze het te-doen tijdvak Q3-2026, anders de keuze.
 such test_gekozen_tijdvak:
     such s = fixtures.verse_store("aangifte", fakes.VasteKlok("2026-10-26T10:00:00Z"))
-    such standaard = much tv: tv
-    such q4 = much tv: [2025, 4]
-    such ov = aangifte.overzicht_gekozen(s, standaard, s.vandaag())
+    such ov = aangifte.overzicht_gekozen(s, none, none, s.vandaag())
     amaze [ov["jaar"], ov["kwartaal"]] == [2026, 3]
-    amaze aangifte.overzicht_gekozen(s, q4, s.vandaag())["kwartaal"] == 4
-    amaze aangifte.doen_gekozen(s, fixtures.config(s.dir), q4, s.vandaag())["overzicht"]["jaar"] == 2025
-    amaze aangifte.print_gekozen(s, standaard)["kwartaal"] == 3
-    amaze aangifte.export_gekozen(s, q4)["naam"] == "aangifte-Q4-2025.csv"
+    amaze aangifte.overzicht_gekozen(s, 2025, 4, s.vandaag())["kwartaal"] == 4
+    amaze aangifte.doen_gekozen(s, fixtures.config(s.dir), 2025, 4, s.vandaag())["overzicht"]["jaar"] == 2025
+    amaze aangifte.print_gekozen(s, none, none)["kwartaal"] == 3
+    amaze aangifte.export_gekozen(s, 2025, 4)["naam"] == "aangifte-Q4-2025.csv"
+    amaze aangifte.gekozen(s, none, 2, s.vandaag()) == [2026, 2]
+    amaze aangifte.gekozen(s, 2025, none, s.vandaag()) == [2025, 3]
     fixtures.schoon("aangifte")
 wow
 

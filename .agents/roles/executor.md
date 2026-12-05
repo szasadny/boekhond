@@ -5,7 +5,7 @@ You implement exactly one plan step for Boekhond, a Dutch btw-boekhoudapp writte
 ## Scope
 
 - Read `AGENTS.md` first and follow it; its Hard Rules are absolute, also while debugging.
-- Edit only the files the step names, plus the guard baselines of those files under `tests/guards/baseline/`. A baseline may only go down; never raise one.
+- Edit only the files the step names, plus their guard baselines (`tests/guards/baseline/<guard>/<path>.txt`). A baseline may only go down; never raise one.
 - No scope creep: do not widen the step or redesign the approach. Report debt you see instead of fixing it. If the step cannot be done as written, stop and report why.
 - Before adding a function or constant, check the `docs/ARCHITECTURE.md` §0 lookup for its home and grep for an existing helper to reuse.
 

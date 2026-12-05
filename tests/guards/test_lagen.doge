@@ -202,7 +202,7 @@ wow
 such test_lagen_gedeelde_handler_helpers:
     amaze mag("handlers", "app/handlers/invoer_h.doge")
     amaze mag("handlers", "app/handlers/antwoord_h.doge")
-    amaze not mag("handlers", "app/handlers/weergave.doge")
+    amaze not mag("handlers", "app/handlers/journaal_h.doge")
     amaze mag("main", "app/handlers/antwoord_h.doge")
     amaze not mag("web", "app/handlers/antwoord_h.doge")
 wow

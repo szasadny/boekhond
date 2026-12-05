@@ -155,7 +155,7 @@ such test_bank_formulier_kanten_en_rekeningen:
     amaze ("name=\"bedrag\" type=\"text\" value=\"\" aria-invalid=\"true\"" in fout)
 wow
 
-# De JS zoekt de tbody in het memoriaalformulier en zet de +regel-knop vóór het laatste element: de submit.
+# De JS kloont een rij uit tbody[data-regels]; zonder id op de regelvelden ontstaan geen dubbele ids.
 such test_memoriaal_regels_toegankelijk_en_js_contract:
     such p = str(journaal_v.memoriaal_pagina(memoriaal_model()))
     amaze p.count("<select name=\"regel_rekening\" aria-label=\"Rekening\">") == journaal_v.MEMO_RIJEN
@@ -163,7 +163,7 @@ such test_memoriaal_regels_toegankelijk_en_js_contract:
     amaze p.count("aria-label=\"Credit\"") == journaal_v.MEMO_RIJEN
     amaze p.count("<select name=\"regel_btw\" aria-label=\"Btw-code\"><option value=\"\" selected>(geen)</option>") == journaal_v.MEMO_RIJEN
     amaze p.count("aria-label=\"Factuur-btw (optioneel)\"") == journaal_v.MEMO_RIJEN
-    amaze "id=\"veld-regel" not in p
+    amaze " id=" not in p.split("<tbody data-regels>")[1].split("</tbody>")[0]
     amaze ("<table><caption>Regels</caption><thead><tr><th scope=\"col\">Rekening</th>" in p)
     amaze p.count("<tbody data-regels>") == 1
     amaze ("</table><button type=\"submit\">Boeken</button>\n</form>" in p)

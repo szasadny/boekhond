@@ -219,6 +219,21 @@ stap_bevat() {
     fi
 }
 
+# Slaagt als een <tag> in de body alle attributen heeft, in willekeurige volgorde.
+stap_tag() {
+    local reden="$1" tag="$2" tags attr
+    shift 2
+    checks=$((checks + 1))
+    tags="$(body | grep -o "<$tag [^>]*>" || true)"
+    for attr in "$@"; do
+        tags="$(grep -F -- " $attr" <<<"$tags" || true)"
+    done
+    if [[ -z "$tags" ]]; then
+        flow_reden="$reden"
+        return 1
+    fi
+}
+
 stap_mist() {
     checks=$((checks + 1))
     if grep -qF -- "$2" <<<"$3"; then
@@ -270,7 +285,7 @@ flow_memoriaal() {
     stap "Location na memoriaal" "$tijdvak" "$(kop Location)" || return 1
     vraag "$base" "$tijdvak"
     stap "GET $tijdvak" 200 "$antwoord" || return 1
-    post_id="$(body | grep -o "href=\"/journaal/j-[0-9]*\">$ROOK_MEMO<" | grep -o 'j-[0-9]*' | head -n 1 || true)"
+    post_id="$(body | grep -o "<a [^>]*href=\"/journaal/j-[0-9]*\"[^>]*>$ROOK_MEMO<" | grep -o 'href="/journaal/j-[0-9]*"' | grep -o 'j-[0-9]*' | head -n 1 || true)"
     checks=$((checks + 1))
     if [[ -z "$post_id" ]]; then
         flow_reden="memoriaalpost staat niet in $tijdvak"
@@ -288,19 +303,19 @@ flow_rekeningen() {
     post "$base" /rekeningen -d "nummer=$ROOK_REKENING" --data-urlencode "naam=Rooktest rekening" -d type=kosten -d btw_code=
     stap "POST /rekeningen" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "nieuwe rekening niet actief in /rekeningen" "action=\"$deact\"" "$(body)" || return 1
-    stap_bevat "rekening zonder bevestigdialoog in /rekeningen" "commandfor=\"deactiveer-$ROOK_REKENING\" command=\"show-modal\"" "$(body)" || return 1
+    stap_tag "nieuwe rekening niet actief in /rekeningen" form "action=\"$deact\"" || return 1
+    stap_tag "rekening zonder bevestigdialoog in /rekeningen" button "commandfor=\"deactiveer-$ROOK_REKENING\"" 'command="show-modal"' || return 1
     post "$base" "$deact"
     stap "POST $deact zonder bevestig" 200 "$antwoord" || return 1
-    stap_bevat "bevestigpagina mist bevestig=ja" 'name="bevestig" value="ja"' "$(body)" || return 1
+    stap_tag "bevestigpagina mist bevestig=ja" input 'name="bevestig"' 'value="ja"' || return 1
     post "$base" "$deact" -d bevestig=ja
     stap "POST $deact met bevestig=ja" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "rekening niet inactief in /rekeningen" "inactief <form action=\"$act\"" "$(body)" || return 1
+    stap_tag "rekening niet inactief in /rekeningen" form "action=\"$act\"" || return 1
     post "$base" "$act"
     stap "POST $act" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "rekening niet weer actief in /rekeningen" "action=\"$deact\"" "$(body)" || return 1
+    stap_tag "rekening niet weer actief in /rekeningen" form "action=\"$deact\"" || return 1
 }
 
 flow_bijlagen() {

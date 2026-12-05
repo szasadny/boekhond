@@ -8,7 +8,8 @@ such test_lege_instance_toont_importformulier:
     amaze ("<main id=\"inhoud\">\n<h1>Export en import</h1><h2>Exporteren</h2>" in p)
     amaze ("<p><a href=\"/overdracht/export.json\">Export downloaden</a></p>" in p)
     amaze ("<form action=\"/overdracht/import\" method=\"post\" enctype=\"multipart/form-data\">" in p)
-    amaze ("<label>Exportbestand (.json)<input type=\"file\" name=\"export\" accept=\".json,application/json\" required id=\"veld-export\"></label>" in p)
+    such veld = "<label for=\"veld-export\">Exportbestand (.json)<input id=\"veld-export\" type=\"file\" name=\"export\""
+    amaze ((veld + " accept=\".json,application/json\" required></label>") in p)
     amaze "name=\"bestand\"" not in p
     amaze "formulierfout" not in p
 wow
@@ -21,8 +22,9 @@ wow
 
 such test_importfout_markeert_het_bestandsveld:
     such p = str(overdracht_v.pagina({"leeg": true}, fout = fouten.Ongeldig("geen <json>")))
-    amaze ("<form action=\"/overdracht/import\" method=\"post\" enctype=\"multipart/form-data\">\n<p id=\"formulierfout\" class=\"fout\" role=\"alert\">geen &lt;json&gt;</p>" in p)
-    amaze ("id=\"veld-export\" aria-invalid=\"true\" aria-describedby=\"formulierfout\">" in p)
+    such samenvatting = "<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-export\">geen &lt;json&gt;</a></p>"
+    amaze (("<form action=\"/overdracht/import\" method=\"post\" enctype=\"multipart/form-data\">\n" + samenvatting) in p)
+    amaze ("required aria-invalid=\"true\" aria-describedby=\"formulierfout\">" in p)
 wow
 
 such test_fout_zonder_formulier_als_banner:

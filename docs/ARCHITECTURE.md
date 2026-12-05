@@ -44,8 +44,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | Reading request input in a handler (store, config, vandaag, velden, params, tijdvak, bedragen, uploads) | `app/handlers/invoer_h.doge` |
 | The HTML of a page and its own labels and headings: builders only, fed by a service read model | `app/views/<resource>_v.doge`, beside its `_h` |
 | Page chrome: nav, layout, print layout, the error page | `app/views/layout_v.doge` |
-| A shared view part: foutbanner, btw-legenda, bevestigdialoog, lege optie | `app/views/onderdelen_v.doge` |
-| Str page helpers for a handler without a view yet (render, fout, kwartaal-nav, btw-opties) | `app/handlers/weergave.doge` |
+| A shared view part: foutbanner, btw-legenda, bevestigdialoog, lege optie, fout op het enige veld | `app/views/onderdelen_v.doge` |
 | An `/internal/` endpoint | `app/handlers/intern_h.doge` |
 | A route or a per-route body cap | `app/routes.doge` `ROUTES` / `BODY_CAPS` |
 | A route path, URL builder or asset path | `app/core/paden.doge` |
@@ -66,7 +65,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | Money: parse, format, afronding op centen | `lib/geld.doge` |
 | CSV output with the formula-injection guard | `lib/csv.doge` |
 | A generic list, Dict or string helper | `lib/` (see the module index) |
-| Client-side progressive enhancement; styles | `static/djs/boekhond.djs` (built by `build-js.mjs`); `static/style.css` |
+| Client-side progressive enhancement; styles | `static/djs/boekhond.djs` (built by `build-js.mjs`; hooks and upload limits come from `data-*` and `accept` in the view); `static/style.css` |
 | A test | `tests/test_<module>.doge`; data from `tests/fixtures.doge`, externals from `tests/fakes.doge` |
 | A guard or a guard parsing helper | `tests/guards/test_<guard>.doge`; shared parsing in `tests/guards/broncode.doge` |
 
@@ -101,7 +100,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | --- | --- | --- | --- |
 | Boot | `main.doge` | Config, store, seed, router, pups, request loop (wires `Afhandeling`), scheduler loop | Hold business logic; be imported |
 | Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
-| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge` or `weergave` (baselined until every page has a view) |
+| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge`; call `http.html_response` (use `antwoord_h.html`); pass a callback into a service |
 | Views | `app/views/` | Page HTML from a read model with the `web/html.doge` builders; imports `web/html.doge`, `app/views/`, `app/core/`, `lib/` | Import services, the store or `web/forms.doge`; take a `store`; write a tag literal |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
 | Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
@@ -141,7 +140,6 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `dagtaak` | `draai`: the three scheduled steps, each caught |
 | `invoer_h` | Request input helpers |
 | `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, the `fout_antwoord` hook (HTML error page) |
-| `weergave` | Str page helpers for handlers without a view: render, fout, kwartaal-nav, btw-opties |
 | `aangifte_h`, `aangifte_v` | Aangifte overzicht, doen (privégebruik), dien-in bevestigpagina, historie, print, CSV |
 | `bijlagen_h`, `bijlagen_v` | Upload, inbox, scan, koppel, download |
 | `dashboard_h`, `dashboard_v` | Overzicht page |
@@ -153,7 +151,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `rapporten_h`, `rapporten_v` | Report pages and CSV |
 | `rekeningen_h`, `rekeningen_v` | Rekeningschema page, add, (de)activate with a bevestigdialoog |
 | `layout_v` | Nav, page and print layout, error page |
-| `onderdelen_v` | Foutbanner, btw-legenda, bevestigdialoog and its no-JS page, lege optie |
+| `onderdelen_v` | Foutbanner, btw-legenda, bevestigdialoog and its no-JS page, lege optie, fout op het enige veld |
 | `terugkerend_h`, `terugkerend_v` | Kostensjablonen page, add, (de)activate with a bevestigdialoog, generate |
 | `afhandeling` | `Afhandeling`: one request to response Bytes, never raises; crash log without the message |
 | `http` | Request parsing, `bouw_response`, response helpers, `serveer`, `verbinding` |
@@ -239,12 +237,12 @@ Every change satisfies all rules; `scripts/test.sh --guards` runs them.
 1. Imports follow the §3 table (`TOEGESTAAN`; tests may import anything); no cycles; unique basenames, never a stdlib name; `_h` only in `app/handlers/`, `_v` only in `app/views/`; no local shadows a module; no `aka` alias. Enforced by `tests/guards/test_lagen.doge`.
 2. File ≤ 300 code lines (tests ≤ 500), function ≤ 40, line ≤ 160; imports and constants before the first function. Enforced by `tests/guards/test_omvang.doge`.
 3. Comments at most two lines; no rule or section citations, issue numbers, history, TODO or banners. Enforced by `tests/guards/test_commentaar.doge`.
-4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags and `Html(`/`.markup`, path literals, btw literals; no store call in a handler, `bonk` only a `fouten` class or a caught error, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.
+4. One owner per primitive: `fetch` mutations, `env.get`, `howl.request`, `nap.now`, HTML tags and `Html(`/`.markup`, `http.html_response` (`antwoord_h`), path literals, btw literals; no store call in a handler, `bonk` only a `fouten` class or a caught error, no `float(`, no collection or audit name literal. Enforced by `tests/guards/test_eigenaarschap.doge`.
 5. A collection is read and written only by its owner (§4). Enforced by `tests/guards/test_collecties.doge`.
 6. Catches are narrow; only the outer loops catch everything. Enforced by `tests/guards/test_vangnet.doge`.
 7. Every message is unique and used. Enforced by `tests/guards/test_meldingen.doge`.
 8. Routes are unique, GET or POST, `/internal/` only on `intern_h`, body caps only on POST routes. Enforced by `tests/guards/test_routetabel.doge`.
-9. Upload limits, Doge pin, Node major, port and smoke-test routes agree across files. Enforced by `tests/guards/test_pariteit.doge`.
+9. Doge pin, Node major, port and smoke-test routes agree across files. Enforced by `tests/guards/test_pariteit.doge`.
 10. Test data via fixtures, real test names, test count never down. Enforced by `tests/guards/test_tests.doge`.
 11. No top-level function without a reference in the source. Enforced by `tests/guards/test_dode_code.doge`.
 12. Docs match the code: this module index, paths and links, the Project map, btw-codes, collections and enums, line budgets, no history. Enforced by `tests/guards/test_docs.doge`.

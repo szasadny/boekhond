@@ -84,13 +84,14 @@ such overzicht much store, j, kw, vandaag:
     return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
 wow
 
-# kies(standaard) geeft het gevraagde [j, kw]; standaard is het te-doen tijdvak.
-such gekozen much store, kies, vandaag:
-    return kies(tijdvak.te_doen(store, vandaag, journaal.vroegste(store)))
+# Een ontbrekend jaar of kwartaal komt uit het te-doen tijdvak.
+such gekozen much store, j, kw, vandaag:
+    such standaard = tijdvak.te_doen(store, vandaag, journaal.vroegste(store))
+    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
 wow
 
-such overzicht_gekozen much store, kies, vandaag:
-    return overzicht(store, many gekozen(store, kies, vandaag), vandaag)
+such overzicht_gekozen much store, j, kw, vandaag:
+    return overzicht(store, many gekozen(store, j, kw, vandaag), vandaag)
 wow
 
 such overzicht_uit much store, b, j, kw:
@@ -150,8 +151,8 @@ such doen much store, config, j, kw, vandaag:
     }
 wow
 
-such doen_gekozen much store, config, kies, vandaag:
-    return doen(store, config, many gekozen(store, kies, vandaag), vandaag)
+such doen_gekozen much store, config, j, kw, vandaag:
+    return doen(store, config, many gekozen(store, j, kw, vandaag), vandaag)
 wow
 
 # Een boeking pakt nooit stil een ander tijdvak dan het formulier noemt.
@@ -172,8 +173,8 @@ such print much store, j, kw:
     return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers_uit(b["posten"], b["aangiften"], j, kw))}
 wow
 
-such print_gekozen much store, kies:
-    return print(store, many gekozen(store, kies, store.vandaag()))
+such print_gekozen much store, j, kw:
+    return print(store, many gekozen(store, j, kw, store.vandaag()))
 wow
 
 # Machine-leesbaar: hele euro's zonder duizendtallen-punt.
@@ -189,8 +190,8 @@ such export much store, j, kw:
     return {"naam": "aangifte-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
 wow
 
-such export_gekozen much store, kies:
-    return export(store, many gekozen(store, kies, store.vandaag()))
+such export_gekozen much store, j, kw:
+    return export(store, many gekozen(store, j, kw, store.vandaag()))
 wow
 
 such dien_in much store, j, kw:

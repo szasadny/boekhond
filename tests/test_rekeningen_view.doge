@@ -36,6 +36,7 @@ such test_systeem_en_inactieve_rekening_zonder_dialoog:
     amaze "deactiveer-1100" not in p
     amaze "deactiveer-4300" not in p
     amaze ("<td>inactief <form action=\"/rekeningen/4300/activeer\" method=\"post\" class=\"inline\">" in p)
+    amaze ("Activeren<span class=\"visually-hidden\"> rekening 4300</span></button>" in p)
     amaze len(p.split("<dialog ")) == 2
 wow
 

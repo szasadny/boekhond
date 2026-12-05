@@ -3,14 +3,8 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
 (function () {
   'use strict';
 
-  shh Spiegelt TOEGESTANE_EXT + MAX_BYTES uit bijlagen.doge; alleen UX, de server hervalideert.
-  var TOEGESTANE_EXT = ['pdf', 'png', 'jpg', 'jpeg'];
-  var MAX_BYTES = 10485760;
-
   function verrijkMemoriaal() {
-    var form = document.querySelector('form[action$="/journaal/memoriaal"]');
-    if (!form) { return; }
-    var tbody = form.querySelector('tbody');
+    var tbody = document.querySelector('tbody[data-regels]');
     if (!tbody) { return; }
 
     var knop = document.createElement('button');
@@ -18,15 +12,15 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
     knop.textContent = '+ regel';
     knop.className = 'regel-toevoegen';
     knop.addEventListener('click', function () {
-      var rijen = tbody.querySelectorAll('tr');
-      if (rijen.length === 0) { return; }
-      var kopie = rijen[rijen.length - 1].cloneNode(true);
-      kopie.querySelectorAll('input, select').forEach(function (el) {
+      var laatste = tbody.lastElementChild;
+      if (!laatste) { return; }
+      var kopie = laatste.cloneNode(true);
+      kopie.querySelectorAll('[name^="regel_"]').forEach(function (el) {
         if (el.tagName === 'SELECT') { el.selectedIndex = 0; } else { el.value = ''; }
       });
       tbody.appendChild(kopie);
     });
-    form.insertBefore(knop, form.lastElementChild);
+    tbody.closest('table').after(knop);
   }
 
   function extVan(naam) {
@@ -35,19 +29,26 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
     return naam.slice(punt + 1).toLowerCase();
   }
 
-  function bestandFout(bestand) {
-    if (TOEGESTANE_EXT.indexOf(extVan(bestand.name)) < 0) {
-      return 'Alleen pdf, png of jpg toegestaan.';
+  shh De limieten komen van de server (accept, data-max-bytes); alleen UX, de server hervalideert.
+  function limietenVan(input) {
+    var exts = input.accept.split(',').map(function (a) { return a.trim().toLowerCase(); })
+      .filter(function (a) { return a.charAt(0) === '.'; })
+      .map(function (a) { return a.slice(1); });
+    return { exts: exts, maxBytes: Number(input.dataset.maxBytes) };
+  }
+
+  function bestandFout(bestand, limieten) {
+    if (limieten.exts.indexOf(extVan(bestand.name)) < 0) {
+      return 'Alleen ' + limieten.exts.join(', ') + ' toegestaan.';
     }
-    if (bestand.size > MAX_BYTES) {
-      return 'Bestand is te groot (max 10 MB).';
+    if (bestand.size > limieten.maxBytes) {
+      return 'Bestand is te groot (max ' + Math.floor(limieten.maxBytes / 1048576) + ' MB).';
     }
     return '';
   }
 
-  function verrijkUpload() {
-    var input = document.querySelector('input[type="file"][name="bestand"]');
-    if (!input) { return; }
+  function verrijkUpload(input) {
+    var limieten = limietenVan(input);
     var form = input.form;
 
     var status = document.createElement('p');
@@ -57,7 +58,7 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
 
     function toon() {
       if (input.files.length === 0) { status.textContent = ''; status.classList.remove('fout'); return; }
-      var fout = bestandFout(input.files[0]);
+      var fout = bestandFout(input.files[0], limieten);
       status.textContent = fout ? fout : ('Gekozen: ' + input.files[0].name);
       status.classList.toggle('fout', !!fout);
     }
@@ -67,7 +68,7 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
     if (form) {
       form.addEventListener('submit', function (e) {
         if (input.files.length === 0) { return; }
-        if (bestandFout(input.files[0])) {
+        if (bestandFout(input.files[0], limieten)) {
           e.preventDefault();
           toon();
         }
@@ -91,6 +92,6 @@ shh Plain JS: Dogescript's keyword-syntax mis-compileert echte DOM-code.
 
   document.addEventListener('DOMContentLoaded', function () {
     verrijkMemoriaal();
-    verrijkUpload();
+    document.querySelectorAll('input[type="file"][data-upload]').forEach(verrijkUpload);
   });
 })();

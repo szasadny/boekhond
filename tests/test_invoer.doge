@@ -49,6 +49,14 @@ such test_tijdvak_keuze:
     fixtures.schoon(NAAM)
 wow
 
+such test_gevraagd_tijdvak_zonder_standaard:
+    such s = fixtures.kale_store(NAAM)
+    such gevallen = [["tv=2026-3", [2026, 3]], ["j=2024&kw=2", [2024, 2]], ["", [none, none]], ["kw=3", [none, 3]], ["j=2024", [2024, none]], ["tv=abcd-1&j=2024", [none, none]], ["j=2024&kw=5", [none, none]]]
+    for g in gevallen:
+        amaze invoer_h.gevraagd_tijdvak(fixtures.get(s, "/aangifte", g[0])) == g[1], g[0]
+    fixtures.schoon(NAAM)
+wow
+
 such test_jaar:
     such s = fixtures.kale_store(NAAM)
     amaze invoer_h.jaar(fixtures.get(s, "/rapporten/balans", "j=2024"), 2026) == 2024

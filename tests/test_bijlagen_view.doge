@@ -1,4 +1,5 @@
 so "../app/views/bijlagen_v.doge"
+so "../app/services/bijlagen.doge"
 so "../lib/fouten.doge"
 
 such upload_model:
@@ -15,17 +16,24 @@ such test_upload_veld_draagt_js_hooks_en_accept:
     amaze ("<title>Bewijs uploaden · Boekhond</title>" in p)
     amaze ("<a href=\"/inbox\" class=\"actief\" aria-current=\"page\">" in p)
     amaze ("<form action=\"/upload\" method=\"post\" enctype=\"multipart/form-data\">" in p)
-    amaze ("<label>Inkoopbewijs (pdf/png/jpg)<input type=\"file\" name=\"bestand\"" in p)
-    amaze ("accept=\".pdf,.png,.jpg,.jpeg\"" in p)
-    amaze (" data-upload " in p)
-    amaze ("data-max-bytes=\"10485760\"" in p)
+    such veld = "<label for=\"veld-bestand\">Inkoopbewijs (pdf/png/jpg)<input id=\"veld-bestand\" type=\"file\" name=\"bestand\""
+    amaze ((veld + " accept=\".pdf,.png,.jpg,.jpeg\" required data-upload data-max-bytes=\"10485760\"></label>") in p)
     amaze "formulierfout" not in p
+wow
+
+# boekhond.js leest de limieten uit data-max-bytes en accept; de server blijft de bron.
+such test_upload_veld_draagt_de_serverlimieten:
+    such p = str(bijlagen_v.upload(bijlagen.upload_model()))
+    amaze ("data-max-bytes=\"{bijlagen.MAX_BYTES}\"" in p)
+    such accept = ["." + e for e in bijlagen.TOEGESTANE_EXT].join(",")
+    amaze ("accept=\"{accept}\"" in p)
 wow
 
 such test_upload_fout_toont_samenvatting_en_markeert_veld:
     such p = str(bijlagen_v.upload(upload_model(), fouten.Ongeldig("bestandstype niet toegestaan: <exe>")))
-    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">bestandstype niet toegestaan: &lt;exe&gt;</p>" in p)
-    amaze ("aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
+    such link = "<a href=\"#veld-bestand\">bestandstype niet toegestaan: &lt;exe&gt;</a>"
+    amaze (("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">" + link + "</p>") in p)
+    amaze ("<input id=\"veld-bestand\" type=\"file\" name=\"bestand\" accept=\".pdf,.png,.jpg,.jpeg\" required aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
 wow
 
 such test_lege_inbox_zonder_tabel_en_datalist:

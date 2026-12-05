@@ -19,6 +19,7 @@ so REGELS = [
     {"naam": "klok", "bron": "code", "patroon": r"\bnap\.now\(", "mag": ["lib/datum.doge"]},
     {"naam": "html-tag", "bron": "literal", "patroon": "</?[A-Za-z]", "mag": ["web/html.doge"]},
     {"naam": "html-raw", "bron": "code", "patroon": r"\bHtml\(|\.markup\b", "mag": ["web/html.doge"]},
+    {"naam": "html-antwoord", "bron": "code", "patroon": r"\bhttp\.html_response\(", "mag": ["app/handlers/antwoord_h.doge"]},
     {"naam": "store-call", "bron": "code", "patroon": r"\bstore\.\w+\(", "verboden": ["app/handlers/", "app/views/"]},
     {"naam": "store-naam", "bron": "code", "patroon": r"\bstore\b", "verboden": ["app/views/"]},
     {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
@@ -35,6 +36,7 @@ so UITLEG = {
     "klok": "vraag de tijd op via lib/datum.doge",
     "html-tag": "bouw HTML-tags alleen met de helpers in web/html.doge",
     "html-raw": "alleen web/html.doge maakt een Html of leest .markup; bouw met html.el en de builders",
+    "html-antwoord": "een handler antwoordt met HTML via antwoord_h.html",
     "store-call": "roep de store aan vanuit een service, niet vanuit een handler of view",
     "store-naam": "een view krijgt data, geen store",
     "pad": "zet route- en URL-paden in app/core/paden.doge",
@@ -159,7 +161,7 @@ such test_eigenaarschap_html_raw:
     such regel = [r for r in REGELS if r["naam"] == "html-raw"][0]
     amaze not geldt(regel, "web/html.doge")
     amaze geldt(regel, "app/views/journaal_v.doge")
-    amaze geldt(regel, "app/handlers/weergave.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
     such gevallen = [
         ["such h = html.Html(tekst)", 1],
         ["such h = Html(\"<b>\")", 1],
@@ -169,6 +171,21 @@ such test_eigenaarschap_html_raw:
         ["such markup = html.el(\"p\", t)", 0],
         ["such m = h.markupje", 0],
         ["bark \"Html(.markup\"", 0],
+    ]
+    for g in gevallen:
+        amaze treffers(regel, {"code": broncode.strings_van(g[0])["code"]}, {}) == g[1], g[0]
+wow
+
+such test_eigenaarschap_html_antwoord:
+    such regel = [r for r in REGELS if r["naam"] == "html-antwoord"][0]
+    amaze not geldt(regel, "app/handlers/antwoord_h.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
+    amaze geldt(regel, "main.doge")
+    such gevallen = [
+        ["return http.html_response(str(doc), status)", 1],
+        ["return antwoord_h.html(journaal_v.pagina(m))", 0],
+        ["return http.csv_response(naam, tekst)", 0],
+        ["bark \"http.html_response(\"", 0],
     ]
     for g in gevallen:
         amaze treffers(regel, {"code": broncode.strings_van(g[0])["code"]}, {}) == g[1], g[0]

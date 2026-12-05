@@ -2,6 +2,7 @@ so "../../web/html.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
 so layout_v
+so onderdelen_v
 
 so BESTAND = "bestand"
 so POST_ID = "post_id"
@@ -22,11 +23,11 @@ such verborgen_tekst much tekst:
     return html.el("span", tekst, {"class": "visually-hidden"})
 wow
 
-# Het formulier heeft één veld, dus elke fout hoort bij het bestandsveld.
 such upload_formulier much model, fout:
-    such attrs = html.met({"data-upload": true, "data-max-bytes": model["max_bytes"]}, ongeldig_attrs(fout))
-    such veld = html.bestand(BESTAND, "Inkoopbewijs (pdf/png/jpg)", accept(model["toegestane_ext"]), true, attrs)
-    return html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], fout, {"enctype": "multipart/form-data"})
+    such f = onderdelen_v.op_veld(fout, BESTAND)
+    such attrs = {"data-upload": true, "data-max-bytes": model["max_bytes"]}
+    such veld = html.bestand(BESTAND, "Inkoopbewijs (pdf/png/jpg)", accept(model["toegestane_ext"]), true, f, attrs)
+    return html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], f, {"enctype": "multipart/form-data"})
 wow
 
 such upload much model, fout = none:

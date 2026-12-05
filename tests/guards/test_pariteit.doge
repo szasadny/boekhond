@@ -1,10 +1,8 @@
 so fetch
 so hunt
-so "../../app/services/bijlagen.doge"
 so "../../app/core/config.doge"
 so "../../app/routes.doge"
 
-so DJS = "static/djs/boekhond.djs"
 so DOGE_VERSIE = ".doge-versie"
 so NVMRC = ".nvmrc"
 so DOCKERFILE = "Dockerfile"
@@ -33,15 +31,6 @@ such alle_groepen much patroon, tekst:
     return uit
 wow
 
-such js_lijst much tekst:
-    such uit = []
-    for stuk in tekst.split(","):
-        such s = stuk.trim()
-        if s != "":
-            uit.append(s[1:len(s) - 1])
-    return uit
-wow
-
 such get_routes_zonder_param:
     such uit = []
     for r in routes.ROUTES:
@@ -62,14 +51,6 @@ such rooktest_routes:
         elif binnen and r != "":
             uit.append(r)
     return uit
-wow
-
-such test_upload_limieten_gelijk_in_djs:
-    such djs = lees(DJS)
-    such ext = js_lijst(groep(r"var TOEGESTANE_EXT = \[([^\]]*)\]", djs, DJS))
-    amaze ext == bijlagen.TOEGESTANE_EXT, "TOEGESTANE_EXT in {DJS} is {ext}, bijlagen.doge zegt {bijlagen.TOEGESTANE_EXT}; pas {DJS} aan"
-    such max_bytes = int(groep("var MAX_BYTES = ([0-9]+)", djs, DJS))
-    amaze max_bytes == bijlagen.MAX_BYTES, "MAX_BYTES in {DJS} is {max_bytes}, bijlagen.doge zegt {bijlagen.MAX_BYTES}; pas {DJS} aan"
 wow
 
 such test_doge_versie_formaat:

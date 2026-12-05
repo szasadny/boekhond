@@ -2,7 +2,6 @@ so hunt
 so "../lib/fouten.doge"
 
 # Security-contract: Html is de enige rauwe markup en alleen dit bestand maakt er een; elke andere waarde wordt ge-escaped.
-# De oud_-builders nemen Str-parameters (inhoud, nav, velden, tabel) rauw over; alleen vertrouwde builder-output.
 
 # Geen style, iframe, object, embed of base; script alleen leeg met src.
 so TAGS = {
@@ -173,9 +172,10 @@ such verborgen much naam, waarde:
     return el("input", none, {"type": "hidden", "name": naam, "value": waarde})
 wow
 
-such bestand much naam, label, accept = "", verplicht = false, attrs = {}:
-    such a = met({"type": "file", "name": naam, "accept": accept if accept != "" else none, "required": verplicht}, attrs)
-    return el("label", [label, el("input", none, a)])
+such bestand much naam, label, accept = "", verplicht = false, fout = none, attrs = {}:
+    such id = veld_id(naam, attrs)
+    such basis = {"id": id, "type": "file", "name": naam, "accept": accept if accept != "" else none, "required": verplicht}
+    return el("label", [label, el("input", none, met(met(basis, fout_attrs(naam, fout)), attrs))], {"for": id})
 wow
 
 such foutsamenvatting much fout:
@@ -251,40 +251,6 @@ wow
 
 such staafgrafiek much titel, rijen:
     return el("figure", [el("figcaption", titel)] + [staaf(r) for r in rijen], {"class": "grafiek"})
-wow
-
-# De oud_-builders tonen elke waarde via str(), ook Float en none.
-such letterlijk much waarden:
-    return [Html(escape(w)) for w in waarden]
-wow
-
-such oud_html much markup:
-    return Html(markup)
-wow
-
-such oud_veld much naam, label, soort = "text", waarde = "":
-    return str(el("label", letterlijk([label]) + [el("input", none, {"name": str(naam), "type": str(soort), "value": str(waarde)})]))
-wow
-
-such oud_tabel much koppen, rijen, rechts = [], voet = []:
-    such ks = letterlijk(koppen)
-    such kop = [el("th", ks[i], num_attrs(i, rechts)) for i in range(len(ks))]
-    such delen = ["\n", el("thead", el("tr", kop)), "\n", el("tbody", [rij_van(letterlijk(r), rechts) for r in rijen])]
-    if len(voet) > 0:
-        delen += ["\n", el("tfoot", rij_van(letterlijk(voet), rechts))]
-    return str(el("table", delen + ["\n"]))
-wow
-
-such oud_tabel_regio much label, tabel:
-    return str(tabel_regio(label, Html(tabel)))
-wow
-
-such oud_link much href, tekst, klasse = "":
-    return str(link(href, tekst, {"class": klasse if klasse != "" else none}))
-wow
-
-such oud_knop much tekst, soort = "submit":
-    return str(knop(tekst, soort))
 wow
 
 wow

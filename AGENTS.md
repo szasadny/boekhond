@@ -76,7 +76,7 @@ main.doge               # boot: config, store load, scheduler pup, request loop 
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
 app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties
 web/                    # generic HTTP micro-framework (HTTP/1.1 parse, request afhandeling, router, forms, multipart, html escaping, herkomst, static; never imports app/)
-app/handlers/           # one <resource>_h.doge per resource + weergave.doge (Str helpers until every page has a view) + invoer_h.doge (request input, req["ctx"]) + antwoord_h.doge (Fout → status); _h avoids the service-import name clash
+app/handlers/           # one <resource>_h.doge per resource + invoer_h.doge (request input, req["ctx"]) + antwoord_h.doge (Fout → status); _h avoids the service-import name clash
 app/views/              # one <resource>_v.doge per page (HTML via web/html.doge builders from a read model) + layout_v (chrome, error page) + onderdelen_v (shared parts)
 app/services/           # business logic: btw, journaal, boekingen, rekeningen, activering, bijlagen, koppeling, mollie, mollie_api, wisselkoers, extern_api, tijdvak, aangifte, rapporten, dashboard, terugkerend, overdracht, dagtaak
 app/store/              # store.doge (atomic DSON + audit, injected clock), collectie.doge (collection names + empty defaults)

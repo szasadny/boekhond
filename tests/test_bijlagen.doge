@@ -195,7 +195,7 @@ such test_upload_handler_weigert_met_400:
     such s = fixtures.verse_store("bijlagen")
     such resp = bijlagen_h.upload(fixtures.multipart_req(s, "/upload", [{"name": "bestand", "filename": "virus.exe", "data": voorbeeld_bijlagen.pdf()}]))
     amaze resp["status"] == 400
-    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">bestandstype niet toegestaan: exe</p>" in resp["body"])
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-bestand\">bestandstype niet toegestaan: exe</a></p>" in resp["body"])
     amaze ("aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in resp["body"])
     amaze len(bijlagen.alle(s)) == 0
     fixtures.schoon("bijlagen")

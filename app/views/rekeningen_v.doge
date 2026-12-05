@@ -11,12 +11,18 @@ such dialoog_id much nummer:
     return "deactiveer-" + nummer
 wow
 
+such verborgen_nummer much nummer:
+    return html.el("span", " rekening " + nummer, {"class": "visually-hidden"})
+wow
+
 such actie much r:
+    such nr = r["nummer"]
     if not r["actief"]:
-        return ["inactief ", html.formulier(paden.rekening_activeer(r["nummer"]), "post", html.knop("Activeren"), attrs = {"class": "inline"})]
+        such knop = html.knop(["Activeren", verborgen_nummer(nr)])
+        return ["inactief ", html.formulier(paden.rekening_activeer(nr), "post", knop, attrs = {"class": "inline"})]
     if r["systeem"]:
         return "systeemrekening"
-    return html.opener(dialoog_id(r["nummer"]), ["Deactiveren", html.el("span", " rekening " + r["nummer"], {"class": "visually-hidden"})])
+    return html.opener(dialoog_id(nr), ["Deactiveren", verborgen_nummer(nr)])
 wow
 
 such deactiveer_knop much nr:

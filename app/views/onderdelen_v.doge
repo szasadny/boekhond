@@ -1,10 +1,18 @@
 so "../../web/html.doge"
 so "../../lib/datum.doge"
+so "../../lib/fouten.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
 
 such fout much bericht:
     return html.el("p", bericht, {"class": "fout"})
+wow
+
+# In een formulier met één veld hoort een fout zonder veld bij dat veld.
+such op_veld much fout, naam:
+    if fout == none or fout.veld != none:
+        return fout
+    return fouten.Fout(fout.message, naam)
 wow
 
 such termijn_markering much te_laat:

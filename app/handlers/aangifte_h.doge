@@ -6,22 +6,20 @@ so "../views/aangifte_v.doge"
 so invoer_h
 so antwoord_h
 
-# GET-pagina's vallen bij een ongeldige keuze terug op het te-doen tijdvak.
-such kies much req:
-    return much standaard: invoer_h.tijdvak_keuze(req, standaard)
-wow
-
 # Een indiening of boeking pakt nooit stil een ander tijdvak.
 such tijdvak_van much velden:
     return [forms.geheel(velden, "j", 0), forms.geheel(velden, "kw", 0)]
 wow
 
+# GET-pagina's vallen bij een ongeldige keuze terug op het te-doen tijdvak.
 such pagina much req:
-    return antwoord_h.html(aangifte_v.pagina(aangifte.overzicht_gekozen(invoer_h.store(req), kies(req), invoer_h.vandaag(req))))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    return antwoord_h.html(aangifte_v.pagina(aangifte.overzicht_gekozen(invoer_h.store(req), j, kw, invoer_h.vandaag(req))))
 wow
 
 such doen_pagina much req:
-    such d = aangifte.doen_gekozen(invoer_h.store(req), invoer_h.config(req), kies(req), invoer_h.vandaag(req))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    such d = aangifte.doen_gekozen(invoer_h.store(req), invoer_h.config(req), j, kw, invoer_h.vandaag(req))
     return antwoord_h.html(aangifte_v.doen_pagina(d))
 wow
 
@@ -52,12 +50,14 @@ such dien_in much req:
 wow
 
 such export_csv much req:
-    such e = aangifte.export_gekozen(invoer_h.store(req), kies(req))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    such e = aangifte.export_gekozen(invoer_h.store(req), j, kw)
     return http.csv_response(e["naam"], e["tekst"])
 wow
 
 such print much req:
-    return antwoord_h.html(aangifte_v.print_pagina(aangifte.print_gekozen(invoer_h.store(req), kies(req))))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    return antwoord_h.html(aangifte_v.print_pagina(aangifte.print_gekozen(invoer_h.store(req), j, kw)))
 wow
 
 such lijst much req:

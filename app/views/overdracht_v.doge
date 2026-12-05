@@ -16,19 +16,10 @@ so IMPORT_UITLEG = (
 )
 so GEVULD_UITLEG = "Deze instance heeft al een administratie. Importeren kan alleen op een lege instance; er wordt nooit iets overschreven."
 
-# Elke fout van dit formulier gaat over het enige veld. Het heet bewust niet "bestand":
-# boekhond.js checkt dat veld op de bijlagen-allow-list en zou een .json weigeren.
-such import_veld much fout:
-    such attrs = {"id": html.veld_anker(IMPORT_VELD)}
-    if fout != none:
-        attrs["aria-invalid"] = "true"
-        attrs["aria-describedby"] = html.FOUT_ID
-    return html.bestand(IMPORT_VELD, "Exportbestand (.json)", ".json,application/json", true, attrs)
-wow
-
 such import_formulier much fout:
-    such inhoud = [import_veld(fout), html.knop("Export importeren")]
-    return html.formulier(paden.OVERDRACHT_IMPORT, "post", inhoud, fout, {"enctype": "multipart/form-data"})
+    such f = onderdelen_v.op_veld(fout, IMPORT_VELD)
+    such inhoud = [html.bestand(IMPORT_VELD, "Exportbestand (.json)", ".json,application/json", true, f), html.knop("Export importeren")]
+    return html.formulier(paden.OVERDRACHT_IMPORT, "post", inhoud, f, {"enctype": "multipart/form-data"})
 wow
 
 such import_deel much leeg, fout:

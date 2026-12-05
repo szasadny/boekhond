@@ -23,11 +23,11 @@ such param much req, naam:
     return req["params"][naam]
 wow
 
-# ?tv=JJJJ-K, anders ?j=&kw=, anders standaard; een kwartaal buiten 1..4 geeft ook standaard.
-such tijdvak_keuze much req, standaard:
+# ?tv=JJJJ-K, anders ?j=&kw=; een ontbrekend deel is none, een ongeldige tv of een kwartaal buiten 1..4 maakt beide none.
+such gevraagd_tijdvak much req:
     such query = req["query"]
-    such j = forms.geheel(query, "j", standaard[0])
-    such kw = forms.geheel(query, "kw", standaard[1])
+    such j = forms.geheel(query, "j", none)
+    such kw = forms.geheel(query, "kw", none)
     such tv = forms.enkel(query, "tv", "")
     if len(tv) == 6 and tv[4] == "-":
         pls
@@ -36,11 +36,15 @@ such tijdvak_keuze much req, standaard:
         oh no err!
             if not isa(err, ValueError):
                 bonk err
-            very j = standaard[0]
-            very kw = standaard[1]
-    if kw < 1 or kw > 4:
-        return standaard
+            return [none, none]
+    if kw != none and (kw < 1 or kw > 4):
+        return [none, none]
     return [j, kw]
+wow
+
+such tijdvak_keuze much req, standaard:
+    such j, kw = gevraagd_tijdvak(req)
+    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
 wow
 
 such jaar much req, standaard:
