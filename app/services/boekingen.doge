@@ -10,6 +10,12 @@ so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so EXPORT_KOPPEN = ["datum", "post", "omschrijving", "rekening", "debet", "credit", "btw_code", "bron"]
+so STATUS_TEKST = {
+    journaal.STATUS_STORNO_VAN: meldingen.STORNO_VAN,
+    journaal.STATUS_GESTORNEERD: meldingen.GESTORNEERD_DOOR,
+    journaal.STATUS_TERUGBETAALD: meldingen.TERUGBETAALD_VIA,
+    journaal.STATUS_REFUND: meldingen.MOLLIE_REFUND,
+}
 
 such standaard_tijdvak much store:
     return tijdvak.te_doen(store, store.vandaag(), journaal.vroegste(store))
@@ -28,11 +34,13 @@ such canoniek much bedrag:
     return str(geld.rond2(bedrag))
 wow
 
+# Een refund-ref is een Mollie-id, geen post, dus zonder link.
 such post_status much p, gestorneerd, terugbetaald:
-    such weigering = journaal.weigering_met_index(p, gestorneerd, terugbetaald)
-    if weigering != none:
-        return weigering
-    return {"soort": journaal.STATUS_STORNEERBAAR, "ref": p["id"]}
+    such w = journaal.weigering_met_index(p, gestorneerd, terugbetaald)
+    if w == none:
+        return {"tekst": none, "ref": p["id"], "storneerbaar": true}
+    such ref = none if w["soort"] == journaal.STATUS_REFUND else w["ref"]
+    return {"tekst": STATUS_TEKST[w["soort"]], "ref": ref, "storneerbaar": false}
 wow
 
 such tijdvak_keuzes much store, vandaag, vroegste:
@@ -123,15 +131,16 @@ such actieve_rekeningen much store, behalve = "":
 wow
 
 such inkoop_formulier much store, vandaag:
-    return {"datum": vandaag}
+    return {"datum": vandaag, "kostenrekeningen": rekeningen.kosten_opties(store), "btw_opties": btw.opties("inkoop"), "legenda": btw.legenda("inkoop")}
 wow
 
 such bank_formulier much store, vandaag:
-    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store, rekeningen.REK_PRIVE), "kant": journaal.KANT_STORTING}
+    such kanten = [[journaal.KANT_STORTING, meldingen.STORTING_OPTIE], [journaal.KANT_ONTTREKKING, meldingen.ONTTREKKING_OPTIE]]
+    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store, rekeningen.REK_PRIVE), "kant": journaal.KANT_STORTING, "kanten": kanten}
 wow
 
 such memoriaal_formulier much store, vandaag:
-    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store)}
+    return {"datum": vandaag, "rekeningen": actieve_rekeningen(store), "btw_opties": btw.opties("alle"), "legenda": btw.legenda("alle")}
 wow
 
 such storno_formulier much store, id, vandaag:
@@ -139,7 +148,8 @@ such storno_formulier much store, id, vandaag:
     such orig = journaal.zoek_post(posten, id)
     if orig == none:
         bonk fouten.NietGevonden(meldingen.onbekende_journaalpost(id))
-    such weigering = journaal.storno_weigering(posten, orig)
+    such w = journaal.storno_weigering(posten, orig)
+    such weigering = none if w == none else journaal.weigering_melding(orig["id"], w)
     return {"id": orig["id"], "datum": orig["datum"], "omschrijving": orig["omschrijving"], "weigering": weigering, "storno_datum": vandaag}
 wow
 

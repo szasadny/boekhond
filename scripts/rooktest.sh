@@ -344,7 +344,7 @@ flow_aangifte() {
     vraag "$base" "/journaal/storno?id=$post_id"
     stap "GET /journaal/storno?id=$post_id" 200 "$antwoord" || return 1
     local storno_datum
-    storno_datum="$(body | grep -o 'name="datum" type="date" value="[0-9-]*"' | grep -o '[0-9]\{4\}-[0-9-]*' || true)"
+    storno_datum="$(body | grep -o '<input [^>]*name="datum"[^>]*>' | grep -o 'value="[0-9-]*"' | grep -o '[0-9]\{4\}-[0-9-]*' || true)"
     post "$base" /journaal/storno -d "id=$post_id" -d "datum=$storno_datum"
     stap "POST /journaal/storno" 303 "$antwoord" || return 1
     stap "Location na storno" "/journaal?j=$jaar&kw=$kwartaal" "$(kop Location)" || return 1

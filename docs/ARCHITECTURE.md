@@ -147,7 +147,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `dashboard_h`, `dashboard_v` | Overzicht page |
 | `health_h` | `/health` |
 | `intern_h` | `/internal/run-recurring` with token and loopback check |
-| `journaal_h` | Journaal list, detail, inkoop, bank, memoriaal, storno, CSV |
+| `journaal_h`, `journaal_v` | Journaal list, detail, inkoop, bank, memoriaal, storno, CSV |
 | `mollie_h`, `mollie_v` | Inkomsten page, sync, afgehandeld |
 | `overdracht_h`, `overdracht_v` | Overdracht page, export, import |
 | `rapporten_h`, `rapporten_v` | Report pages and CSV |

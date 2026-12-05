@@ -58,7 +58,7 @@ wow
 
 such toevoeg_formulier much model, invoer, fout:
     such rek_opties = onderdelen_v.met_leeg(model["rekening_opties"], meldingen.KIES_KOSTENREKENING_OPTIE)
-    such btw_opties = onderdelen_v.met_leeg(model["btw_opties"], meldingen.STANDAARD_VAN_KOSTENREKENING_OPTIE)
+    such btw_opties = onderdelen_v.met_leeg(model["btw_opties"], meldingen.STANDAARD_KOSTENREKENING_OPTIE)
     such max_dag = model["max_dag"]
     such velden = [
         html.veld("leverancier", "Leverancier", "text", invoer.get("leverancier", ""), fout),

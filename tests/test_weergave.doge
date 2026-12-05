@@ -28,9 +28,6 @@ wow
 such test_lege_eerste_optie:
     such k = weergave.kies_kostenrekening([["4200", "4200 Kantoorkosten"]])
     amaze k == [["", "(kies kostenrekening)"], ["4200", "4200 Kantoorkosten"]]
-    such b = weergave.btw_opties_leeg()
-    amaze b[0] == ["", "(geen)"]
-    amaze len(b) > 1
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:

@@ -63,8 +63,4 @@ wow
 such kies_kostenrekening much opties:
     return onderdelen_v.met_leeg(opties, meldingen.KIES_KOSTENREKENING_OPTIE)
 wow
-
-such btw_opties_leeg:
-    return onderdelen_v.met_leeg(btw.opties("alle"), meldingen.GEEN_OPTIE)
-wow
 wow

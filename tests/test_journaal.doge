@@ -364,8 +364,9 @@ such test_bank_prive_weigert_priverekening_als_tegenrekening:
             very melding = err.message
         amaze melding == "kies een tegenrekening, niet de privérekening 0900 zelf", kant
     such s = fixtures.verse_store("journaal")
-    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
-    amaze "value=\"1100\"" in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
+    such bank = journaal_h.bank_formulier(fixtures.get(s, "/journaal/bank"))["body"]
+    amaze "value=\"0900\"" not in bank
+    amaze "value=\"1100\"" in bank
     such resp = journaal_h.bank(fixtures.post(s, "/journaal/bank", "datum=2026-07-15&omschrijving=x&rekening=0900&bedrag=50&kant=storting"))
     amaze resp["status"] == 400
     amaze len(s.laad("journaal", [])) == 0
@@ -377,7 +378,7 @@ such test_inkoop_alleen_op_kostenrekening:
     for g in gevallen:
         such s = fixtures.verse_store("journaal")
         amaze weigering(s, journaal.inkoop_post("2026-07-15", "Lev", "x", dec("50"), "voorbelasting_hoog", g[0])) == g[1], g[0]
-    such h = journaal_h.inkoop_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"), "")
+    such h = journaal_h.inkoop_formulier(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"))["body"]
     amaze "value=\"4200\"" in h
     for nr in ["1100", "0900", "1510", "8000"]:
         amaze "value=\"{nr}\"" not in h, nr
