@@ -1,4 +1,3 @@
-so strings
 so hunt
 so nap
 
@@ -34,7 +33,7 @@ wow
 such is_geldig much d:
     if not hunt.test("^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$", d):
         return false
-    such delen = strings.split(d, "-")
+    such delen = d.split("-")
     such j = int(delen[0])
     such m = int(delen[1])
     such dg = int(delen[2])
@@ -57,17 +56,17 @@ such controleer much d:
 wow
 
 such jaar much d:
-    such delen = strings.split(d, "-")
+    such delen = d.split("-")
     return int(delen[0])
 wow
 
 such maand much d:
-    such delen = strings.split(d, "-")
+    such delen = d.split("-")
     return int(delen[1])
 wow
 
 such dag much d:
-    such delen = strings.split(d, "-")
+    such delen = d.split("-")
     return int(delen[2])
 wow
 

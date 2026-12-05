@@ -6,7 +6,6 @@ so "../../lib/geld.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
-so strings
 
 # Een ongeldig jaar is een kale 400 met de melding.
 such per_jaar much req, lees, antwoord:
@@ -34,8 +33,8 @@ such rapport_kop much k:
         else:
             jaren.append(html.link(paden.met_jaar(k["pad"], jr), str(jr)))
     such csvlink = html.link(paden.met_jaar(k["csv"], j), "CSV")
-    such s = strings.join(soorten, " · ")
-    such js = strings.join(jaren, " · ")
+    such s = soorten.join(" · ")
+    such js = jaren.join(" · ")
     return "<p>{s}</p><p>Jaar: {js} · {csvlink}</p>"
 wow
 

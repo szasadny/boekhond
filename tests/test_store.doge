@@ -1,6 +1,5 @@
 so fetch
 so dson
-so strings
 so fixtures
 so fakes
 
@@ -48,7 +47,7 @@ such test_audit_append_only:
     s.audit("aangemaakt", "boeking", "b-1", {"bedrag_ex": "100"})
     s.audit("gestorneerd", "boeking", "b-1", {"storno_van": "b-1"})
     such inhoud = fetch.read(fetch.join(s.dir, "audit.dsonl"))
-    such regels = strings.split(strings.trim(inhoud), "\n")
+    such regels = inhoud.trim().split("\n")
     amaze len(regels) == 2
     such eerste = dson.parse(regels[0])
     amaze eerste["actie"] == "aangemaakt"
@@ -82,7 +81,7 @@ such test_commit_alle_een_write_audit_per_event:
     s.commit_alle("proef", [1, 2], events)
     amaze s.laad("proef", none) == [1, 2]
     amaze not fetch.exists(fetch.join(s.dir, "proef.dson.tmp"))
-    such regels = strings.split(strings.trim(fetch.read(fetch.join(s.dir, "audit.dsonl"))), "\n")
+    such regels = fetch.read(fetch.join(s.dir, "audit.dsonl")).trim().split("\n")
     amaze len(regels) == 2
     amaze dson.parse(regels[1])["id"] == "p-2"
     fixtures.schoon("data")
@@ -94,7 +93,7 @@ such test_klok_geeft_vandaag_en_stempel:
     amaze s.vandaag() == "2026-07-16"
     amaze s.stempel() == "2026-07-15T23:30:00Z"
     s.audit("aangemaakt", "boeking", "b-1", {})
-    amaze dson.parse(strings.trim(s.laad_audit()))["ts"] == "2026-07-15T23:30:00Z"
+    amaze dson.parse(s.laad_audit().trim())["ts"] == "2026-07-15T23:30:00Z"
     fixtures.schoon("data")
 wow
 

@@ -1,7 +1,6 @@
 so chase
 so fetch
 so hunt
-so strings
 
 so BASELINE_MAP = "tests/guards/baseline"
 so ENV_PATROON = "(^|/)\\.env(\\.|$)"
@@ -20,13 +19,13 @@ such eindigt much s, suffix:
 wow
 
 such rstrip much s:
-    if s == "" or strings.trim(s[-1]) != "":
+    if s == "" or s[-1].trim() != "":
         return s
     return hunt.replace("[ \\t\\r]+$", s, "")
 wow
 
 such inspringing much s:
-    return len(s) - len(strings.trim(s))
+    return len(s) - len(s.trim())
 wow
 
 such gesorteerd much xs:
@@ -51,7 +50,7 @@ such getrackt:
     if r["code"] != 0:
         bonk "git ls-files faalt: " + r["stderr"]
     such uit = []
-    for pad in strings.split(r["stdout"], "\n"):
+    for pad in r["stdout"].split("\n"):
         if pad == "" or hunt.test(ENV_PATROON, pad):
             continue
         if fetch.exists(pad):
@@ -85,7 +84,7 @@ such doge_tests:
 wow
 
 such regels much pad:
-    such rs = strings.split(fetch.read(pad), "\n")
+    such rs = fetch.read(pad).split("\n")
     if len(rs) > 0 and rs[-1] == "":
         rs.pop()
     return rs
@@ -144,7 +143,7 @@ such zonder_strings much tekst:
         elif c == "}" and len(stapel) > 0:
             stapel.pop()
         uit.append(c)
-    return strings.join(uit, "")
+    return uit.join("")
 wow
 
 such code_regels much regels:
@@ -153,7 +152,7 @@ such code_regels much regels:
     for tekst in regels:
         nr += 1
         such code = rstrip(zonder_commentaar(tekst))
-        if strings.trim(code) != "":
+        if code.trim() != "":
             uit.append([nr, code])
     return uit
 wow
@@ -193,21 +192,21 @@ such strings_van much code:
 wow
 
 such map_van much pad:
-    such delen = strings.split(pad, "/")
+    such delen = pad.split("/")
     delen.pop()
-    return strings.join(delen, "/")
+    return delen.join("/")
 wow
 
 such normaliseer much pad:
     such uit = []
-    for deel in strings.split(pad, "/"):
+    for deel in pad.split("/"):
         if deel == "" or deel == ".":
             continue
         if deel == ".." and len(uit) > 0 and uit[-1] != "..":
             uit.pop()
         else:
             uit.append(deel)
-    return strings.join(uit, "/")
+    return uit.join("/")
 wow
 
 such naast much pad, rel:
@@ -254,7 +253,7 @@ such functies_van much regels:
             such f = {"naam": g[3], "soort": g[2], "start": nr, "eind": none, "lengte": none, "indent": len(g[1]), "top": len(g[1]) == 0, "klasse": klasse}
             uit.append(f)
             open.append(f)
-        elif strings.trim(code) == "wow" and len(open) > 0 and inspringing(code) == open[-1]["indent"]:
+        elif code.trim() == "wow" and len(open) > 0 and inspringing(code) == open[-1]["indent"]:
             sluit(open.pop(), nr)
     for nog_open in open:
         sluit(nog_open, len(regels))
@@ -262,7 +261,7 @@ such functies_van much regels:
 wow
 
 such is_kop much code:
-    such t = strings.trim(code)
+    such t = code.trim()
     return (begint(t, "such ") or begint(t, "many ")) and eindigt(t, ":")
 wow
 
@@ -287,7 +286,7 @@ such commentaarblokken_van much regels, prefix:
     such nr = 0
     for tekst in regels:
         nr += 1
-        such t = strings.trim(tekst)
+        such t = tekst.trim()
         if not is_commentaar(t, prefix):
             huidig = none
             continue
@@ -299,7 +298,7 @@ such commentaarblokken_van much regels, prefix:
 wow
 
 such baseline_pad much guard, pad:
-    return BASELINE_MAP + "/" + guard + "/" + strings.replace(pad, "/", ".") + ".txt"
+    return BASELINE_MAP + "/" + guard + "/" + pad.replace("/", ".") + ".txt"
 wow
 
 # Bronpad terug uit de bestandsnaam via de bestaande paden; zonder match blijft de naam staan (bron verdwenen).
@@ -310,7 +309,7 @@ such baseline much guard:
         return uit
     such codering = {}
     for pad in bestanden():
-        codering[strings.replace(pad, "/", ".")] = pad
+        codering[pad.replace("/", ".")] = pad
     for naam in fetch.list(map):
         if not eindigt(naam, ".txt"):
             continue
@@ -322,8 +321,8 @@ wow
 
 such entries much bestand:
     such uit = []
-    for r in strings.split(fetch.read(bestand), "\n"):
-        such t = strings.trim(r)
+    for r in fetch.read(bestand).split("\n"):
+        such t = r.trim()
         if t != "":
             uit.append(t)
     return uit
@@ -390,19 +389,19 @@ such verlaag much guard, pad, oud, nu, fouten:
     such bp = baseline_pad(guard, pad)
     for sleutel in gesorteerd(oud.keys()):
         such n = nu[sleutel] if nu.has(sleutel) else 0
-        such max = oud[sleutel]
+        such grens = oud[sleutel]
         if n <= 0:
-            fouten.append("Haal het uit de baseline: {pad}: {sleutel}={max} (in {bp})")
-        elif n < max:
-            fouten.append("Verlaag {max} naar {n} in {bp} ({sleutel}).")
+            fouten.append("Haal het uit de baseline: {pad}: {sleutel}={grens} (in {bp})")
+        elif n < grens:
+            fouten.append("Verlaag {grens} naar {n} in {bp} ({sleutel}).")
 wow
 
 such rapport much fouten:
-    amaze len(fouten) == 0, "\n" + strings.join(fouten, "\n")
+    amaze len(fouten) == 0, "\n" + fouten.join("\n")
 wow
 
 such is_hek much tekst:
-    return begint(strings.trim(tekst), "```")
+    return begint(tekst.trim(), "```")
 wow
 
 such kopniveau much tekst:
@@ -426,7 +425,7 @@ wow
 
 # Alleen gesloten spans: een losse backtick aan het eind telt niet.
 such code_spans much tekst:
-    such delen = strings.split(tekst, "`")
+    such delen = tekst.split("`")
     such uit = []
     such i = 1
     while i < len(delen) - 1:
@@ -473,12 +472,12 @@ such codeblok much regels:
 wow
 
 such cellen much tekst:
-    such t = strings.trim(tekst)
+    such t = tekst.trim()
     if not begint(t, "|"):
         return []
     such uit = []
-    for c in strings.split(t, "|"):
-        uit.append(strings.trim(c))
+    for c in t.split("|"):
+        uit.append(c.trim())
     return uit[1:len(uit) - 1]
 wow
 

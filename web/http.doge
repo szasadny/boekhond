@@ -1,5 +1,4 @@
 so howl
-so strings
 so forms
 so pack
 so nap
@@ -23,10 +22,10 @@ so OCTET = "application/octet-stream"
 so LOOPBACK_HOSTS = ["127.0.0.1", "::1", "localhost"]
 # RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
 so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-so CSP = strings.join([
-        "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-        "require-trusted-types-for 'script'", "trusted-types 'none'",
-    ], "; ")
+so CSP = [
+    "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    "require-trusted-types-for 'script'", "trusted-types 'none'",
+].join("; ")
 so VEILIGHEIDSKOPPEN = [
     ["Content-Security-Policy", CSP], ["X-Frame-Options", "DENY"], ["X-Content-Type-Options", "nosniff"], ["Referrer-Policy", "same-origin"],
     ["Permissions-Policy", "camera=(), microphone=(), geolocation=()"], ["Cross-Origin-Opener-Policy", "same-origin"],
@@ -39,14 +38,14 @@ so NIET_BEWAREN = "no-store"
 such is_tekst much headers:
     if not headers.has("content-type"):
         return true
-    such ct = strings.smoll(headers["content-type"][0])
-    if strings.contains(ct, "multipart"):
+    such ct = headers["content-type"][0].lower()
+    if "multipart" in ct:
         return false
-    if strings.contains(ct, "octet-stream"):
+    if "octet-stream" in ct:
         return false
-    if strings.contains(ct, "application/pdf"):
+    if "application/pdf" in ct:
         return false
-    if strings.contains(ct, "image/"):
+    if "image/" in ct:
         return false
     return true
 wow
@@ -57,11 +56,11 @@ wow
 
 # howl meldt te lange regel, ongeldige UTF-8 en timeout allemaal als IOError.
 such regel_te_lang much err:
-    return strings.contains(err.message, "line exceeded")
+    return "line exceeded" in err.message
 wow
 
 such is_timeout much err:
-    return strings.contains(err.message, "timed out")
+    return "timed out" in err.message
 wow
 
 such lees_request_line much conn:
@@ -76,24 +75,24 @@ such lees_request_line much conn:
         return afgewezen(400, "ongeldige request-line")
     if regel == none or regel == "":
         return none
-    such delen = strings.split(regel, " ")
+    such delen = regel.split(" ")
     if len(delen) < 2:
         return none
     such target = delen[1]
     such start = {"method": delen[0], "path": target, "query": {}}
-    such qdeel = strings.split(target, "?")
+    such qdeel = target.split("?")
     if len(qdeel) > 1:
         start["path"] = qdeel[0]
-        start["query"] = forms.decode(strings.join(qdeel[1:], "?"))
+        start["query"] = forms.decode(qdeel[1:].join("?"))
     return start
 wow
 
 such voeg_header_toe much headers, h:
-    such dp = strings.split(h, ":")
+    such dp = h.split(":")
     if len(dp) < 2:
         return none
-    such naam = strings.smoll(strings.trim(dp[0]))
-    such waarde = strings.trim(strings.join(dp[1:], ":"))
+    such naam = dp[0].trim().lower()
+    such waarde = dp[1:].join(":").trim()
     if headers.has(naam):
         headers[naam].append(waarde)
     else:
@@ -169,7 +168,7 @@ wow
 
 # CR/LF strippen voorkomt header injection (response splitting).
 such kop_veilig much v:
-    return strings.replace(strings.replace(str(v), "\r", ""), "\n", "")
+    return str(v).replace("\r", "").replace("\n", "")
 wow
 
 # Een 304 draagt geen body en geen Content-Length/-Type: de client houdt zijn gecachete representatie.
@@ -184,7 +183,7 @@ such bouw_response much resp, zonder_body = false:
     such gezet = {}
     for naam in headers:
         very kop = kop + "{naam}: {kop_veilig(headers[naam])}{teksten.CRLF}"
-        gezet[strings.smoll(naam)] = true
+        gezet[naam.lower()] = true
     if not gezet.has("content-type") and not niet_gewijzigd:
         very kop = kop + "Content-Type: {HTML}{teksten.CRLF}"
     if not gezet.has("cache-control"):
@@ -214,10 +213,10 @@ wow
 
 # Strip tekens die een header of quoted-string breken.
 such veilige_naam much naam:
-    such r = strings.replace(naam, "\"", "")
-    very r = strings.replace(r, "\\", "")
-    very r = strings.replace(r, "\r", "")
-    very r = strings.replace(r, "\n", "")
+    such r = naam.replace("\"", "")
+    very r = r.replace("\\", "")
+    very r = r.replace("\r", "")
+    very r = r.replace("\n", "")
     return r
 wow
 
@@ -229,11 +228,11 @@ such content_disposition much naam:
     for c in schoon:
         such b = bytes(c)
         very ascii = ascii + (c if len(b) == 1 else "_")
-        if strings.contains(ATTR_CHARS, c):
+        if c in ATTR_CHARS:
             very enc = enc + c
         else:
             for i in range(len(b)):
-                very enc = enc + "%" + strings.beeg(bytes([b[i]]).hex())
+                very enc = enc + "%" + bytes([b[i]]).hex().upper()
     if ascii == schoon:
         return "attachment; filename=\"{schoon}\""
     return "attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}"

@@ -1,6 +1,5 @@
 so json
 so dson
-so strings
 so bijlagen
 so journaal
 so "../store/collectie.doge"
@@ -96,8 +95,8 @@ such lees_bestanden much bundel, collecties:
 wow
 
 such lees_audit much audit:
-    for regel in strings.split(audit, "\n"):
-        if strings.trim(regel) != "":
+    for regel in audit.split("\n"):
+        if regel.trim() != "":
             dson.parse(regel)
     if audit != "" and audit[len(audit) - 1] != "\n":
         return audit + "\n"

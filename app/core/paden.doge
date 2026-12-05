@@ -1,5 +1,3 @@
-so strings
-
 so HOME = "/"
 so HEALTH = "/health"
 so STATIC_PREFIX = "/static/"
@@ -48,7 +46,7 @@ so OVERDRACHT_EXPORT = "/overdracht/export.json"
 so OVERDRACHT_IMPORT = "/overdracht/import"
 
 such vul much patroon, param, waarde:
-    return strings.replace(patroon, "\{" + param + "\}", str(waarde))
+    return patroon.replace("\{" + param + "\}", str(waarde))
 wow
 
 such journaal_post much id:

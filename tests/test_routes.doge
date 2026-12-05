@@ -1,5 +1,4 @@
 so hunt
-so strings
 so "../app/routes.doge"
 so "../app/core/paden.doge"
 so "../app/core/config.doge"
@@ -23,7 +22,7 @@ wow
 such test_routes_get_zonder_param:
     such s = fixtures.verse_store(NAAM)
     for r in routes.ROUTES:
-        if r[0] != "GET" or strings.contains(r[1], "\{"):
+        if r[0] != "GET" or "\{" in r[1]:
             continue
         such verwacht = AFWIJKEND[r[1]] if AFWIJKEND.has(r[1]) else 200
         such st = verwerk(s, "GET", r[1])["status"]
@@ -35,10 +34,10 @@ such test_routes_onbekend_id_is_404:
     such s = fixtures.verse_store(NAAM)
     such n = 0
     for r in routes.ROUTES:
-        if r[0] != "GET" or not strings.contains(r[1], "\{"):
+        if r[0] != "GET" or "\{" not in r[1]:
             continue
         such pad = hunt.replace("\\\{[a-z]+\\}", r[1], "onbekend")
-        amaze strings.contains(pad, "onbekend"), pad
+        amaze ("onbekend" in pad), pad
         such st = verwerk(s, "GET", pad)["status"]
         amaze st == 404, "GET {pad} gaf {st}"
         n += 1

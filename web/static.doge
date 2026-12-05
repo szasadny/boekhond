@@ -1,5 +1,4 @@
 so fetch
-so strings
 so http
 so "../lib/teksten.doge"
 
@@ -35,7 +34,7 @@ such veilig much segmenten:
     for seg in segmenten:
         if seg == "..":
             return false
-        if strings.contains(seg, "\\"):
+        if "\\" in seg:
             return false
     return true
 wow
@@ -45,8 +44,8 @@ such etag_past much headers, etag:
     if not headers.has("if-none-match"):
         return false
     for waarde in headers["if-none-match"]:
-        for kandidaat in strings.split(waarde, ","):
-            such t = strings.trim(kandidaat)
+        for kandidaat in waarde.split(","):
+            such t = kandidaat.trim()
             if t[0:2] == "W/":
                 very t = t[2:]
             if t == "*" or t == etag:
@@ -63,7 +62,7 @@ wow
 
 # headers zijn de request-headers (namen in kleine letters, waarden als lijst).
 such bedien much root, urlpad, headers = {}:
-    such segmenten = strings.split(urlpad, "/")
+    such segmenten = urlpad.split("/")
     if not veilig(segmenten):
         return niet_gevonden()
     such relpad = ""

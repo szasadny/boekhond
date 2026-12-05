@@ -1,6 +1,5 @@
 so fetch
 so hunt
-so strings
 so broncode
 so "../../app/services/btw.doge"
 so "../../app/services/rekeningen.doge"
@@ -51,7 +50,7 @@ such index_van much alle:
     for pad in alle:
         uit[pad] = true
         such map = ""
-        for deel in strings.split(broncode.map_van(pad), "/"):
+        for deel in broncode.map_van(pad).split("/"):
             if deel == "":
                 continue
             map = deel if map == "" else map + "/" + deel
@@ -62,17 +61,17 @@ wow
 
 # Het eerste woord van een code span is een repo-pad als het begint met een getrackte top-level map of rootbestand.
 such repo_pad much span, index:
-    such woord = strings.split(strings.trim(span), " ")[0]
+    such woord = span.trim().split(" ")[0]
     such p = hunt.replace(ANKER, woord, "")
-    if p == "" or not index.has(strings.split(p, "/")[0]) or onder(p, UITGEZONDERD) or hunt.test(PLACEHOLDER, p):
+    if p == "" or not index.has(p.split("/")[0]) or onder(p, UITGEZONDERD) or hunt.test(PLACEHOLDER, p):
         return none
     return p
 wow
 
 # Een glob telt als de map vóór de eerste * bestaat.
 such bestaat much p, index:
-    if strings.contains(p, "*"):
-        such m = broncode.map_van(strings.split(p, "*")[0])
+    if "*" in p:
+        such m = broncode.map_van(p.split("*")[0])
         return m == "" or index.has(m)
     return index.has(p)
 wow
@@ -80,7 +79,7 @@ wow
 such link_doel much doc, doel:
     if hunt.test(EXTERN, doel):
         return none
-    such p = broncode.naast(doc, strings.split(doel, "#")[0])
+    such p = broncode.naast(doc, doel.split("#")[0])
     return none if onder(p, UITGEZONDERD) else p
 wow
 
@@ -147,8 +146,8 @@ wow
 such map_items much regels:
     such uit = []
     for tekst in broncode.codeblok(broncode.sectie(regels, MAP_KOP)):
-        for deel in strings.split(strings.split(tekst, "#")[0], ","):
-            such t = strings.trim(deel)
+        for deel in tekst.split("#")[0].split(","):
+            such t = deel.trim()
             if t != "":
                 uit.append(t)
     return uit
@@ -189,9 +188,9 @@ such test_docs_regelbudget:
     such fouten = []
     for pad in broncode.gesorteerd(BUDGETTEN.keys()):
         such n = len(broncode.regels(pad))
-        such max = BUDGETTEN[pad]
-        if n > max:
-            fouten.append("{pad} heeft {n} regels, budget {max}; snoei volgens de maintaining-docs skill.")
+        such budget = BUDGETTEN[pad]
+        if n > budget:
+            fouten.append("{pad} heeft {n} regels, budget {budget}; snoei volgens de maintaining-docs skill.")
     broncode.rapport(fouten)
 wow
 
@@ -213,12 +212,12 @@ such test_docs_project_map:
             continue
         if not bestaat(item, index):
             fouten.append("Project map in {AGENTS} noemt {item}, maar dat bestaat niet.")
-        if strings.contains(item, "/"):
-            in_map.append(strings.split(item, "/")[0])
+        if "/" in item:
+            in_map.append(item.split("/")[0])
     such mappen = []
     for pad in alle:
-        if strings.contains(pad, "/"):
-            mappen.append(strings.split(pad, "/")[0])
+        if "/" in pad:
+            mappen.append(pad.split("/")[0])
     broncode.rapport(fouten + set_fouten("top-level map", mappen, in_map, "Project map in " + AGENTS))
 wow
 
@@ -226,7 +225,7 @@ such test_docs_datamodel_codes_en_collecties:
     such rs = broncode.regels(DATA_MODEL)
     such codes = eerste_namen(broncode.sectie(rs, "## 2."))
     such namen = []
-    for m in hunt.find_all(DSON_PATROON, strings.join(broncode.sectie(rs, "## 1."), "\n")):
+    for m in hunt.find_all(DSON_PATROON, broncode.sectie(rs, "## 1.").join("\n")):
         namen.append(m[0:len(m) - 5])
     such fouten = set_fouten("btw-code", btw.CODES.keys(), codes, DATA_MODEL + " sectie 2")
     broncode.rapport(fouten + set_fouten("collectie", collectie.ALLE, namen, DATA_MODEL + " sectie 1"))

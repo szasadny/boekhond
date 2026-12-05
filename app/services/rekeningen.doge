@@ -1,6 +1,5 @@
 so btw
 so hunt
-so strings
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -90,8 +89,8 @@ wow
 
 such voeg_toe much store, invoer:
     such rekening = {
-        "nummer": strings.trim(invoer["nummer"]),
-        "naam": strings.trim(invoer["naam"]),
+        "nummer": invoer["nummer"].trim(),
+        "naam": invoer["naam"].trim(),
         "type": invoer["type"],
         "btw_code": invoer["btw_code"],
         "actief": true,

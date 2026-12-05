@@ -95,8 +95,7 @@ such controleer_regel much r, rek_lijst, soort, storno:
     if bedrag < dec("0"):
         bonk meldingen.negatief_bedrag(nr)
     if not geld.binnen_grens(bedrag):
-        such max = geld.formatteer(geld.MAX_BEDRAG)
-        bonk meldingen.bedrag_te_groot(nr, max)
+        bonk meldingen.bedrag_te_groot(nr, geld.formatteer(geld.MAX_BEDRAG))
     if btw.heeft_code(r):
         btw.controleer_code(r["btw_code"], soort)
     if r.has("btw_bedrag") and r["btw_bedrag"] != none:

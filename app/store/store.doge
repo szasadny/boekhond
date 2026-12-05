@@ -1,7 +1,6 @@
 so dson
 so fetch
 so nap
-so strings
 so collectie
 so "../../lib/datum.doge"
 
@@ -54,8 +53,8 @@ many Store:
     # Geen audit hier: het metadata-record in bijlagen.doge draagt het audit-event.
     such bewaar_bestand much relpad, data:
         such vol = fetch.join(self.dir, relpad)
-        such delen = strings.split(relpad, "/")
-        such mapdeel = strings.join(delen[0:len(delen) - 1], "/")
+        such delen = relpad.split("/")
+        such mapdeel = delen[0:len(delen) - 1].join("/")
         if mapdeel != "":
             fetch.make_dir(fetch.join(self.dir, mapdeel))
         such tmp = vol + ".tmp"

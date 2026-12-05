@@ -1,6 +1,5 @@
 so env
 so fetch
-so strings
 so "../../lib/teksten.doge"
 
 so STANDAARD_POORT = 8085
@@ -24,12 +23,12 @@ such dotenv much pad:
     such d = {}
     if not fetch.exists(pad):
         return d
-    for regel in strings.split(fetch.read(pad), "\n"):
-        such r = strings.trim(regel)
-        if r == "" or r[0] == "#" or not strings.contains(r, "="):
+    for regel in fetch.read(pad).split("\n"):
+        such r = regel.trim()
+        if r == "" or r[0] == "#" or "=" not in r:
             continue
-        such sleutel = strings.trim(strings.split(r, "=")[0])
-        such waarde = strings.trim(r[len(strings.split(r, "=")[0]) + 1:])
+        such sleutel = r.split("=")[0].trim()
+        such waarde = r[len(r.split("=")[0]) + 1:].trim()
         d[sleutel] = teksten.ontquote(waarde)
     return d
 wow
@@ -54,10 +53,10 @@ wow
 such uit_waarden much w:
     such intern_token = waarde_van(w, INTERN_TOKEN)
     # Leeg moet als ontbrekend gelden: crypto.same("", "") zou een request zonder token toelaten.
-    if intern_token != none and strings.trim(intern_token) == "":
+    if intern_token != none and intern_token.trim() == "":
         intern_token = none
     such hosts = waarde_van(w, TOEGESTANE_HOSTS)
-    such toegestane_hosts = strings.split(hosts, ",") if hosts != none else []
+    such toegestane_hosts = hosts.split(",") if hosts != none else []
     return {
         "poort": int(waarde_van(w, POORT, STANDAARD_POORT)),
         "data_dir": waarde_van(w, DATA_DIR, STANDAARD_DATA_DIR),
@@ -75,7 +74,7 @@ wow
 
 such waarschuwingen much cfg:
     such uit = []
-    if strings.trim(strings.join(cfg["toegestane_hosts"], "")) == "":
+    if cfg["toegestane_hosts"].join("").trim() == "":
         uit.append("geen TOEGESTANE_HOSTS: alleen loopback-hosts worden bediend")
     if cfg["intern_token"] == none:
         uit.append("geen INTERN_TOKEN: scheduler-pup niet gestart")

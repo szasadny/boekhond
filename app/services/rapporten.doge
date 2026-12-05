@@ -33,9 +33,7 @@ wow
 
 such omzet_per_maand much store, j:
     such m = rekeningen.per_nummer(store)
-    such per = []
-    for i in range(12):
-        per.append(dec("0"))
+    such per = [dec("0") for _ in range(12)]
     for p in journaal.alle(store):
         if datum.jaar(p["datum"]) != j:
             continue
@@ -90,19 +88,19 @@ such balans much store, j:
             continue
         such rk = m[nr]
         such naam = rk["naam"]
-        such type = rk["type"]
-        if type == rekeningen.TYPE_ACTIVA:
+        such soort = rk["type"]
+        if soort == rekeningen.TYPE_ACTIVA:
             activa.append({"nummer": nr, "naam": naam, "bedrag": netto})
             very totaal_activa = totaal_activa + netto
-        elif type == rekeningen.TYPE_PASSIVA:
+        elif soort == rekeningen.TYPE_PASSIVA:
             such b = 0 - netto
             passiva.append({"nummer": nr, "naam": naam, "bedrag": b})
             very totaal_passiva_ev = totaal_passiva_ev + b
-        elif type == rekeningen.TYPE_EIGEN_VERMOGEN:
+        elif soort == rekeningen.TYPE_EIGEN_VERMOGEN:
             such b2 = 0 - netto
             ev.append({"nummer": nr, "naam": naam, "bedrag": b2})
             very totaal_passiva_ev = totaal_passiva_ev + b2
-        elif type == rekeningen.TYPE_OMZET or type == rekeningen.TYPE_KOSTEN:
+        elif soort == rekeningen.TYPE_OMZET or soort == rekeningen.TYPE_KOSTEN:
             very cumulatief = cumulatief - netto
     such resultaat = winst_verlies(store, j)["resultaat"]
     such resultaat_voorgaand = cumulatief - resultaat

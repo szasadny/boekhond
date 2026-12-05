@@ -31,7 +31,7 @@ wow
 such rij much r:
     such nummer = html.escape(r["nummer"])
     such naam = html.escape(r["naam"])
-    such type = html.escape(r["type"])
+    such soort = html.escape(r["type"])
     such code = ""
     if r["btw_code"] != none:
         very code = html.escape(btw.label(r["btw_code"]))
@@ -44,7 +44,7 @@ such rij much r:
     else:
         such knop2 = html.knop("Activeren")
         very actie = "inactief <form action=\"{paden.rekening_activeer(nummer)}\" method=\"post\" class=\"inline\">{knop2}</form>"
-    return "<tr><td>{nummer}</td><td>{naam}</td><td>{type}</td><td>{code}</td><td>{actie}</td></tr>"
+    return "<tr><td>{nummer}</td><td>{naam}</td><td>{soort}</td><td>{code}</td><td>{actie}</td></tr>"
 wow
 
 such inhoud_van much store, melding, invoer = {}:

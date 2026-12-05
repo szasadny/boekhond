@@ -1,5 +1,4 @@
 so hunt
-so strings
 so "../../lib/teksten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
@@ -39,7 +38,7 @@ wow
 
 such valideer much part:
     such naam = part["filename"]
-    if naam == none or strings.trim(naam) == "":
+    if naam == none or naam.trim() == "":
         bonk meldingen.KIES_BESTAND
     such ext = teksten.extensie(naam)
     if not TOEGESTANE_EXT.contains(ext):
@@ -148,7 +147,7 @@ such scan_samenvatting much res:
             such rd = o["reden"]
             delen.append("{nm} ({rd})")
         such k = len(over)
-        very tekst = tekst + meldingen.en_overgeslagen(k) + ": " + strings.join(delen, ", ")
+        very tekst = tekst + meldingen.en_overgeslagen(k) + ": " + delen.join(", ")
     return tekst
 wow
 wow

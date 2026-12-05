@@ -1,4 +1,3 @@
-so strings
 so "../app/services/rapporten.doge"
 so "../app/services/aangifte.doge"
 so "../app/services/journaal.doge"
@@ -106,12 +105,12 @@ such test_rapporten_export:
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-02-01", "q1"))
     such wv = rapporten.winst_verlies_export(s, 2026)
     amaze wv["naam"] == "winst-verlies-2026.csv"
-    amaze strings.contains(wv["tekst"], "omzet;8000;")
-    amaze strings.contains(wv["tekst"], "resultaat;;Resultaat;1.000,00")
+    amaze ("omzet;8000;" in wv["tekst"])
+    amaze ("resultaat;;Resultaat;1.000,00" in wv["tekst"])
     amaze rapporten.balans_export(s, 2026)["naam"] == "balans-2026.csv"
     such jo = rapporten.jaaroverzicht_export(s, 2026)
     amaze jo["naam"] == "jaaroverzicht-2026.csv"
-    amaze strings.contains(jo["tekst"], "Q1;210;0;210")
+    amaze ("Q1;210;0;210" in jo["tekst"])
     such buiten:
         rapporten.balans_export(s, 2029)
     wow

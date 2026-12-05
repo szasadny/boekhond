@@ -1,7 +1,5 @@
 so fetch
 so hunt
-so nerd
-so strings
 so broncode
 
 so STDLIB = ["nerd", "strings", "hunt", "fetch", "env", "howl", "crypto", "pack", "json", "dson", "nap", "roll", "chase"]
@@ -87,9 +85,9 @@ such verbind much v, graaf, st:
             continue
         if not st["idx"].has(w):
             verbind(w, graaf, st)
-            st["low"][v] = nerd.min(st["low"][v], st["low"][w])
+            st["low"][v] = min([st["low"][v], st["low"][w]])
         elif st["op"][w]:
-            st["low"][v] = nerd.min(st["low"][v], st["idx"][w])
+            st["low"][v] = min([st["low"][v], st["idx"][w]])
     if st["low"][v] != st["idx"][v]:
         return none
     such scc = []
@@ -108,7 +106,7 @@ such cyclus_fouten much graaf, gevonden:
         if laag(pad) != "tests":
             bron[pad] = graaf[pad]
     for scc in tarjan(bron):
-        such entry = "cyclus " + strings.join(scc, ",")
+        such entry = "cyclus " + scc.join(",")
         such cyclus = len(scc) > 1 or bron[scc[0]].contains(scc[0])
         if cyclus and not ALLOWED_CYCLES.contains(entry):
             voeg_toe(gevonden, scc[0], entry)
@@ -153,19 +151,19 @@ such module_naam much doel:
 wow
 
 such locals_van much code:
-    if not strings.contains(code, "such "):
+    if "such " not in code:
         return []
     such g = hunt.groups(PARAMS_PATROON, code) if broncode.eindigt(code, ":") else none
-    if g == none and strings.contains(code, "="):
+    if g == none and "=" in code:
         g = hunt.groups(DECLARATIE_PATROON, code)
     if g == none:
         return []
     such uit = []
-    for deel in strings.split(g[1], ","):
-        such t = strings.trim(deel)
+    for deel in g[1].split(","):
+        such t = deel.trim()
         if broncode.begint(t, "many "):
-            t = strings.trim(t[5:])
-        uit.append(strings.trim(strings.split(t, "=")[0]))
+            t = t[5:].trim()
+        uit.append(t.split("=")[0].trim())
     return uit
 wow
 

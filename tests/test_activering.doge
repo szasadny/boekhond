@@ -1,4 +1,3 @@
-so strings
 so "../app/services/activering.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/terugkerend.doge"
@@ -29,8 +28,8 @@ such test_rekening_deactiveren_en_activeren_met_audit:
     amaze activering.activeer(s, activering.REKENING, "4200")["actief"] == true
     amaze rekening_actief(s, "4200")
     such audit = s.laad_audit()
-    amaze strings.contains(audit, "gedeactiveerd")
-    amaze strings.contains(audit, "geactiveerd")
+    amaze ("gedeactiveerd" in audit)
+    amaze ("geactiveerd" in audit)
     fixtures.schoon(NAAM)
 wow
 

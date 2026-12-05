@@ -38,9 +38,8 @@ such geldige_maand much m:
     if len(m) != 7 or m[4] != "-":
         return false
     pls
-        such jj = int(m[0:4])
         such mm = int(m[5:7])
-        return mm >= 1 and mm <= 12
+        return int(m[0:4]) >= 0 and mm >= 1 and mm <= 12
     oh no err!
         if err.type != "ValueError":
             bonk err

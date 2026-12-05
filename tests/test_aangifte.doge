@@ -1,4 +1,3 @@
-so strings
 so "../app/services/aangifte.doge"
 so "../app/services/tijdvak.doge"
 so "../app/services/journaal.doge"
@@ -211,8 +210,8 @@ such test_oude_snapshot_zonder_1d_wordt_aangevuld:
     amaze ov["rubrieken"]["1d"] == {"bedrag": 0, "btw": 0}
     amaze ov["portaal_rijen"][3][0] == "1d"
     amaze ov["portaal_rijen"][3][2] == "0"
-    amaze strings.contains(aangifte_h.rubriek_tabel(ov), "<tr><td>1d</td><td class=\"num\">0</td>")
-    amaze strings.contains(aangifte.export(s, 2025, 4)["tekst"], "1d;0;0")
+    amaze ("<tr><td>1d</td><td class=\"num\">0</td>" in aangifte_h.rubriek_tabel(ov))
+    amaze ("1d;0;0" in aangifte.export(s, 2025, 4)["tekst"])
     fixtures.schoon("aangifte")
 wow
 
@@ -271,8 +270,8 @@ such test_uitleg_afronding_verlegd:
     amaze r0["verlegd"]
     amaze r0["verschuldigd"] == dec("0.25") and r0["voorbelasting"] == dec("0.25")
     such html_out = aangifte_h.uitleg_inhoud(ov)
-    amaze strings.contains(html_out, "Je krijgt € 1 btw terug")
-    amaze strings.contains(html_out, "Daardoor is het saldo -1 in plaats van 0,00")
+    amaze ("Je krijgt € 1 btw terug" in html_out)
+    amaze ("Daardoor is het saldo -1 in plaats van 0,00" in html_out)
     fixtures.schoon("aangifte")
 wow
 
@@ -311,8 +310,8 @@ such test_export_machineleesbaar:
     journaal.bewaar(s, verkoop21_bedrag("2026-07-15", "10000", "2100", "12100"))
     such e = aangifte.export(s, 2026, 3)
     amaze e["naam"] == "aangifte-Q3-2026.csv"
-    amaze strings.contains(e["tekst"], "rubriek;bedrag;btw\r\n1a;10000;2100\r\n")
-    amaze strings.contains(e["tekst"], "5a;;2100\r\n5b;;0\r\nsaldo;;2100\r\n")
+    amaze ("rubriek;bedrag;btw\r\n1a;10000;2100\r\n" in e["tekst"])
+    amaze ("5a;;2100\r\n5b;;0\r\nsaldo;;2100\r\n" in e["tekst"])
     fixtures.schoon("aangifte")
 wow
 
@@ -373,7 +372,7 @@ such test_aansluiting_normale_flows_klopt:
     amaze a["voorbelasting"] == dec("31.50")
     amaze a["geboekt_voor"] == dec("31.50")
     amaze a["klopt"]
-    amaze not strings.contains(aangifte_h.banners(aangifte.overzicht(s, 2026, 4, s.vandaag())), "sluit niet aan")
+    amaze "sluit niet aan" not in aangifte_h.banners(aangifte.overzicht(s, 2026, 4, s.vandaag()))
     fixtures.schoon("aangifte")
 wow
 
@@ -392,8 +391,8 @@ such test_aansluiting_voorbelasting_zonder_1520:
     amaze a["verschil_voor"] == dec("21.00")
     amaze not a["klopt"]
     such ban = aangifte_h.banners(aangifte.overzicht(s, 2026, 3, s.vandaag()))
-    amaze strings.contains(ban, "sluit niet aan op het grootboek")
-    amaze strings.contains(ban, "21,00")
+    amaze ("sluit niet aan op het grootboek" in ban)
+    amaze ("21,00" in ban)
     fixtures.schoon("aangifte")
 wow
 
@@ -434,7 +433,7 @@ such test_aansluiting_niet_bij_ingediend_tijdvak:
     aangifte.dien_in(s, 2020, 2)
     such ov = aangifte.overzicht(s, 2020, 2, s.vandaag())
     amaze ov["aansluiting"] == none
-    amaze not strings.contains(aangifte_h.banners(ov), "sluit niet aan")
+    amaze "sluit niet aan" not in aangifte_h.banners(ov)
     fixtures.schoon("aangifte")
 wow
 wow

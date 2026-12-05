@@ -1,6 +1,5 @@
 so fetch
 so hunt
-so strings
 so "../app/store/store.doge"
 so "../app/services/rekeningen.doge"
 so "../web/forms.doge"
@@ -75,7 +74,7 @@ such codeer_component much s:
             very uit = uit + ch
         else:
             for b in bytes(ch):
-                very uit = uit + "%" + strings.beeg(bytes([b]).hex())
+                very uit = uit + "%" + bytes([b]).hex().upper()
     return uit
 wow
 
@@ -84,7 +83,7 @@ such formulier much paren:
     such delen = []
     for p in paren:
         delen.append(codeer_component(p[0]) + "=" + codeer_component(p[1]))
-    return strings.join(delen, "&")
+    return delen.join("&")
 wow
 
 such get much s, pad, query = "":
@@ -142,12 +141,12 @@ such waarde_of_fout much f:
 wow
 
 such aantal much tekst, deel:
-    return len(strings.split(tekst, deel)) - 1
+    return len(tekst.split(deel)) - 1
 wow
 
 such audit_regels much s, filter = "":
     such uit = []
-    for r in strings.split(s.laad_audit(), "\n"):
+    for r in s.laad_audit().split("\n"):
         if r != "" and filter in r:
             uit.append(r)
     return uit

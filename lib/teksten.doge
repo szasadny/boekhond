@@ -1,5 +1,4 @@
 so fetch
-so strings
 
 so CRLF = "\r\n"
 
@@ -14,7 +13,7 @@ wow
 
 # fetch.ext geeft punt en originele case mee (".PDF").
 such extensie much naam:
-    such e = strings.smoll(fetch.ext(naam))
+    such e = fetch.ext(naam).lower()
     if len(e) > 0 and e[0] == ".":
         return e[1:]
     return e

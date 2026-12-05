@@ -1,6 +1,5 @@
 so fetch
 so hunt
-so strings
 so broncode
 so "../fixtures.doge"
 
@@ -130,7 +129,7 @@ such test_ratchet_aantal:
     amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10}}, basis) == ["Haal het uit de baseline: main.doge: fetch=2 (in {bp})"]
     amaze broncode.ratchet_aantal("x", {"main.doge": {"regels": 10, "fetch": 2, "nap": 1}}, basis) == ["Nieuw: main.doge: nap=1 — fix dit."]
     such verdwenen = broncode.ratchet_aantal("x", {}, {"{TMP}/weg.doge": ["regels=3"]})
-    amaze len(verdwenen) == 1 and strings.contains(verdwenen[0], "bestaat niet meer")
+    amaze len(verdwenen) == 1 and "bestaat niet meer" in verdwenen[0]
     such fout = broncode.ratchet_aantal("x", {}, {"main.doge": ["kapot"]})
     amaze fout == ["Ongeldige regel in {bp}: kapot (verwacht sleutel=n)."]
 wow
@@ -147,8 +146,8 @@ such test_baseline_leest_map_en_reconstrueert_bronpad:
     fetch.remove_dir(map)
     amaze b == {"app.weg.doge": ["import c"], "lib/geld.doge": ["import b", "import a"]}
     amaze len(fouten) == 2
-    amaze strings.contains(fouten[0], "verwijder {map}/app.weg.doge.txt")
-    amaze strings.contains(fouten[1], "lib/geld.doge: import b")
+    amaze ("verwijder {map}/app.weg.doge.txt" in fouten[0])
+    amaze ("lib/geld.doge: import b" in fouten[1])
 wow
 
 such test_baseline_zonder_map_is_leeg:
@@ -197,7 +196,7 @@ such test_rapport:
         broncode.rapport(["een", "twee"])
     oh no e!
         melding = e.message
-    amaze strings.contains(melding, "een\ntwee")
+    amaze ("een\ntwee" in melding)
 wow
 
 wow

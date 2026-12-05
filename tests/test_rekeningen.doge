@@ -1,4 +1,3 @@
-so strings
 so "../app/services/rekeningen.doge"
 so "../app/handlers/rekeningen_h.doge"
 so fixtures
@@ -88,9 +87,9 @@ such test_toevoegen_handler_fout_geeft_400_en_houdt_invoer:
     such resp = rekeningen_h.toevoegen(req)
     amaze resp["status"] == 400
     such body = str(resp["body"])
-    amaze strings.contains(body, "rekeningnummer mag alleen cijfers bevatten")
-    amaze strings.contains(body, "value=\"49/00\"")
-    amaze strings.contains(body, "value=\"Reiskosten\"")
+    amaze ("rekeningnummer mag alleen cijfers bevatten" in body)
+    amaze ("value=\"49/00\"" in body)
+    amaze ("value=\"Reiskosten\"" in body)
     amaze len(rekeningen.alle(s)) == len(rekeningen.STANDAARD)
     fixtures.schoon("rekeningen")
 wow
@@ -111,9 +110,9 @@ wow
 
 such test_rij_systeemrekening_zonder_deactiveerknop:
     such bank = rekeningen.zoek(rekeningen.STANDAARD, "1100")
-    amaze not strings.contains(rekeningen_h.rij(bank), "deactiveer")
+    amaze "deactiveer" not in rekeningen_h.rij(bank)
     such kantoor = rekeningen.zoek(rekeningen.STANDAARD, "4200")
-    amaze strings.contains(rekeningen_h.rij(kantoor), "deactiveer")
+    amaze ("deactiveer" in rekeningen_h.rij(kantoor))
 wow
 
 such test_voeg_toe_laat_invoer_ongemoeid:

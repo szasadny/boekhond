@@ -1,5 +1,4 @@
 so fetch
-so strings
 so "../app/services/bijlagen.doge"
 so "../app/services/journaal.doge"
 so "../app/services/koppeling.doge"
@@ -59,7 +58,7 @@ such test_koppel_omhangen_geweigerd:
     koppeling.koppel(s, m["id"], eerste["id"])
     such err = koppel_fout(s, m["id"], tweede["id"])
     amaze err != none
-    amaze strings.contains(err.message, "al gekoppeld")
+    amaze ("al gekoppeld" in err.message)
     koppeling_ongewijzigd(s, m, eerste, tweede)
     fixtures.schoon("koppeling")
 wow
@@ -110,7 +109,7 @@ such test_halve_koppeling_elders_geweigerd_en_hersteld:
     such ander = maak_post(s)
     such err = koppel_fout(s, m["id"], ander["id"])
     amaze err != none
-    amaze strings.contains(err.message, "al gekoppeld aan {post["id"]}")
+    amaze ("al gekoppeld aan {post["id"]}" in err.message)
     amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == post["id"]
     amaze journaal.zoek_post(s.laad("journaal", []), ander["id"])["bijlage_ids"] == []
     fixtures.schoon("koppeling")
@@ -123,7 +122,7 @@ such test_halve_koppeling_opnieuw_afgemaakt:
     amaze b["journaalpost_id"] == post["id"]
     amaze bijlagen.zoek(bijlagen.alle(s), m["id"])["journaalpost_id"] == post["id"]
     amaze journaal.zoek_post(s.laad("journaal", []), post["id"])["bijlage_ids"] == [m["id"]]
-    amaze strings.contains(fetch.read(fetch.join(s.dir, "audit.dsonl")), "gekoppeld")
+    amaze ("gekoppeld" in fetch.read(fetch.join(s.dir, "audit.dsonl")))
     fixtures.schoon("koppeling")
 wow
 

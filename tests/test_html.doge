@@ -1,4 +1,3 @@
-so strings
 so "../web/html.doge"
 
 so ASSETS = {"css": "/static/style.css", "js": "/static/js/boekhond.js", "icoon": "/static/favicon.svg"}
@@ -18,124 +17,124 @@ wow
 
 such test_link_escaped:
     such l = html.link("/x?a=1&b=2", "<b>klik</b>")
-    amaze strings.contains(l, "href=\"/x?a=1&amp;b=2\"")
-    amaze strings.contains(l, "&lt;b&gt;klik&lt;/b&gt;")
-    amaze not strings.contains(l, "<b>")
+    amaze ("href=\"/x?a=1&amp;b=2\"" in l)
+    amaze ("&lt;b&gt;klik&lt;/b&gt;" in l)
+    amaze "<b>" not in l
 wow
 
 such test_tabel_cellen_escaped:
     such t = html.tabel(["Naam"], [["<b>kabosu</b>"]])
-    amaze strings.contains(t, "<th>Naam</th>")
-    amaze strings.contains(t, "&lt;b&gt;kabosu&lt;/b&gt;")
-    amaze not strings.contains(t, "<b>kabosu")
+    amaze ("<th>Naam</th>" in t)
+    amaze ("&lt;b&gt;kabosu&lt;/b&gt;" in t)
+    amaze "<b>kabosu" not in t
 wow
 
 such test_pagina_bevat_titel_en_body:
     such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
-    amaze strings.contains(p, "<!DOCTYPE html>")
-    amaze strings.contains(p, "<title>Overzicht · Boekhond</title>")
-    amaze strings.contains(p, "<p>hoi</p>")
+    amaze ("<!DOCTYPE html>" in p)
+    amaze ("<title>Overzicht · Boekhond</title>" in p)
+    amaze ("<p>hoi</p>" in p)
 wow
 
 such test_pagina_head:
     such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
-    amaze strings.contains(p, "<html lang=\"nl\">")
-    amaze strings.contains(p, "<meta charset=\"utf-8\">")
-    amaze strings.contains(p, "<meta name=\"color-scheme\" content=\"light dark\">")
-    amaze strings.contains(p, "<meta name=\"text-scale\" content=\"scale\">")
-    amaze strings.contains(p, "<link rel=\"icon\" href=\"/static/favicon.svg\">")
-    amaze strings.contains(p, "<link rel=\"stylesheet\" href=\"/static/style.css\">")
-    amaze strings.contains(p, "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">")
-    amaze strings.contains(html.pagina("<b>", "", ASSETS), "<title>&lt;b&gt; · Boekhond</title>")
+    amaze ("<html lang=\"nl\">" in p)
+    amaze ("<meta charset=\"utf-8\">" in p)
+    amaze ("<meta name=\"color-scheme\" content=\"light dark\">" in p)
+    amaze ("<meta name=\"text-scale\" content=\"scale\">" in p)
+    amaze ("<link rel=\"icon\" href=\"/static/favicon.svg\">" in p)
+    amaze ("<link rel=\"stylesheet\" href=\"/static/style.css\">" in p)
+    amaze ("<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">" in p)
+    amaze ("<title>&lt;b&gt; · Boekhond</title>" in html.pagina("<b>", "", ASSETS))
 wow
 
 such test_layout_skip_link_eerst_en_main_doel:
     such p = html.layout("Journaal", "<nav><a href=\"/\">Overzicht</a></nav>", "<p>hoi</p>", ASSETS, "breed")
     such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
-    amaze strings.contains(p, "<body>\n" + skip + "\n<header>")
-    amaze strings.contains(p, "<main id=\"inhoud\" class=\"breed\">")
+    amaze (("<body>\n" + skip + "\n<header>") in p)
+    amaze ("<main id=\"inhoud\" class=\"breed\">" in p)
 wow
 
 such test_pagina_zet_skip_link_voor_de_inhoud:
     such p = html.pagina("Aangifte", "<main id=\"inhoud\">\n<p>print</p>\n</main>", ASSETS)
-    amaze strings.contains(p, "<body>\n<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">")
+    amaze ("<body>\n<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">" in p)
 wow
 
 such test_pagina_laadt_deferred_script:
     such p = html.pagina("Overzicht", "<p>hoi</p>", ASSETS)
-    amaze strings.contains(p, "<script src=\"/static/js/boekhond.js\" defer></script>")
-    amaze strings.contains(p, "boekhond.js\" defer></script>\n</body>")
+    amaze ("<script src=\"/static/js/boekhond.js\" defer></script>" in p)
+    amaze ("boekhond.js\" defer></script>\n</body>" in p)
 wow
 
 such test_formulier_en_veld:
     such v = html.veld("bedrag", "Bedrag", "text", "12,50")
     such f = html.formulier("/kosten", "post", [v])
-    amaze strings.contains(f, "<form action=\"/kosten\" method=\"post\">")
-    amaze strings.contains(f, "name=\"bedrag\"")
-    amaze strings.contains(f, "value=\"12,50\"")
+    amaze ("<form action=\"/kosten\" method=\"post\">" in f)
+    amaze ("name=\"bedrag\"" in f)
+    amaze ("value=\"12,50\"" in f)
 wow
 
 such test_bestand_veld:
     such b = html.bestand("bewijs", "Inkoopbewijs", ".pdf,.png")
-    amaze strings.contains(b, "<label>Inkoopbewijs<input type=\"file\" name=\"bewijs\"")
-    amaze strings.contains(b, "accept=\".pdf,.png\"")
+    amaze ("<label>Inkoopbewijs<input type=\"file\" name=\"bewijs\"" in b)
+    amaze ("accept=\".pdf,.png\"" in b)
 wow
 
 such test_formulier_enctype:
     such f = html.formulier("/upload", "post", [html.bestand("bewijs", "Bewijs")], "multipart/form-data")
-    amaze strings.contains(f, "method=\"post\" enctype=\"multipart/form-data\"")
+    amaze ("method=\"post\" enctype=\"multipart/form-data\"" in f)
     such g = html.formulier("/x", "post", [])
-    amaze strings.contains(g, "<form action=\"/x\" method=\"post\">")
+    amaze ("<form action=\"/x\" method=\"post\">" in g)
 wow
 
 such test_select_gekozen_en_escaped:
     such s = html.select("btw_code", [["hoog_21", "21%"], ["geen_btw", "<geen>"]], "geen_btw")
-    amaze strings.contains(s, "<select name=\"btw_code\">")
-    amaze strings.contains(s, "<option value=\"hoog_21\">21%</option>")
-    amaze strings.contains(s, "<option value=\"geen_btw\" selected>&lt;geen&gt;</option>")
-    amaze not strings.contains(s, "value=\"hoog_21\" selected")
+    amaze ("<select name=\"btw_code\">" in s)
+    amaze ("<option value=\"hoog_21\">21%</option>" in s)
+    amaze ("<option value=\"geen_btw\" selected>&lt;geen&gt;</option>" in s)
+    amaze "value=\"hoog_21\" selected" not in s
 wow
 
 such test_link_klasse:
     such a = html.link("/journaal", "Journaal", "actief")
-    amaze strings.contains(a, "<a href=\"/journaal\" class=\"actief\">Journaal</a>")
+    amaze ("<a href=\"/journaal\" class=\"actief\">Journaal</a>" in a)
     such b = html.link("/x", "y")
     amaze b == "<a href=\"/x\">y</a>"
 wow
 
 such test_tabel_rechts_uitlijning:
     such t = html.tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1])
-    amaze strings.contains(t, "<th class=\"num\">Bedrag</th>")
-    amaze strings.contains(t, "<td class=\"num\">12,50</td>")
-    amaze strings.contains(t, "<th>Naam</th>")
-    amaze strings.contains(t, "<td>kabosu</td>")
+    amaze ("<th class=\"num\">Bedrag</th>" in t)
+    amaze ("<td class=\"num\">12,50</td>" in t)
+    amaze ("<th>Naam</th>" in t)
+    amaze ("<td>kabosu</td>" in t)
     such u = html.tabel(["Naam"], [["kabosu"]])
-    amaze not strings.contains(u, "class=\"num\"")
+    amaze "class=\"num\"" not in u
 wow
 
 such test_tabel_voet:
     such t = html.tabel(["Naam", "Bedrag"], [["kabosu", "12,50"]], [1], ["<Totaal>", "12,50"])
-    amaze strings.contains(t, "<tfoot><tr><td>&lt;Totaal&gt;</td><td class=\"num\">12,50</td></tr></tfoot>")
+    amaze ("<tfoot><tr><td>&lt;Totaal&gt;</td><td class=\"num\">12,50</td></tr></tfoot>" in t)
     such u = html.tabel(["Naam"], [["kabosu"]])
-    amaze not strings.contains(u, "<tfoot>")
+    amaze "<tfoot>" not in u
 wow
 
 such test_staafgrafiek:
     such g = html.staafgrafiek("Omzet", [["jan", 100, "1.000", ""], ["feb", 50, "500", "negatief"]])
-    amaze strings.contains(g, "<figure class=\"grafiek\">")
-    amaze strings.contains(g, "<figcaption>Omzet</figcaption>")
-    amaze strings.contains(g, "width=\"100%\"")
-    amaze not strings.contains(g, "style=")
-    amaze strings.contains(g, "class=\"balk negatief\"")
-    amaze strings.contains(g, "jan")
+    amaze ("<figure class=\"grafiek\">" in g)
+    amaze ("<figcaption>Omzet</figcaption>" in g)
+    amaze ("width=\"100%\"" in g)
+    amaze "style=" not in g
+    amaze ("class=\"balk negatief\"" in g)
+    amaze ("jan" in g)
     such x = html.staafgrafiek("t", [["<b>", 10, "v", ""]])
-    amaze strings.contains(x, "&lt;b&gt;")
+    amaze ("&lt;b&gt;" in x)
     such leeg = html.staafgrafiek("Leeg", [])
-    amaze strings.contains(leeg, "<figure class=\"grafiek\">")
+    amaze ("<figure class=\"grafiek\">" in leeg)
 wow
 such test_tabel_regio:
     such r = html.tabel_regio("Btw <per> post", "<table></table>")
-    amaze strings.contains(r, "tabindex=\"0\" role=\"region\" aria-label=\"Btw &lt;per&gt; post\"")
-    amaze strings.contains(r, "<table></table></div>")
+    amaze ("tabindex=\"0\" role=\"region\" aria-label=\"Btw &lt;per&gt; post\"" in r)
+    amaze ("<table></table></div>" in r)
 wow
 wow

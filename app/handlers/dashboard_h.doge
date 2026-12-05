@@ -6,7 +6,6 @@ so "../../lib/datum.doge"
 so "../core/paden.doge"
 so weergave
 so invoer_h
-so strings
 
 such grafiek much titel, staven:
     such rijen = []
@@ -30,7 +29,7 @@ such openstaand_banner much lijst:
         such labels = []
         for t in lijst[1:]:
             labels.append(datum.kwartaal_label(t["jaar"], t["kwartaal"]))
-        such lt = strings.join(labels, ", ")
+        such lt = labels.join(", ")
         very overig = " Ook nog niet ingediend: {lt}."
     return "<p class=\"{klasse}\">Aangifte {datum.kwartaal_label(j, kw)} nog indienen, uiterlijk {dl}.{status}{overig} {lb}</p>"
 wow

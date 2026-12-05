@@ -1,4 +1,3 @@
-so strings
 so hunt
 
 # Sanity-grens tegen tikfouten en overflow-achtige invoer; geen fiscale grens.
@@ -53,14 +52,14 @@ wow
 
 # Accepteert NL-invoer zoals "1.234,56", "19,99", "1234.56" en "€ 12,50".
 such parse much tekst:
-    such t = strings.trim(tekst)
+    such t = tekst.trim()
     if t == "":
         bonk BEDRAG_ONTBREEKT
-    very t = strings.replace(t, "€", "")
-    very t = strings.replace(t, " ", "")
-    if strings.contains(t, ","):
-        very t = strings.replace(t, ".", "")
-        very t = strings.replace(t, ",", ".")
+    very t = t.replace("€", "")
+    very t = t.replace(" ", "")
+    if "," in t:
+        very t = t.replace(".", "")
+        very t = t.replace(",", ".")
     elif hunt.test("^-?[0-9]\{1,3\}(\\.[0-9]\{3\})+$", t):
         bonk ambigu_bedrag(tekst)
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", t):
@@ -79,7 +78,7 @@ wow
 
 # Canonieke store-string ("1234.50"), geen NL-invoer; daarvoor is parse.
 such waarde much s:
-    if s == none or strings.trim(s) == "":
+    if s == none or s.trim() == "":
         bonk BEDRAG_ONTBREEKT
     if not hunt.test("^-?[0-9]+(\\.[0-9]+)?$", s):
         bonk ongeldig_bedrag(s)

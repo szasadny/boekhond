@@ -99,7 +99,7 @@ wow
 such test_memoriaal_fout_behoudt_alle_regels:
     such s = fixtures.verse_store(NAAM)
     such rijen = "regel_rekening=4200&regel_debet=10%2C00&regel_credit=&regel_btw=geen_btw&regel_rekening=1600&regel_debet=&regel_credit=9%2C00&regel_btw="
-    for i in range(4):
+    for _ in range(4):
         very rijen = rijen + "&regel_rekening=&regel_debet=&regel_credit=&regel_btw="
     very rijen = rijen + "&regel_rekening=1100&regel_debet=&regel_credit=0%2C50&regel_btw="
     such body = "datum=2026-07-15&omschrijving=A%3C%22%26B&relatie=&correctie_van=&" + rijen

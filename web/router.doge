@@ -1,4 +1,3 @@
-so strings
 so http
 so forms
 
@@ -16,11 +15,11 @@ many Router:
     # Geen path-match geeft 404; een verkeerde methode op een bestaand path geeft 405.
     # HEAD matcht elke GET-route; http.bouw_response laat dan de body weg.
     such match much methode, path:
-        such padsegs = strings.split(path, "/")
+        such padsegs = path.split("/")
         such pad_matcht = false
         such toegestaan = []
         for route in self.routes:
-            such patsegs = strings.split(route[1], "/")
+            such patsegs = route[1].split("/")
             if not (len(patsegs) == len(padsegs)):
                 continue
             such params = {}
@@ -61,7 +60,7 @@ wow
 
 such methode_niet_toegestaan much toegestaan:
     such resp = http.tekst_response(405, "methode niet toegestaan")
-    resp["headers"]["Allow"] = strings.join(toegestaan, ", ")
+    resp["headers"]["Allow"] = toegestaan.join(", ")
     return resp
 wow
 wow

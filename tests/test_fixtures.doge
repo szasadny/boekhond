@@ -35,7 +35,7 @@ such test_verse_store_seedt_en_schoon_ruimt_op:
 wow
 
 such test_kale_store_zonder_seed_en_leeg:
-    such s = fixtures.verse_store(NAAM)
+    fixtures.verse_store(NAAM)
     such kaal = fixtures.kale_store(NAAM)
     amaze kaal.laad("rekeningen", []) == []
     amaze kaal.laad_audit() == ""

@@ -1,5 +1,4 @@
 so hunt
-so strings
 so journaal
 so btw
 so rekeningen
@@ -304,7 +303,7 @@ such samenvatting much res:
     for s in SAMENVATTING:
         if len(res[s[0]]) > 0:
             such tekst = s[1]
-            regels.append([s[0], tekst(strings.join(res[s[0]], ", "))])
+            regels.append([s[0], tekst(res[s[0]].join(", "))])
     such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
     return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels}
 wow

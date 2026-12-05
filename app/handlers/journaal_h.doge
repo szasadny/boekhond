@@ -1,4 +1,3 @@
-so strings
 so "../../web/http.doge"
 so "../../web/html.doge"
 so "../../web/forms.doge"
@@ -257,7 +256,7 @@ such memoriaal_regel much rij:
 wow
 
 such memoriaal_invoer much v:
-    such uit = {"correctie_van": strings.trim(forms.enkel(v, "correctie_van", "")), "regels": []}
+    such uit = {"correctie_van": forms.enkel(v, "correctie_van", "").trim(), "regels": []}
     for naam in ["datum", "omschrijving", "relatie"]:
         uit[naam] = forms.enkel(v, naam, "")
     for rij in invoer_h.rijen(v, REGEL_VELDEN):

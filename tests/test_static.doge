@@ -1,5 +1,4 @@
 so fetch
-so strings
 so "../web/static.doge"
 
 such test_content_type:
@@ -21,7 +20,7 @@ such test_bedien_etag_uit_grootte_en_wijzigtijd:
     such r = static.bedien("static", "/style.css")
     such st = fetch.stat("static/style.css")
     amaze r["headers"]["ETag"] == static.etag_van(st)
-    amaze strings.contains(r["headers"]["ETag"], "{st["size"]}-")
+    amaze ("{st["size"]}-" in r["headers"]["ETag"])
 wow
 
 such test_bedien_if_none_match:

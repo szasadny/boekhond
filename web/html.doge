@@ -1,15 +1,13 @@
-so strings
-
 # Security-contract: elke parameter wordt ge-escaped, behalve vertrouwde builder-output
 # (inhoud, nav, velden, tabel); die gaat rauw erin. Handlers concatenen nooit zelf tags.
 
 # Neutraliseer user-input voor HTML. '&' eerst, anders dubbel-escape je entities.
 such escape much s:
-    such r = strings.replace(str(s), "&", "&amp;")
-    very r = strings.replace(r, "<", "&lt;")
-    very r = strings.replace(r, ">", "&gt;")
-    very r = strings.replace(r, "\"", "&quot;")
-    very r = strings.replace(r, "'", "&#39;")
+    such r = str(s).replace("&", "&amp;")
+    very r = r.replace("<", "&lt;")
+    very r = r.replace(">", "&gt;")
+    very r = r.replace("\"", "&quot;")
+    very r = r.replace("'", "&#39;")
     return r
 wow
 
@@ -26,7 +24,7 @@ such head much titel, assets:
         "<title>{escape(titel)} · Boekhond</title>", "<link rel=\"icon\" href=\"{escape(assets["icoon"])}\">",
         "<link rel=\"stylesheet\" href=\"{escape(assets["css"])}\">", "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">",
     ]
-    return "<head>\n" + strings.join(regels, "\n") + "\n</head>"
+    return "<head>\n" + regels.join("\n") + "\n</head>"
 wow
 
 # De skip-link is het eerste focusbare element; elke shell levert een <main id="inhoud"> als doel.
@@ -44,8 +42,8 @@ such layout much titel, nav, inhoud, assets, klasse = "":
     return pagina(titel, body, assets)
 wow
 
-such veld much naam, label, type = "text", waarde = "":
-    return "<label>{escape(label)}<input name=\"{escape(naam)}\" type=\"{escape(type)}\" value=\"{escape(waarde)}\"></label>"
+such veld much naam, label, soort = "text", waarde = "":
+    return "<label>{escape(label)}<input name=\"{escape(naam)}\" type=\"{escape(soort)}\" value=\"{escape(waarde)}\"></label>"
 wow
 
 such select much naam, opties, gekozen:
@@ -65,7 +63,7 @@ such bestand much naam, label, accept = "", verplicht = false:
 wow
 
 such formulier much actie, methode, velden, enctype = "":
-    such inhoud = strings.join(velden, "\n")
+    such inhoud = velden.join("\n")
     such enc = ""
     if enctype != "":
         very enc = " enctype=\"{escape(enctype)}\""
@@ -111,8 +109,8 @@ such link much href, tekst, klasse = "":
     return "<a href=\"{escape(href)}\"{k}>{escape(tekst)}</a>"
 wow
 
-such knop much tekst, type = "submit":
-    return "<button type=\"{escape(type)}\">{escape(tekst)}</button>"
+such knop much tekst, soort = "submit":
+    return "<button type=\"{escape(soort)}\">{escape(tekst)}</button>"
 wow
 
 # pct en klasse gaan rauw erin, dus alleen server-berekende waarden. Een SVG-rect

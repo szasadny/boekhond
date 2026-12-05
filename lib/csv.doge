@@ -1,4 +1,3 @@
-so strings
 so hunt
 so "teksten.doge"
 
@@ -18,11 +17,11 @@ wow
 
 such veld_escape much waarde:
     such s = ontwapen(str(waarde))
-    such moet = strings.contains(s, SCHEIDING) or strings.contains(s, "\"")
-    very moet = moet or strings.contains(s, "\n") or strings.contains(s, "\r")
+    such moet = SCHEIDING in s or "\"" in s
+    very moet = moet or "\n" in s or "\r" in s
     if not moet:
         return s
-    such g = strings.replace(s, "\"", "\"\"")
+    such g = s.replace("\"", "\"\"")
     return "\"{g}\""
 wow
 
@@ -30,7 +29,7 @@ such rij much cellen:
     such uit = []
     for c in cellen:
         uit.append(veld_escape(c))
-    return strings.join(uit, SCHEIDING)
+    return uit.join(SCHEIDING)
 wow
 
 such bouw much koppen, rijen:

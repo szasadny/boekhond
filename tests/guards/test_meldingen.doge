@@ -1,5 +1,4 @@
 so hunt
-so strings
 so broncode
 
 so MELDINGEN = "app/core/meldingen.doge"
@@ -11,7 +10,7 @@ such sjabloon_van much code_regels:
     for r in code_regels:
         for l in broncode.strings_van(r[1])["literals"]:
             delen.append(l)
-    return strings.join(delen, "")
+    return delen.join("")
 wow
 
 # Per melding de tekst; een {…}-gat wordt "{}", zodat parameternamen niet meetellen.

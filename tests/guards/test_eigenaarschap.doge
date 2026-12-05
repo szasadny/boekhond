@@ -1,5 +1,4 @@
 so hunt
-so strings
 so broncode
 so "../../app/services/btw.doge"
 
@@ -91,7 +90,7 @@ such meet much pad, namen, gevonden, plekken:
             if not gevonden.has(pad):
                 gevonden[pad] = {}
             gevonden[pad][regel["naam"]] = n
-            plekken["{pad} {regel["naam"]}"] = strings.join(nrs, ", ")
+            plekken["{pad} {regel["naam"]}"] = nrs.join(", ")
 wow
 
 such toelichting much fouten, gevonden, plekken:
@@ -103,7 +102,7 @@ such toelichting much fouten, gevonden, plekken:
                 such nieuw = broncode.begint(f, "Nieuw: {pad}: {naam}=")
                 if nieuw or broncode.begint(f, "Te veel: {pad} {naam} "):
                     such nrs = plekken["{pad} {naam}"]
-                    such woord = "regels" if strings.contains(nrs, ",") else "regel"
+                    such woord = "regels" if "," in nrs else "regel"
                     extra = " Op {woord} {nrs}: {UITLEG[naam]}."
         uit.append(f + extra)
     return uit

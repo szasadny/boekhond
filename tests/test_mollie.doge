@@ -1,4 +1,3 @@
-so strings
 so "../app/services/mollie.doge"
 so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
@@ -7,7 +6,6 @@ so "../app/services/tijdvak.doge"
 so "../app/handlers/mollie_h.doge"
 so "../lib/datum.doge"
 so fixtures
-so fakes
 so voorbeeld_mollie
 
 so NAAM = "mollie"
@@ -118,7 +116,7 @@ wow
 such test_zonder_amount_refunded:
     such s = fixtures.verse_store(NAAM)
     such b = voorbeeld_mollie.betaling("tr_1", "12.10")
-    b.remove("amountRefunded")
+    b.pop("amountRefunded")
     amaze mollie.boek_items(s, [b], mollie.PAYMENT)["geboekt"] == 1
     fixtures.schoon(NAAM)
 wow
@@ -283,7 +281,7 @@ such test_sync_handler_zonder_key_geeft_400:
     such s = fixtures.verse_store(NAAM)
     such resp = mollie_h.sync(fixtures.req(s, "POST", "/mollie/sync"))
     amaze resp["status"] == 400
-    amaze strings.contains(resp["body"], "geen MOLLIE_API_KEY geconfigureerd")
+    amaze ("geen MOLLIE_API_KEY geconfigureerd" in resp["body"])
     fixtures.schoon(NAAM)
 wow
 
@@ -374,7 +372,7 @@ such test_refund_voor_betaal_post_wordt_later_gekoppeld:
     amaze mollie.boek_items(s, [refund_voor("re_1", "tr_1", "12.10")], mollie.REFUND)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 2
     such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
-    amaze strings.contains(h, "<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>")
+    amaze ("<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>" in h)
     fixtures.schoon(NAAM)
 wow
 
@@ -419,14 +417,14 @@ wow
 such test_kapotte_payment_blokkeert_batch_niet:
     such s = fixtures.verse_store(NAAM)
     such zonder_amount = voorbeeld_mollie.betaling("tr_a", "12.10")
-    zonder_amount.remove("amount")
+    zonder_amount.pop("amount")
     such kapot_bedrag = voorbeeld_mollie.betaling("tr_b", "abc")
     such zonder_paid_at = voorbeeld_mollie.betaling("tr_c", "12.10")
     zonder_paid_at["paidAt"] = none
     such zonder_oms = voorbeeld_mollie.betaling("tr_d", "12.10")
-    zonder_oms.remove("description")
+    zonder_oms.pop("description")
     such zonder_id = voorbeeld_mollie.betaling("tr_e", "12.10")
-    zonder_id.remove("id")
+    zonder_id.pop("id")
     such lijst = [zonder_amount, kapot_bedrag, zonder_paid_at, zonder_oms, zonder_id, "geen object", voorbeeld_mollie.betaling("tr_1", "12.10")]
     such res = mollie.boek_items(s, lijst, mollie.PAYMENT)
     amaze res["geboekt"] == 1
@@ -441,7 +439,7 @@ such test_kapotte_refund_blokkeert_batch_niet:
     such zonder_datum = voorbeeld_mollie.refund("re_a")
     zonder_datum["createdAt"] = "gisteren"
     such zonder_status = voorbeeld_mollie.refund("re_b")
-    zonder_status.remove("status")
+    zonder_status.pop("status")
     such res = mollie.boek_items(s, [zonder_datum, zonder_status, voorbeeld_mollie.refund("re_1")], mollie.REFUND)
     amaze res["geboekt"] == 1
     amaze res["mislukt"] == ["re_a (ongeldig antwoord van Mollie: createdAt ontbreekt of is ongeldig)", "re_b (ongeldig antwoord van Mollie: id of status ontbreekt)"]
@@ -452,8 +450,8 @@ such test_inkomsten_toont_refund_negatief_met_payment:
     such s = fixtures.verse_store(NAAM)
     betaald_en_terugbetaald(s, "12.10")
     such h = mollie_h.overzicht_inhoud(s, {"mollie_key": none}, "")
-    amaze strings.contains(h, "<td>SaaS abonnement</td><td class=\"num\">12,10</td><td>tr_1</td>")
-    amaze strings.contains(h, "<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>")
+    amaze ("<td>SaaS abonnement</td><td class=\"num\">12,10</td><td>tr_1</td>" in h)
+    amaze ("<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>" in h)
     fixtures.schoon(NAAM)
 wow
 

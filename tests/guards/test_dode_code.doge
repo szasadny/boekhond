@@ -1,6 +1,5 @@
 so fetch
 so hunt
-so strings
 so broncode
 
 so MAIN = "main.doge"
@@ -28,7 +27,7 @@ such verzamel much pad, regels, bronnen, lokaal, extern:
         for t in hunt.find_all(TOKEN_PATROON, broncode.zonder_strings(r[1])):
             if broncode.begint(t, "."):
                 continue
-            such delen = strings.split(t, ".")
+            such delen = t.split(".")
             voeg_toe(namen, delen[0], r[0])
             if len(delen) == 2 and mods.has(delen[0]):
                 voeg_toe(extern, mods[delen[0]], delen[1])
