@@ -1,7 +1,5 @@
 so "../../web/html.doge"
-so "../services/btw.doge"
 so "../core/paden.doge"
-so "../core/meldingen.doge"
 so "../views/layout_v.doge"
 so "../views/onderdelen_v.doge"
 
@@ -48,19 +46,4 @@ such kaal much titel, inhoud:
     return str(layout_v.kaal(titel, html.oud_html(inhoud)))
 wow
 
-such btw_legenda much soort:
-    return str(onderdelen_v.btw_legenda(btw.legenda(soort)))
-wow
-
-# De lege keuze laat de service de rekening-default nemen.
-such inkoop_btw_opties much met_standaard = false:
-    such o = []
-    if met_standaard:
-        o.append(["", "standaard van de kostenrekening"])
-    return o + btw.opties("inkoop")
-wow
-
-such kies_kostenrekening much opties:
-    return onderdelen_v.met_leeg(opties, meldingen.KIES_KOSTENREKENING_OPTIE)
-wow
 wow

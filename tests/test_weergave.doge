@@ -3,31 +3,12 @@ so "../app/services/tijdvak.doge"
 so fakes
 so fixtures
 
-such test_btw_legenda_inkoop:
-    such h = weergave.btw_legenda("inkoop")
-    amaze ("<details class=\"legenda\">" in h)
-    amaze ("Inkoop buiten EU (btw verlegd)" in h)
-    amaze ("Btw verlegd naar jou" in h)
-    amaze "Omzet 21%" not in h
-wow
-
-such test_btw_legenda_alle:
-    such h = weergave.btw_legenda("alle")
-    amaze ("Omzet 21%" in h)
-    amaze ("Geen btw" in h)
-wow
-
 such test_render_markeert_sectie_via_titel:
     such p = weergave.render("Inkoop", "<p>x</p>")
     amaze ("<a href=\"/journaal\" class=\"actief\" aria-current=\"page\">Journaal</a>" in p)
     amaze ("<a href=\"/mollie\">Inkomsten</a>" in p)
     amaze ("<main id=\"inhoud\">\n<p>x</p>\n</main>" in p)
     amaze "aria-current" not in weergave.render("Onbekend", "")
-wow
-
-such test_lege_eerste_optie:
-    such k = weergave.kies_kostenrekening([["4200", "4200 Kantoorkosten"]])
-    amaze k == [["", "(kies kostenrekening)"], ["4200", "4200 Kantoorkosten"]]
 wow
 
 such test_kwartaal_nav_over_jaargrens_en_bereik:

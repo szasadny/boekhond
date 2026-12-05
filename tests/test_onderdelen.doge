@@ -1,5 +1,6 @@
 so "../app/views/onderdelen_v.doge"
 so "../web/html.doge"
+so "../app/services/btw.doge"
 
 such test_fout_escapet:
     amaze str(onderdelen_v.fout("<b>mis</b>")) == "<p class=\"fout\">&lt;b&gt;mis&lt;/b&gt;</p>"
@@ -35,4 +36,18 @@ such test_bevestig_inhoud_zonder_js:
     amaze ("<a href=\"/rekeningen\">Annuleren</a>" in p)
     amaze "<dialog" not in p
 wow
+such test_btw_legenda_inkoop_codes:
+    such h = str(onderdelen_v.btw_legenda(btw.legenda("inkoop")))
+    amaze ("<details class=\"legenda\">" in h)
+    amaze ("Inkoop buiten EU (btw verlegd)" in h)
+    amaze ("Btw verlegd naar jou" in h)
+    amaze "Omzet 21%" not in h
+wow
+
+such test_btw_legenda_alle_codes:
+    such h = str(onderdelen_v.btw_legenda(btw.legenda("alle")))
+    amaze ("Omzet 21%" in h)
+    amaze ("Geen btw" in h)
+wow
+
 wow

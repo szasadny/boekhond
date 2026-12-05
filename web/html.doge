@@ -266,15 +266,6 @@ such oud_veld much naam, label, soort = "text", waarde = "":
     return str(el("label", letterlijk([label]) + [el("input", none, {"name": str(naam), "type": str(soort), "value": str(waarde)})]))
 wow
 
-such oud_select much naam, opties, gekozen:
-    such os = [el("option", letterlijk([o[1]]), {"value": str(o[0]), "selected": o[0] == gekozen}) for o in opties]
-    return str(el("select", os, {"name": str(naam)}))
-wow
-
-such oud_formulier much actie, methode, velden, enctype = "":
-    return str(formulier(actie, methode, Html(velden.join("\n")), attrs = {"enctype": enctype if enctype != "" else none}))
-wow
-
 such oud_tabel much koppen, rijen, rechts = [], voet = []:
     such ks = letterlijk(koppen)
     such kop = [el("th", ks[i], num_attrs(i, rechts)) for i in range(len(ks))]

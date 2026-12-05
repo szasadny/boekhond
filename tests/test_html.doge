@@ -69,8 +69,7 @@ such test_pagina_laadt_deferred_script:
 wow
 
 such test_formulier_en_veld:
-    such v = html.oud_veld("bedrag", "Bedrag", "text", "12,50")
-    such f = html.oud_formulier("/kosten", "post", [v])
+    such f = str(html.formulier("/kosten", "post", [html.veld("bedrag", "Bedrag", "text", "12,50")]))
     amaze ("<form action=\"/kosten\" method=\"post\">" in f)
     amaze ("name=\"bedrag\"" in f)
     amaze ("value=\"12,50\"" in f)
@@ -83,15 +82,15 @@ such test_bestand_veld:
 wow
 
 such test_formulier_enctype:
-    such f = html.oud_formulier("/upload", "post", [str(html.bestand("bewijs", "Bewijs"))], "multipart/form-data")
+    such f = str(html.formulier("/upload", "post", [html.bestand("bewijs", "Bewijs")], attrs = {"enctype": "multipart/form-data"}))
     amaze ("method=\"post\" enctype=\"multipart/form-data\"" in f)
-    such g = html.oud_formulier("/x", "post", [])
+    such g = str(html.formulier("/x", "post", []))
     amaze ("<form action=\"/x\" method=\"post\">" in g)
 wow
 
 such test_select_gekozen_en_escaped:
-    such s = html.oud_select("btw_code", [["hoog_21", "21%"], ["geen_btw", "<geen>"]], "geen_btw")
-    amaze ("<select name=\"btw_code\">" in s)
+    such s = str(html.keuze("btw_code", "Btw-code", [["hoog_21", "21%"], ["geen_btw", "<geen>"]], "geen_btw"))
+    amaze ("name=\"btw_code\">" in s)
     amaze ("<option value=\"hoog_21\">21%</option>" in s)
     amaze ("<option value=\"geen_btw\" selected>&lt;geen&gt;</option>" in s)
     amaze "value=\"hoog_21\" selected" not in s
