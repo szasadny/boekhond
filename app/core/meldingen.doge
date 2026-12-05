@@ -36,6 +36,9 @@ so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
 so INTERNE_FOUT = "interne fout"
 so GEEN_OPTIE = "(geen)"
 so KIES_KOSTENREKENING_OPTIE = "(kies kostenrekening)"
+so ANNULEREN = "Annuleren"
+so TERMIJN_VERSTREKEN = "Termijn verstreken."
+so BTW_LEGENDA_VRAAG = "Wat betekenen de btw-codes?"
 
 such onbekende_btw_code much code:
     return "onbekende btw-code: {code}"

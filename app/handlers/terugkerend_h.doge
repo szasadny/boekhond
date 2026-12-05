@@ -103,7 +103,7 @@ such bevestig_inhoud much s:
     such oms = html.escape(s["omschrijving"])
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such knop = html.oud_knop("Sjabloon deactiveren")
-    such terug = html.oud_link(paden.TERUGKEREND, "Annuleren")
+    such terug = html.oud_link(paden.TERUGKEREND, meldingen.ANNULEREN)
     such form = "<form action=\"{paden.terugkerend_deactiveer(id)}\" method=\"post\">{vb}{knop}</form>"
     return "<h1>Kostensjabloon deactiveren</h1><p>Sjabloon {lev}: {oms} deactiveren? Er worden dan geen nieuwe maandposten meer geboekt. Bestaande posten blijven staan, en je kunt het sjabloon later weer activeren.</p>{form}<p>{terug}</p>"
 wow

@@ -8,6 +8,7 @@ so "../services/rekeningen.doge"
 so "../../lib/geld.doge"
 so "../../lib/datum.doge"
 so "../core/paden.doge"
+so "../core/meldingen.doge"
 so weergave
 so invoer_h
 so antwoord_h
@@ -211,7 +212,7 @@ such bevestig_inhoud much ov:
     such kn = html.oud_knop("{label} definitief markeren als ingediend")
     such vb = "<input type=\"hidden\" name=\"bevestig\" value=\"ja\">"
     such form = "<form action=\"{paden.AANGIFTE_DIEN_IN}\" method=\"post\">{tijdvak_velden(j, kw)}{vb}{kn}</form>"
-    such terug = html.oud_link(paden.met_tijdvak(paden.AANGIFTE, j, kw), "Annuleren")
+    such terug = html.oud_link(paden.met_tijdvak(paden.AANGIFTE, j, kw), meldingen.ANNULEREN)
     such slot = "posten in {label} kun je niet meer wijzigen of toevoegen. Een correctie gaat dan alleen nog via een storno in een open tijdvak."
     such wanneer = "Markeer pas als je de aangifte in Mijn Belastingdienst Zakelijk hebt ingediend."
     such waarschuwing = "<p class=\"banner\">Daarna is het tijdvak definitief vergrendeld: {slot} {wanneer}</p>"
