@@ -84,10 +84,8 @@ such overzicht much store, j, kw, vandaag:
     return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
 wow
 
-# Een ontbrekend jaar of kwartaal komt uit het te-doen tijdvak.
 such gekozen much store, j, kw, vandaag:
-    such standaard = tijdvak.te_doen(store, vandaag, journaal.vroegste(store))
-    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
+    return tijdvak.gekozen(store, j, kw, vandaag, journaal.vroegste(store))
 wow
 
 such overzicht_gekozen much store, j, kw, vandaag:

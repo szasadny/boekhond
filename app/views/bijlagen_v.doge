@@ -26,7 +26,8 @@ wow
 such upload_formulier much model, fout:
     such f = onderdelen_v.op_veld(fout, BESTAND)
     such attrs = {"data-upload": true, "data-max-bytes": model["max_bytes"]}
-    such veld = html.bestand(BESTAND, "Inkoopbewijs (pdf/png/jpg)", accept(model["toegestane_ext"]), true, f, attrs)
+    such exts = model["toegestane_ext"]
+    such veld = html.bestand(BESTAND, "Inkoopbewijs ({exts.join("/")})", accept(exts), true, f, attrs)
     return html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], f, {"enctype": "multipart/form-data"})
 wow
 

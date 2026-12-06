@@ -7,7 +7,6 @@ so "../app/services/koppeling.doge"
 so "../app/services/mollie.doge"
 so "../app/handlers/journaal_h.doge"
 so "../app/views/journaal_v.doge"
-so "../lib/datum.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
@@ -24,18 +23,11 @@ wow
 
 # ?tv=JJJJ-K wint, daarna ?j=&kw=; ongeldige invoer valt terug op het te-doen tijdvak (zonder posten: vorig kwartaal).
 such test_gekozen_tijdvak:
-    such s = fixtures.verse_store(NAAM)
-    such te = datum.vorig_kwartaal(datum.jaar(s.vandaag()), datum.kwartaal(s.vandaag()))
-    such a = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-3"))
-    amaze a[0] == 2026 and a[1] == 3
-    such b = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "j=2025&kw=4"))
-    amaze b[0] == 2025 and b[1] == 4
-    such c = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal"))
-    amaze c[0] == te[0] and c[1] == te[1]
-    such d = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=2026-9"))
-    amaze d[0] == te[0] and d[1] == te[1]
-    such e = journaal_h.gekozen_tijdvak(fixtures.get(s, "/journaal", "tv=abcd-1"))
-    amaze e[0] == te[0] and e[1] == te[1]
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok(KLOK))
+    such gevallen = [["tv=2026-3", "Q3-2026"], ["j=2025&kw=4", "Q4-2025"], ["", "Q2-2026"], ["tv=2026-9", "Q2-2026"], ["tv=abcd-1", "Q2-2026"], ["kw=3", "Q3-2026"]]
+    for g in gevallen:
+        amaze ("<h1>Journaal {g[1]}</h1>" in journaal_h.lijst(fixtures.get(s, "/journaal", g[0]))["body"]), g[0]
+        amaze ("journaal-{g[1]}.csv" in journaal_h.export_csv(fixtures.get(s, "/journaal/export.csv", g[0]))["headers"]["Content-Disposition"]), g[0]
     fixtures.schoon(NAAM)
 wow
 

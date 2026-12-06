@@ -34,7 +34,7 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | An outbound HTTP call to an external API | `app/services/extern_api.doge` `haal_json` |
 | Exchange rates and conversion to EUR | `app/services/wisselkoers.doge` |
 | Kostensjablonen and the monthly post | `app/services/terugkerend.doge` |
-| Tijdvak: lock, `j`/`kw` validation, deadline, openstaande tijdvakken | `app/services/tijdvak.doge` |
+| Tijdvak: lock, `j`/`kw` validation, the te-doen default for a missing `j` or `kw`, deadline, openstaande tijdvakken | `app/services/tijdvak.doge` |
 | Aangifte lifecycle (indienen, snapshot, suppletie-signaal) and aangifte read models | `app/services/aangifte.doge` |
 | Balans, winst & verlies, jaaroverzicht and their CSV | `app/services/rapporten.doge` |
 | The Overzicht (dashboard) read model | `app/services/dashboard.doge` |
@@ -132,7 +132,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `extern_api` | `haal_json`, `veld`: the one outbound HTTP client |
 | `wisselkoers` | `Wise` rate source, `omreken` |
 | `terugkerend` | Kostensjablonen and `genereer` |
-| `tijdvak` | Aangiften collection, lock, validation, deadlines, lists |
+| `tijdvak` | Aangiften collection, lock, validation, te-doen default (`gekozen`), deadlines, lists |
 | `aangifte` | `dien_in`, `cijfers`, suppletie-signaal, aangifte read models and CSV |
 | `rapporten` | Balans, winst & verlies, jaaroverzicht, CSV exports |
 | `dashboard` | Overzicht read model |
@@ -162,7 +162,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `herkomst` | `weiger_reden` |
 | `static` | `bedien` with content types, traversal check, ETag |
 | `datum` | Dates, kwartalen, timezone, `Klok` |
-| `geld` | `parse`, `bedrag`, `waarde`, `rond2`, `formatteer`, `netto` |
+| `geld` | `parse`, `bedrag`, `waarde`, `rond2`, `formatteer`, `formatteer_euro`, `binnen_grens`, `netto` |
 | `csv` | `bouw`, `rij` |
 | `lijsten` | `zoek`, `met`, `kopie_rijen`, `aflopend_op` |
 | `teksten` | `CRLF`, `ontquote`, `extensie` |
@@ -200,14 +200,14 @@ Extend the §0 home before writing a new helper; the shared ones are `lib/datum.
 Language facts, not preferences; read before a structural change.
 
 1. **A stem is the module name.** Boekhond uses no `aka` alias, so a handler that imports the service of the same name carries the `_h` suffix, and a stem is never a stdlib name.
-2. **Imports resolve stdlib → sibling `name.doge` → string path;** module files hold only definitions, so all wiring lives in `main.doge`.
+2. **A bare `so name` resolves stdlib → declared dependency → sibling `name.doge`; any other file needs a string path.** Module files hold only definitions, so all wiring lives in `main.doge`.
 3. **Decimal and Float never mix** (`TypeError`), and `dson.emit` of a Decimal is a `TypeError`: amounts are stored as strings.
 4. **Pups deep-copy and share nothing;** bowls are the only shared handle and a socket passed to a pup moves. Hence one main loop and loopback HTTP for the scheduler.
 5. **Handlers reach boot state through `req["ctx"]`,** because the router calls `handler(req)` positionally and top-level handlers cannot capture `start()` locals.
 6. **Binary bodies use `recv_bytes`/`send_bytes`;** `recv` is Str-typed and counts characters.
 7. **`nap` has no date arithmetic;** all date math lives in `lib/datum.doge`.
 8. **A local named like an imported module shadows it.**
-9. **`doge test` runs a file's top-level code, then every zero-arg `test_*` function;** helpers never start with `test`.
+9. **`doge test` runs a file's top-level code, then every zero-arg top-level function whose name starts with `test`;** helpers never start with `test`.
 
 ## 6. Cross-cutting concerns
 

@@ -42,11 +42,6 @@ such gevraagd_tijdvak much req:
     return [j, kw]
 wow
 
-such tijdvak_keuze much req, standaard:
-    such j, kw = gevraagd_tijdvak(req)
-    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
-wow
-
 such jaar much req, standaard:
     return forms.geheel(req["query"], "j", standaard)
 wow

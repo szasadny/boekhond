@@ -31,9 +31,14 @@ such rij much rekening, debet, credit, code = "", btw_bedrag = none:
 wow
 
 # Zonder posten is het te-doen tijdvak het kwartaal vóór de klok (Q2-2026).
-such test_standaard_tijdvak:
+such test_lijst_en_export_kiezen_standaard_tijdvak:
     such s = store_met_klok()
-    amaze boekingen.standaard_tijdvak(s) == [2026, 2]
+    such m = boekingen.lijst(s, none, none)
+    amaze [m["jaar"], m["kwartaal"]] == [2026, 2]
+    such alleen_kw = boekingen.lijst(s, none, 3)
+    amaze [alleen_kw["jaar"], alleen_kw["kwartaal"]] == [2026, 3]
+    amaze boekingen.export(s, none, none)["naam"] == "journaal-Q2-2026.csv"
+    amaze boekingen.export(s, 2025, none)["naam"] == "journaal-Q2-2025.csv"
     fixtures.schoon(NAAM)
 wow
 
@@ -44,7 +49,7 @@ such test_lijst_read_model:
     aangifte.dien_in(s, 2026, 1)
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-01"))
     such sp = journaal.storneer(s, orig["id"], "2026-07-02")
-    such m = boekingen.lijst(s, [2026, 3])
+    such m = boekingen.lijst(s, 2026, 3)
     amaze [m["jaar"], m["kwartaal"], m["ingediend"]] == [2026, 3, false]
     amaze m["navigatie"] == {"vorig": [2026, 2], "volgend": [2026, 4]}
     amaze len(m["posten"]) == 2
@@ -53,11 +58,11 @@ such test_lijst_read_model:
     amaze m["posten"][1]["status"] == {"tekst": "Storno van", "ref": orig["id"], "storneerbaar": false}
     amaze m["keuzes"][0] == {"jaar": 2026, "kwartaal": 3, "ingediend": false}
     amaze m["keuzes"][-1] == {"jaar": 2026, "kwartaal": 1, "ingediend": true}
-    such dicht = boekingen.lijst(s, [2026, 1])
+    such dicht = boekingen.lijst(s, 2026, 1)
     amaze dicht["ingediend"]
     amaze dicht["posten"][0]["status"] == {"tekst": none, "ref": q1["id"], "storneerbaar": true}
     such ongeldig:
-        boekingen.lijst(s, [1990, 1])
+        boekingen.lijst(s, 1990, 1)
     wow
     amaze fixtures.fout_van(ongeldig) == "ongeldig jaar 1990, kies 2025 t/m 2027"
     fixtures.schoon(NAAM)
@@ -70,7 +75,7 @@ such test_refund_post_niet_storneerbaar:
     r["paymentId"] = "tr_1"
     mollie.boek_items(s, [voorbeeld_mollie.betaling("tr_1", "12.10")], mollie.PAYMENT)
     mollie.boek_items(s, [r], mollie.REFUND)
-    such m = boekingen.lijst(s, [2026, 3])
+    such m = boekingen.lijst(s, 2026, 3)
     amaze len(m["posten"]) == 2
     such rp = m["posten"][1]
     amaze m["posten"][0]["status"] == {"tekst": "Terugbetaald via", "ref": rp["id"], "storneerbaar": false}
@@ -191,7 +196,7 @@ such test_export_read_model:
     such s = store_met_klok()
     such p = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-10"))
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
-    such e = boekingen.export(s, [2026, 3])
+    such e = boekingen.export(s, 2026, 3)
     amaze e["naam"] == "journaal-Q3-2026.csv"
     such regels = e["tekst"]
     amaze "datum;post;omschrijving;rekening;debet;credit;btw_code;bron" in regels

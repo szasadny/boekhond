@@ -124,6 +124,12 @@ such te_doen much store, vandaag, vroegste:
     return [datum.jaar(vandaag), datum.kwartaal(vandaag)]
 wow
 
+# Een ontbrekend jaar of kwartaal komt uit het te-doen tijdvak.
+such gekozen much store, j, kw, vandaag, vroegste:
+    such standaard = te_doen(store, vandaag, vroegste)
+    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
+wow
+
 such lijst much store, vandaag, vroegste, laatste:
     such aangiften = alle(store)
     such te = te_doen(store, vandaag, vroegste)

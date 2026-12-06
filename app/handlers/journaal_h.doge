@@ -7,13 +7,9 @@ so "../views/journaal_v.doge"
 so invoer_h
 so antwoord_h
 
-# Zonder geldige keuze het te-doen tijdvak, niet blind het huidige kwartaal.
-such gekozen_tijdvak much req:
-    return invoer_h.tijdvak_keuze(req, boekingen.standaard_tijdvak(invoer_h.store(req)))
-wow
-
 such lijst much req:
-    return antwoord_h.html(journaal_v.lijst_pagina(boekingen.lijst(invoer_h.store(req), gekozen_tijdvak(req))))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    return antwoord_h.html(journaal_v.lijst_pagina(boekingen.lijst(invoer_h.store(req), j, kw)))
 wow
 
 such detail much req:
@@ -113,7 +109,8 @@ such storno much req:
 wow
 
 such export_csv much req:
-    such e = boekingen.export(invoer_h.store(req), gekozen_tijdvak(req))
+    such j, kw = invoer_h.gevraagd_tijdvak(req)
+    such e = boekingen.export(invoer_h.store(req), j, kw)
     return http.csv_response(e["naam"], e["tekst"])
 wow
 wow

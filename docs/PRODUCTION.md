@@ -31,6 +31,7 @@ docker compose up -d --build
 ```
 
 - The container runs as UID/GID 1000, so `data/` must be owned by 1000:1000 on the host.
+- The image build downloads the Doge release binary for the host architecture (amd64 or arm64) from github.com and checks it against the release `SHA256SUMS` pinned in `.doge-versie`; a mismatch fails the build, there is no unverified fallback.
 - Verify: `docker compose ps` shows `healthy` (the image healthcheck calls `GET /health`), then run `scripts/rooktest.sh` against the instance.
 - Configure the reverse proxy (§3) and the backup (§7) before the first boeking.
 

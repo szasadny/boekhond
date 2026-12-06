@@ -30,6 +30,15 @@ such test_te_doen_tijdvak_leeg_jaargrens:
     fixtures.schoon("tijdvak")
 wow
 
+# Op 19 juli 2026 zonder posten is Q2-2026 te doen; alleen ?kw=3 houdt het jaar 2026.
+such test_gekozen_vult_ontbrekend_deel_aan:
+    such s = fixtures.verse_store("tijdvak")
+    such gevallen = [[none, none, [2026, 2]], [none, 3, [2026, 3]], [2024, none, [2024, 2]], [2025, 4, [2025, 4]]]
+    for g in gevallen:
+        amaze tijdvak.gekozen(s, g[0], g[1], "2026-07-19", journaal.vroegste(s)) == g[2], g
+    fixtures.schoon("tijdvak")
+wow
+
 such test_te_doen_tijdvak_met_posten:
     such s = fixtures.verse_store("tijdvak")
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-05-15"))

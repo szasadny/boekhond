@@ -113,7 +113,7 @@ One DSON collection each; fields and invariants in [docs/DATA-MODEL.md](docs/DAT
 ## Conventions
 
 - **Doge style:** four-space indent, `doge fmt` clean, `doge check` before every run; module files hold only definitions; every function/object and the file itself closes with `wow`.
-- **Errors:** services `bonk` a `lib/fouten.doge` class (`Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout`) with a `meldingen` text; handlers show a `Fout` and re-raise the rest; the outer request loop renders a 500 without leaking internals.
+- **Errors:** services `bonk` a `lib/fouten.doge` class (`Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout`) with a `meldingen` text; a form handler re-renders a `Fout` and re-raises the rest; `antwoord_h` turns any other `Fout` into its status page; everything else is a 500 that leaks no internals.
 - **Language:** identifiers in Dutch domain terms where the wet uses them (boeking, rubriek, tijdvak); user-facing copy in het Nederlands, kort en zakelijk, geen em-dashes of AI-marketingtoon. **Technical terms and jargon stay English**; never verdutchen (no "opslag", "persistentie", "domeinvrij"). Mixed Dutch prose with English jargon is the house style.
 - **Comments:** default is none. Write one only when a reader would otherwise make a mistake: a fiscal rule, a non-obvious invariant, a language quirk. One line, two at most; no multi-line essays, no docstring-style param lists, no section banners. Never restate what the code or the function name says, re-explain AGENTS.md/docs (no "Hard Rule N"/"§0" citations as decoration), narrate a change ("nu", "fix", "voorheen"), or cite QA/finding IDs. Tests: a one-line hand-check of the expected value is enough. When in doubt, leave it out.
 - **Dates:** `YYYY-MM-DD` strings everywhere; all date math via `lib/datum.doge` (`nap` has no date arithmetic).
@@ -125,7 +125,7 @@ Run from the repo root; `scripts/doge` is the pinned toolchain, never a stale gl
 
 - `scripts/test.sh`: everything, same stages as CI (fmt, check, guards, tests, js, audit, jscpd, semgrep, gitleaks, docker).
 - `scripts/test.sh --doge` (fmt + check + guards + tests), `--guards` (guards only), `--stage X` (one stage), `--skip X` (all but X).
-- `scripts/doge check <paths>`: fastest feedback, silent when clean; CI adds `--deny-warnings`. `scripts/doge fmt --check <paths>` audits files and directories, `scripts/doge fmt <paths>` rewrites in place. `scripts/doge test <paths>` runs every zero-arg `test_*` function (`amaze` assertions).
+- `scripts/doge check <paths>`: fastest feedback, silent when clean; CI adds `--deny-warnings`. `scripts/doge fmt --check <paths>` audits files and directories, `scripts/doge fmt <paths>` rewrites in place. `scripts/doge test <paths>` runs every zero-arg top-level `test…` function (`amaze` assertions).
 - **Guards are ratchets:** a guard fails on a new violation and also when its baseline in `tests/guards/baseline/<guard>/<path>.txt` could be lower. Then lower the baseline in the same change; never raise one without the user's approval.
 - Shared test data comes from `tests/fixtures.doge`, external services from `tests/fakes.doge`; never real network calls. Helper functions must **not** start with `test` (the runner would execute them).
 - Fiscale rekenregels get table-driven tests with hand-checked expected values.

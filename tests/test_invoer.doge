@@ -5,11 +5,6 @@ so fakes
 so voorbeeld_bijlagen
 
 so NAAM = "invoer_h"
-so TE_DOEN = [2025, 4]
-
-such keuze much s, query:
-    return invoer_h.tijdvak_keuze(fixtures.get(s, "/journaal", query), TE_DOEN)
-wow
 
 such upload_fout much req:
     such lees:
@@ -40,18 +35,22 @@ such test_velden_param_en_bevestigd:
     fixtures.schoon(NAAM)
 wow
 
-# tv=JJJJ-K wint van j/kw; een ongeldige tv of een kwartaal buiten 1..4 geeft de standaard.
-such test_tijdvak_keuze:
+# tv=JJJJ-K wint van j/kw; een ongeldige tv of een kwartaal buiten 1..4 maakt beide none.
+such test_gevraagd_tijdvak:
     such s = fixtures.kale_store(NAAM)
-    such gevallen = [["tv=2026-3", [2026, 3]], ["tv=2026-3&j=2024&kw=1", [2026, 3]], ["j=2024&kw=2", [2024, 2]], ["", TE_DOEN], ["tv=2026-9", TE_DOEN], ["tv=abcd-1", TE_DOEN], ["tv=2026-x", TE_DOEN], ["tv=202-31", TE_DOEN], ["j=2024&kw=0", TE_DOEN], ["kw=3", [2025, 3]]]
-    for g in gevallen:
-        amaze keuze(s, g[0]) == g[1], g[0]
-    fixtures.schoon(NAAM)
-wow
-
-such test_gevraagd_tijdvak_zonder_standaard:
-    such s = fixtures.kale_store(NAAM)
-    such gevallen = [["tv=2026-3", [2026, 3]], ["j=2024&kw=2", [2024, 2]], ["", [none, none]], ["kw=3", [none, 3]], ["j=2024", [2024, none]], ["tv=abcd-1&j=2024", [none, none]], ["j=2024&kw=5", [none, none]]]
+    such gevallen = [
+        ["tv=2026-3", [2026, 3]],
+        ["tv=2026-3&j=2024&kw=1", [2026, 3]],
+        ["j=2024&kw=2", [2024, 2]],
+        ["", [none, none]],
+        ["kw=3", [none, 3]],
+        ["j=2024", [2024, none]],
+        ["tv=2026-9", [none, none]],
+        ["tv=abcd-1&j=2024", [none, none]],
+        ["tv=2026-x", [none, none]],
+        ["j=2024&kw=0", [none, none]],
+        ["j=2024&kw=5", [none, none]],
+    ]
     for g in gevallen:
         amaze invoer_h.gevraagd_tijdvak(fixtures.get(s, "/aangifte", g[0])) == g[1], g[0]
     fixtures.schoon(NAAM)

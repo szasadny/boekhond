@@ -16,7 +16,7 @@ such test_upload_veld_draagt_js_hooks_en_accept:
     amaze ("<title>Bewijs uploaden · Boekhond</title>" in p)
     amaze ("<a href=\"/inbox\" class=\"actief\" aria-current=\"page\">" in p)
     amaze ("<form action=\"/upload\" method=\"post\" enctype=\"multipart/form-data\">" in p)
-    such veld = "<label for=\"veld-bestand\">Inkoopbewijs (pdf/png/jpg)<input id=\"veld-bestand\" type=\"file\" name=\"bestand\""
+    such veld = "<label for=\"veld-bestand\">Inkoopbewijs (pdf/png/jpg/jpeg)<input id=\"veld-bestand\" type=\"file\" name=\"bestand\""
     amaze ((veld + " accept=\".pdf,.png,.jpg,.jpeg\" required data-upload data-max-bytes=\"10485760\"></label>") in p)
     amaze "formulierfout" not in p
 wow
@@ -27,6 +27,13 @@ such test_upload_veld_draagt_de_serverlimieten:
     amaze ("data-max-bytes=\"{bijlagen.MAX_BYTES}\"" in p)
     such accept = ["." + e for e in bijlagen.TOEGESTANE_EXT].join(",")
     amaze ("accept=\"{accept}\"" in p)
+wow
+
+such test_upload_label_volgt_de_allow_list:
+    such p = str(bijlagen_v.upload({"toegestane_ext": ["pdf", "heic"], "max_bytes": 1}))
+    amaze ("Inkoopbewijs (pdf/heic)<input" in p)
+    amaze ("accept=\".pdf,.heic\"" in p)
+    amaze ("Inkoopbewijs ({bijlagen.TOEGESTANE_EXT.join("/")})" in str(bijlagen_v.upload(bijlagen.upload_model())))
 wow
 
 such test_upload_fout_toont_samenvatting_en_markeert_veld:

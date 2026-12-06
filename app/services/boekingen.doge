@@ -17,10 +17,6 @@ so STATUS_TEKST = {
     journaal.STATUS_REFUND: meldingen.MOLLIE_REFUND,
 }
 
-such standaard_tijdvak much store:
-    return tijdvak.te_doen(store, store.vandaag(), journaal.vroegste(store))
-wow
-
 # "" is de ongebruikte kant van een regel.
 such regel_bedrag much rauw:
     if rauw == "":
@@ -64,11 +60,10 @@ such post_rijen much posten, j, kw:
     return uit
 wow
 
-such lijst much store, keuze:
-    such j = keuze[0]
-    such kw = keuze[1]
+such lijst much store, gevraagd_j, gevraagd_kw:
     such vandaag = store.vandaag()
     such vroegste = journaal.vroegste(store)
+    such j, kw = tijdvak.gekozen(store, gevraagd_j, gevraagd_kw, vandaag, vroegste)
     tijdvak.controleer(j, kw, vandaag, vroegste)
     return {
         "jaar": j,
@@ -197,10 +192,11 @@ such csv_bedrag much rauw:
     return "" if b == none else geld.formatteer(b)
 wow
 
-such export much store, keuze:
-    such j = keuze[0]
-    such kw = keuze[1]
-    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
+such export much store, gevraagd_j, gevraagd_kw:
+    such vandaag = store.vandaag()
+    such vroegste = journaal.vroegste(store)
+    such j, kw = tijdvak.gekozen(store, gevraagd_j, gevraagd_kw, vandaag, vroegste)
+    tijdvak.controleer(j, kw, vandaag, vroegste)
     such rijen = []
     for p in journaal.alle(store):
         if not journaal.in_tijdvak(p, j, kw):
