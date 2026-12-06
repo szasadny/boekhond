@@ -151,7 +151,7 @@ Enforced in services, each with a test.
 
 ## 5. Exportbundel
 
-Not a collection but a file format: `GET /overdracht/export.json` delivers the whole administratie, `POST /overdracht/import` reads it on an empty instance (`app/services/overdracht.doge`).
+Not a collection but a file format: the overdracht export delivers the whole administratie as one bundle, the import reads it on an empty instance (`app/services/overdracht.doge`).
 
 ```text
 ─── boekhond-export-YYYY-MM-DD.json (JSON, not DSON) ─────────────────────

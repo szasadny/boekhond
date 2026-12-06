@@ -1,12 +1,13 @@
 so howl
 so json
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so MOLLIE = "mollie"
 so WISE = "wise"
 so DECIMAAL = {"numbers": "decimal"}
-# Een anders gevormd extern antwoord geeft bij indexeren alleen deze types; elke andere fout is een bug (500).
-so ANTWOORDFOUTEN = ["KeyError", "TypeError", "ValueError", "IndexOutOfBounds", "AttrError"]
+# Een anders gevormd extern antwoord geeft bij indexeren alleen deze fouten; elke andere fout is een bug (500).
+so ANTWOORDFOUTEN = [KeyError, TypeError, ValueError, IndexOutOfBounds, AttrError]
 so VORMFOUTEN = {
     MOLLIE: {"IOError": meldingen.MOLLIE_ONBEREIKBAAR, "status": meldingen.mollie_status, "parse": meldingen.MOLLIE_ONGELDIG_ANTWOORD},
     WISE: {"IOError": meldingen.WISE_ONBEREIKBAAR, "status": meldingen.wise_status, "parse": meldingen.WISE_GEEN_KOERS},
@@ -17,34 +18,43 @@ such haal_json much naam, token, url, opties:
     pls
         very resp = howl.request("GET", url, {"headers": {"Authorization": "Bearer {token}"}})
     oh no err!
-        if err.type != "IOError":
+        if not isa(err, IOError):
             bonk err
-        bonk VORMFOUTEN[naam]["IOError"]
+        bonk fouten.ExternFout(VORMFOUTEN[naam]["IOError"])
     return lees_antwoord(naam, resp, opties)
 wow
 
 such lees_antwoord much naam, resp, opties:
     if resp["status"] != 200:
         such status_fout = VORMFOUTEN[naam]["status"]
-        bonk status_fout(resp["status"])
+        bonk fouten.ExternFout(status_fout(resp["status"]))
     pls
         return json.parse(resp["body"], opties)
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
-        bonk VORMFOUTEN[naam]["parse"]
+        bonk fouten.ExternFout(VORMFOUTEN[naam]["parse"])
+wow
+
+# none als werk() struikelt over een anders gevormd antwoord; elke andere fout gaat door.
+such waarde_of_none much werk:
+    pls
+        return werk()
+    oh no err!
+        if len([k for k in ANTWOORDFOUTEN if isa(err, k)]) == 0:
+            bonk err
+        return none
+wow
+
+such volg much obj, pad:
+    such v = obj
+    for k in pad:
+        very v = v[k]
+    return v
 wow
 
 # Een extern antwoord kan velden missen of een ander type hebben: none in plaats van een KeyError.
 such veld much obj, pad:
-    such v = obj
-    pls
-        for k in pad:
-            very v = v[k]
-    oh no err!
-        if not ANTWOORDFOUTEN.contains(err.type):
-            bonk err
-        return none
-    return v
+    return waarde_of_none(much: volg(obj, pad))
 wow
 wow

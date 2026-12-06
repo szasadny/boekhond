@@ -1,18 +1,15 @@
-so strings
 so "../app/services/terugkerend.doge"
 so "../app/services/journaal.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/btw.doge"
 so "../app/handlers/terugkerend_h.doge"
+so "../app/core/meldingen.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_terugkerend
 
 so NAAM = "terugkerend"
-
-such usd_sjabloon much bedrag, omschrijving:
-    return {"leverancier": "US SaaS", "omschrijving": omschrijving, "kosten_rek": "4000", "btw_code": "import_buiten_eu", "bedrag_ex": bedrag, "valuta": "USD", "dag": 1, "vanaf": "2026-01"}
-wow
 
 # genereer leest de dag van de store-klok; 10:00 UTC valt op dezelfde dag in Amsterdam.
 such genereer_op much s, d, koersbron:
@@ -102,7 +99,7 @@ such test_validatie_onbekende_rekening:
 wow
 such test_usd_omgerekend_met_koers:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("20.00", "API"))
     such res = genereer_op(s, "2026-07-15", fakes.NepKoersbron())
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 0
@@ -138,7 +135,7 @@ wow
 
 such test_usd_zonder_koersbron_niet_geboekt:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("20.00", "API"))
     such res = genereer_op(s, "2026-07-15", none)
     amaze res["geboekt"] == 0
     amaze len(res["fouten"]) == 1
@@ -151,7 +148,7 @@ wow
 
 such test_koersfout_slaat_alleen_dat_sjabloon_over:
     such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("20.00", "API"))
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
     such res = genereer_op(s, "2026-07-15", fakes.KapotteKoersbron())
     amaze res["geboekt"] == 1
@@ -168,10 +165,10 @@ many KoersbronMetBug:
     wow
 wow
 
-# Een domeinfout van de koersbron wordt per sjabloon gemeld; een interne fout stopt genereer vóór het EUR-sjabloon.
-such test_koersbron_domeinfout_gemeld_interne_fout_stopt:
+# Een Fout van de koersbron wordt per sjabloon gemeld; een interne fout stopt genereer vóór het EUR-sjabloon.
+such test_koersbron_fout_gemeld_interne_fout_stopt:
     such s = fixtures.verse_store(NAAM)
-    such usd = terugkerend.voeg_toe(s, usd_sjabloon("20.00", "API"))
+    such usd = terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("20.00", "API"))
     terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon("10.00", 1, "2026-01"))
     such genereer_met_bug:
         genereer_op(s, "2026-07-15", KoersbronMetBug())
@@ -183,13 +180,13 @@ such test_koersbron_domeinfout_gemeld_interne_fout_stopt:
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 1
     amaze res["fouten"][0]["sjabloon"] == usd["id"]
-    amaze strings.contains(res["fouten"][0]["reden"], "Wise API gaf status 503")
+    amaze ("Wise API gaf status 503" in res["fouten"][0]["reden"])
     fixtures.schoon(NAAM)
 wow
 
 such test_validatie_onbekende_valuta:
     such s = fixtures.verse_store(NAAM)
-    such sj = usd_sjabloon("20.00", "API")
+    such sj = voorbeeld_terugkerend.usd_sjabloon("20.00", "API")
     sj["valuta"] = "GBP"
     amaze voeg_toe_fout(s, sj) != none
     fixtures.schoon(NAAM)
@@ -247,8 +244,8 @@ such test_heractiveren_boekt_niet_dubbel:
     amaze len(s.laad("journaal", [])) == 1
     amaze genereer_op(s, "2026-08-01", none)["geboekt"] == 1
     such audit = s.laad_audit()
-    amaze strings.contains(audit, "gedeactiveerd")
-    amaze strings.contains(audit, "geactiveerd")
+    amaze ("gedeactiveerd" in audit)
+    amaze ("geactiveerd" in audit)
     fixtures.schoon(NAAM)
 wow
 
@@ -264,31 +261,17 @@ such test_geweigerd_sjabloon_blokkeert_de_rest_niet:
     amaze res["geboekt"] == 1
     amaze len(res["fouten"]) == 1
     amaze res["fouten"][0]["sjabloon"] == kapot["id"]
-    amaze strings.contains(res["fouten"][0]["reden"], "Kapot")
+    amaze ("Kapot" in res["fouten"][0]["reden"])
     such posten = s.laad("journaal", [])
     amaze len(posten) == 1
     amaze posten[0]["regels"][0]["debet"] == "10.00"
-    amaze strings.contains(s.laad_audit(), "terugkerend-mislukt")
+    amaze ("terugkerend-mislukt" in s.laad_audit())
     rekeningen.activeer(s, "4100")
     such twee = genereer_op(s, "2026-07-16", none)
     amaze twee["geboekt"] == 1
     amaze len(twee["fouten"]) == 0
     amaze genereer_op(s, "2026-07-17", none)["geboekt"] == 0
     amaze len(s.laad("journaal", [])) == 2
-    fixtures.schoon(NAAM)
-wow
-
-such test_deactiveer_handler_vraagt_bevestiging:
-    such s = fixtures.verse_store(NAAM)
-    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    such req = fixtures.req(s, "POST", "/terugkerend/{sj["id"]}/deactiveer", {"params": {"id": sj["id"]}})
-    amaze terugkerend_h.deactiveer(req)["status"] == 200
-    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
-    req["body"] = "bevestig=ja"
-    amaze terugkerend_h.deactiveer(req)["status"] == 303
-    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == false
-    amaze terugkerend_h.activeer(req)["status"] == 303
-    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
     fixtures.schoon(NAAM)
 wow
 such test_validatie_bedrag_ontbreekt:
@@ -299,38 +282,6 @@ such test_validatie_bedrag_ontbreekt:
     oh no err!
         very melding = err.message
     amaze melding == "bedrag ontbreekt"
-    fixtures.schoon(NAAM)
-wow
-
-such toevoeg_body much dag:
-    return "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=4000&btw_code=import_buiten_eu&dag={dag}&vanaf=2026-01"
-wow
-
-such test_toevoegen_ongeldige_dag_geeft_400:
-    such s = fixtures.verse_store(NAAM)
-    for dag in ["abc", "", "1.5", "0", "29"]:
-        such resp = terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", toevoeg_body(dag)))
-        amaze resp["status"] == 400
-        amaze strings.contains(resp["body"], "dag van de maand moet")
-        amaze strings.contains(resp["body"], "value=\"{dag}\"")
-    amaze terugkerend.alle(s) == []
-    amaze terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", toevoeg_body("15")))["status"] == 303
-    amaze terugkerend.alle(s)[0]["dag"] == 15
-    fixtures.schoon(NAAM)
-wow
-
-such test_genereer_handler_meldt_aantal:
-    such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    such req = fixtures.post(s, "/terugkerend/genereer")
-    such een = terugkerend_h.genereer(req)
-    amaze een["status"] == 200
-    amaze strings.contains(een["body"], "<p>1 post geboekt.</p>")
-    amaze strings.contains(terugkerend_h.genereer(req)["body"], "<p>0 posten geboekt.</p>")
-    terugkerend.voeg_toe(s, usd_sjabloon("10.00", "Dollarabo"))
-    such fout = terugkerend_h.genereer(req)
-    amaze fout["status"] == 400
-    amaze strings.contains(fout["body"], "<p>0 posten geboekt, 1 geweigerd.</p>")
     fixtures.schoon(NAAM)
 wow
 
@@ -373,41 +324,13 @@ such test_opgeloste_btw_code_blijft_op_sjabloon:
     fixtures.schoon(NAAM)
 wow
 
-such test_formulier_standaard_btw_van_kostenrekening:
-    such s = fixtures.verse_store(NAAM)
-    such h = terugkerend_h.toevoeg_formulier(fixtures.get(s, "/terugkerend"))
-    amaze strings.contains(h, "<option value=\"\" selected>standaard van de kostenrekening</option>")
-    amaze strings.contains(h, "4000 Software en abonnementen (standaard: ")
-    amaze not strings.contains(h, "value=\"import_buiten_eu\" selected")
-    such req = fixtures.post(s, "/terugkerend", "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=4300&btw_code=&dag=1&vanaf=2026-01")
-    amaze terugkerend_h.toevoegen(req)["status"] == 303
-    amaze terugkerend.alle(s)[0]["btw_code"] == "geen_btw"
-    such fout = terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=8900&btw_code=&dag=1&vanaf=2026-01"))
-    amaze fout["status"] == 400
-    amaze strings.contains(fout["body"], "rekening 8900 heeft geen standaard-btw-code")
-    amaze len(terugkerend.alle(s)) == 1
-    fixtures.schoon(NAAM)
-wow
-
-such test_genereer_handler_gedeeltelijk_geboekt_is_200:
-    such s = fixtures.verse_store(NAAM)
-    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
-    terugkerend.voeg_toe(s, usd_sjabloon("10.00", "Dollarabo"))
-    such resp = terugkerend_h.genereer(fixtures.post(s, "/terugkerend/genereer"))
-    amaze resp["status"] == 200
-    amaze strings.contains(resp["body"], "<p>1 post geboekt, 1 geweigerd.</p>")
-    amaze strings.contains(resp["body"], "<p class=\"fout\">USD-sjabloon Dollarabo: geen WISE_API_TOKEN ingesteld, niet geboekt</p>")
-    amaze len(s.laad("journaal", [])) == 1
-    fixtures.schoon(NAAM)
-wow
-
 such test_dag_grens_max_dag:
     such s = fixtures.verse_store(NAAM)
     amaze terugkerend.MAX_DAG == 28
     amaze voeg_toe_fout(s, voorbeeld_terugkerend.sjabloon(dag = 29)).message == "dag van de maand moet een geheel getal tussen 1 en 28 zijn"
     amaze voeg_toe_fout(s, voorbeeld_terugkerend.sjabloon(dag = 0)) != none
     amaze terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon(dag = 28))["dag"] == 28
-    amaze strings.contains(terugkerend_h.toevoeg_formulier(fixtures.get(s, "/terugkerend")), "Dag van de maand (1-28)")
+    amaze ("Dag van de maand (1-28)" in terugkerend_h.lijst(fixtures.get(s, "/terugkerend"))["body"])
     fixtures.schoon(NAAM)
 wow
 
@@ -432,12 +355,48 @@ such test_gebruikt_rekening:
     fixtures.schoon(NAAM)
 wow
 
-such test_handler_onbekend_sjabloon_geeft_404:
-    such s = fixtures.verse_store(NAAM)
-    such req = fixtures.req(s, "POST", "/terugkerend/s-9/deactiveer", {"params": {"id": "s-9"}, "body": "bevestig=ja"})
-    amaze terugkerend_h.deactiveer(req)["status"] == 404
-    amaze terugkerend_h.activeer(req)["status"] == 404
-    amaze terugkerend_h.deactiveer_bevestig(req)["status"] == 404
+such test_boek_samenvatting:
+    amaze meldingen.boek_samenvatting(1, 0) == "1 post geboekt."
+    amaze meldingen.boek_samenvatting(0, 0) == "0 posten geboekt."
+    amaze meldingen.boek_samenvatting(3, 2) == "3 posten geboekt, 2 geweigerd."
+wow
+
+# 1234.5 USD toont als "USD 1.234,50"; vanaf volgt de maand van de store-klok.
+such test_overzicht_rijen_en_opties:
+    such s = fixtures.verse_store(NAAM, fakes.VasteKlok("2026-07-15T10:00:00Z"))
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("1234.5", "API"))
+    such m = terugkerend.overzicht(s)
+    such rij = {"id": sj["id"], "leverancier": "US SaaS", "omschrijving": "API", "bedrag": "USD 1.234,50", "kosten_rek": "4000"}
+    rij.update({"btw": btw.label("import_buiten_eu"), "dag": 1, "vanaf": "2026-01", "actief": true})
+    amaze m["rijen"] == [rij]
+    amaze m["rekening_opties"] == rekeningen.kosten_opties(s)
+    amaze m["btw_opties"] == btw.opties("inkoop") and m["legenda"] == btw.legenda("inkoop")
+    amaze m["valuta_opties"] == [["EUR", "EUR"], ["USD", "USD"]] and m["standaard_valuta"] == "EUR"
+    amaze m["max_dag"] == terugkerend.MAX_DAG and m["standaard_vanaf"] == "2026-07"
+    fixtures.schoon(NAAM)
+wow
+
+such test_voeg_toe_fout_noemt_het_veld:
+    such gevallen = [
+        [{"kosten_rek": "9999"}, "kosten_rek"],
+        [{"kosten_rek": "1100"}, "kosten_rek"],
+        [{"kosten_rek": "8900", "btw_code": ""}, "btw_code"],
+        [{"btw_code": "bestaat_niet"}, "btw_code"],
+        [{"btw_code": "hoog_21"}, "btw_code"],
+        [{"bedrag_ex": ""}, "bedrag_ex"],
+        [{"bedrag_ex": "0.00"}, "bedrag_ex"],
+        [{"dag": none}, "dag"],
+        [{"dag": 29}, "dag"],
+        [{"vanaf": "2026-13"}, "vanaf"],
+        [{"valuta": "GBP"}, "valuta"],
+    ]
+    for g in gevallen:
+        such s = fixtures.verse_store(NAAM)
+        such sj = voorbeeld_terugkerend.sjabloon()
+        sj.update(g[0])
+        such err = voeg_toe_fout(s, sj)
+        amaze isa(err, fouten.Ongeldig) and err.veld == g[1], g[1]
+        amaze terugkerend.alle(s) == []
     fixtures.schoon(NAAM)
 wow
 wow

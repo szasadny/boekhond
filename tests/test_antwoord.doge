@@ -1,0 +1,114 @@
+so "../app/handlers/antwoord_h.doge"
+so "../app/services/aangifte.doge"
+so "../lib/fouten.doge"
+so "../web/html.doge"
+so fixtures
+so fakes
+
+so NAAM = "antwoord_h"
+so GEVALLEN = [
+    [fouten.Ongeldig, 400], [fouten.Fout, 400], [fouten.NietGevonden, 404], [fouten.Conflict, 409], [fouten.Vergrendeld, 409],
+    [fouten.ExternFout, 502],
+]
+
+such scherm much err:
+    return "<p>{err.message}</p>"
+wow
+
+such test_status_per_klasse:
+    for g in GEVALLEN:
+        amaze antwoord_h.status_van(g[0]("x")) == g[1], g[0]
+wow
+
+such test_status_van_andere_fout_is_none:
+    for err in [ValueError("x"), KeyError("x"), Error("x")]:
+        amaze antwoord_h.status_van(err) == none
+wow
+
+such test_formulierfout_rendert_met_status:
+    for g in GEVALLEN:
+        such r = antwoord_h.formulierfout(g[0]("melding"), scherm)
+        amaze r["status"] == g[1]
+        amaze r["body"] == "<p>melding</p>"
+        amaze r["headers"]["Content-Type"].starts_with("text/html")
+wow
+
+such test_formulierfout_geeft_andere_fout_door:
+    such via_formulier:
+        antwoord_h.formulierfout(ValueError("intern"), scherm)
+    wow
+    such err = fixtures.vang(via_formulier)
+    amaze err.type == "ValueError"
+    amaze err.message == "intern"
+wow
+
+such test_fout_antwoord_html_pagina_en_status:
+    for g in GEVALLEN:
+        such r = antwoord_h.fout_antwoord(g[0]("melding <b>"))
+        amaze r["status"] == g[1]
+        amaze r["headers"]["Content-Type"].starts_with("text/html")
+        amaze r["body"].starts_with("<!DOCTYPE html>")
+        amaze ("<p class=\"fout\">melding &lt;b&gt;</p>" in r["body"])
+        amaze "<b>" not in r["body"]
+    amaze ("<h1>Niet gevonden</h1>" in antwoord_h.fout_antwoord(fouten.NietGevonden("x"))["body"])
+    amaze antwoord_h.fout_antwoord(KeyError("geheim")) == none
+wow
+
+such test_html_rendert_doc_met_status:
+    such r = antwoord_h.html(html.el("p", "<x>"))
+    amaze r["status"] == 200
+    amaze r["body"] == "<p>&lt;x&gt;</p>"
+    amaze r["headers"]["Content-Type"].starts_with("text/html")
+    amaze antwoord_h.html(html.el("p", "x"), 409)["status"] == 409
+    such f = antwoord_h.formulierfout(fouten.Conflict("bezet"), much err: html.el("p", err.message))
+    amaze f["status"] == 409 and f["body"] == "<p>bezet</p>"
+wow
+
+such test_actie_of_formulier_stuurt_door_na_de_actie:
+    such gedaan = []
+    such r = antwoord_h.actie_of_formulier(much: gedaan.append(1), scherm, "/lijst")
+    amaze r["status"] == 303 and r["headers"]["Location"] == "/lijst"
+    amaze gedaan == [1]
+wow
+
+such bonk_conflict:
+    bonk fouten.Conflict("bezet")
+wow
+
+such bonk_intern:
+    bonk ValueError("intern")
+wow
+
+such test_actie_of_formulier_toont_fout_of_geeft_door:
+    such r = antwoord_h.actie_of_formulier(bonk_conflict, scherm, "/lijst")
+    amaze r["status"] == 409 and r["body"] == "<p>bezet</p>"
+    such err = fixtures.vang(much: antwoord_h.actie_of_formulier(bonk_intern, scherm, "/lijst"))
+    amaze err.type == "ValueError" and err.message == "intern"
+wow
+
+# Hand-check: jaarbereik bij vandaag 2026 zonder posten is 2025 t/m 2027.
+such test_fout_antwoord_jaar_buiten_bereik:
+    such s = fixtures.kale_store(NAAM, fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such buiten_bereik:
+        aangifte.controleer(s, 2028, 1)
+    wow
+    such r = antwoord_h.fout_antwoord(fixtures.vang(buiten_bereik))
+    amaze r["status"] == 400
+    amaze ("<p class=\"fout\">ongeldig jaar 2028, kies 2025 t/m 2027</p>" in r["body"])
+    fixtures.schoon(NAAM)
+wow
+
+# Corrupte journaaldata is geen gebruikersfout: de ValueError hoort in de 500, niet als 400 met de interne tekst.
+such test_fout_antwoord_corrupte_data_is_geen_fout:
+    such s = fixtures.kale_store(NAAM, fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    s.bewaar("journaal", [{"id": "j-1", "datum": "kapot", "regels": []}])
+    such controle:
+        aangifte.controleer(s, 2026, 3)
+    wow
+    such err = fixtures.vang(controle)
+    amaze err.type == "ValueError"
+    amaze antwoord_h.fout_antwoord(err) == none
+    fixtures.schoon(NAAM)
+wow
+
+wow

@@ -1,0 +1,227 @@
+so "../../web/html.doge"
+so "../../lib/datum.doge"
+so "../../lib/geld.doge"
+so "../../lib/fouten.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+# Zonder JS heeft het memoriaalformulier minstens zoveel lege regels.
+so MEMO_RIJEN = 6
+so REGEL_VELDEN = ["regel_rekening", "regel_debet", "regel_credit", "regel_btw", "regel_btw_bedrag"]
+so REGEL_KOPPEN = ["Rekening", "Debet", "Credit", "Btw-code", "Factuur-btw (optioneel)"]
+so LIJST_KOPPEN = ["Datum", "Omschrijving", "Bron", "Bedrag", "Actie"]
+so DETAIL_KOPPEN = ["Rekening", "Debet", "Credit", "Btw-code"]
+so INKOOP = "Inkoop boeken"
+so BANK = "Bank/privé boeken"
+so MEMORIAAL = "Memoriaalpost"
+so STORNO = "Storno"
+so BOEKEN = "Boeken"
+so STORNEER = "Storneer"
+so KIES_REKENING = "(kies rekening)"
+so STATUS_OPEN = "open"
+so STATUS_DICHT = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak"
+
+such post_link much id:
+    return html.link(paden.journaal_post(id), id)
+wow
+
+such storno_status much s:
+    if s["storneerbaar"]:
+        such wie = html.el("span", " post " + s["ref"], {"class": "visually-hidden"})
+        return html.link(paden.journaal_storno(s["ref"]), [STORNEER, wie])
+    if s["ref"] == none:
+        return s["tekst"]
+    return [s["tekst"], " ", post_link(s["ref"])]
+wow
+
+such tijdvak_tekst much t:
+    such label = datum.kwartaal_label(t["jaar"], t["kwartaal"])
+    return label + " (ingediend)" if t["ingediend"] else label
+wow
+
+such tijdvak_keuze much m:
+    such opties = [["{t["jaar"]}-{t["kwartaal"]}", tijdvak_tekst(t)] for t in m["keuzes"]]
+    such keuze = html.keuze("tv", "Tijdvak ", opties, "{m["jaar"]}-{m["kwartaal"]}")
+    return html.formulier(paden.JOURNAAL, "get", [keuze, html.knop("Toon")], attrs = {"class": "inline"})
+wow
+
+such acties much m:
+    such links = [
+        html.link(paden.JOURNAAL_INKOOP, INKOOP),
+        html.link(paden.JOURNAAL_BANK, BANK),
+        html.link(paden.JOURNAAL_MEMORIAAL, MEMORIAAL),
+        html.link(paden.met_tijdvak(paden.JOURNAAL_EXPORT, m["jaar"], m["kwartaal"]), "CSV"),
+    ]
+    return html.el("p", onderdelen_v.gescheiden(links))
+wow
+
+such post_cellen much p:
+    such oms = html.link(paden.journaal_post(p["id"]), p["omschrijving"])
+    return [p["datum"], oms, p["bron"], geld.formatteer(p["totaal"]), storno_status(p["status"])]
+wow
+
+such lijst_pagina much m:
+    such label = datum.kwartaal_label(m["jaar"], m["kwartaal"])
+    such titel = "Journaal " + label
+    such bijschrift = "Journaalposten " + label
+    such tabel = html.tabel(LIJST_KOPPEN, [post_cellen(p) for p in m["posten"]], rechts = [3], bijschrift = bijschrift)
+    such status = STATUS_DICHT if m["ingediend"] else STATUS_OPEN
+    such inhoud = [
+        html.el("h1", titel),
+        tijdvak_keuze(m),
+        onderdelen_v.kwartaal_nav(paden.JOURNAAL, m["navigatie"]),
+        html.el("p", "Status: " + status + "."),
+        acties(m),
+        html.tabel_regio(bijschrift, tabel),
+    ]
+    return layout_v.pagina(titel, inhoud, paden.JOURNAAL)
+wow
+
+such bedrag_cel much b:
+    return none if b == none else geld.formatteer(b)
+wow
+
+such correctie much m:
+    such van = m["correctie_van"]
+    if van == none:
+        return m["correctie_van_datum"]
+    return [post_link(van), " (", m["correctie_van_datum"], ")"]
+wow
+
+such kenmerken much m:
+    such paren = [["Datum", m["datum"]], ["Omschrijving", m["omschrijving"]], ["Bron", m["bron"]]]
+    if m["relatie"] != "":
+        paren.append(["Relatie", m["relatie"]])
+    if m["correctie_van_datum"] != none:
+        paren.append(["Correctie van", correctie(m)])
+    paren.append(["Storno", storno_status(m["status"])])
+    such delen = []
+    for p in paren:
+        delen += [html.el("dt", p[0]), html.el("dd", p[1])]
+    return html.el("dl", delen)
+wow
+
+such bijlagen_lijst much items:
+    if len(items) == 0:
+        return html.el("p", "Geen bijlagen gekoppeld.")
+    return html.el("ul", [html.el("li", html.link(paden.bijlage(b["id"]), b["naam"])) for b in items])
+wow
+
+such detail_pagina much m:
+    such titel = "Journaalpost " + m["id"]
+    such rijen = [["{r["rekening"]} {r["naam"]}", bedrag_cel(r["debet"]), bedrag_cel(r["credit"]), r["btw_code"]] for r in m["regels"]]
+    such tabel = html.tabel(DETAIL_KOPPEN, rijen, rechts = [1, 2], bijschrift = "Regels van journaalpost " + m["id"])
+    such inhoud = [html.el("h1", titel), kenmerken(m), html.el("h2", "Regels"), tabel, html.el("h2", "Bijlagen"), bijlagen_lijst(m["bijlagen"])]
+    return layout_v.pagina(titel, inhoud, paden.JOURNAAL)
+wow
+
+such datumveld much standaard, invoer, fout, label = "Datum":
+    return html.veld("datum", label, "date", invoer.get("datum", standaard), fout, {"required": true})
+wow
+
+such tekstveld much naam, label, invoer, fout:
+    return html.veld(naam, label, "text", invoer.get(naam, ""), fout)
+wow
+
+such bedragveld much naam, label, invoer, fout:
+    return html.veld(naam, label, "text", invoer.get(naam, ""), fout, {"inputmode": "decimal"})
+wow
+
+such rekening_opties much rekeningen:
+    return onderdelen_v.met_leeg([[r["nummer"], "{r["nummer"]} {r["naam"]}"] for r in rekeningen], KIES_REKENING)
+wow
+
+such formulier_pagina much titel, actie, velden, fout, legenda = none:
+    such inhoud = [html.el("h1", titel), html.formulier(actie, "post", velden, fout)]
+    if legenda != none:
+        inhoud.append(onderdelen_v.btw_legenda(legenda))
+    return layout_v.pagina(titel, inhoud, paden.JOURNAAL)
+wow
+
+such inkoop_pagina much model, invoer = {}, fout = none:
+    such btw_opties = onderdelen_v.met_leeg(model["btw_opties"], meldingen.STANDAARD_KOSTENREKENING_OPTIE)
+    such rek_opties = onderdelen_v.met_leeg(model["kostenrekeningen"], meldingen.KIES_KOSTENREKENING_OPTIE)
+    such velden = [
+        datumveld(model["datum"], invoer, fout),
+        tekstveld("leverancier", "Leverancier", invoer, fout),
+        tekstveld("omschrijving", "Omschrijving", invoer, fout),
+        bedragveld("bedrag_ex", "Bedrag excl. btw (horeca en BUA: incl. btw)", invoer, fout),
+        html.keuze("btw_code", "Btw-code", btw_opties, invoer.get("btw_code", ""), fout),
+        html.keuze("kosten_rek", "Kostenrekening", rek_opties, invoer.get("kosten_rek", ""), fout),
+        html.knop(BOEKEN),
+    ]
+    return formulier_pagina(INKOOP, paden.JOURNAAL_INKOOP, velden, fout, model["legenda"])
+wow
+
+such bank_pagina much model, invoer = {}, fout = none:
+    such velden = [
+        datumveld(model["datum"], invoer, fout),
+        tekstveld("omschrijving", "Omschrijving", invoer, fout),
+        html.keuze("rekening", "Rekening", rekening_opties(model["rekeningen"]), invoer.get("rekening", ""), fout),
+        bedragveld("bedrag", "Bedrag", invoer, fout),
+        html.keuze("kant", "Soort", model["kanten"], invoer.get("kant", model["kant"]), fout),
+        html.knop(BOEKEN),
+    ]
+    return formulier_pagina(BANK, paden.JOURNAAL_BANK, velden, fout)
+wow
+
+# Regelvelden hebben geen id omdat de JS rijen kloont; hun naam komt uit aria-label.
+such regel_invoer much naam, label, rij:
+    return html.el("input", none, {"name": naam, "type": "text", "inputmode": "decimal", "value": rij.get(naam, ""), "aria-label": label})
+wow
+
+such regel_keuze much naam, label, opties, rij:
+    return html.el("select", html.opties_van(opties, rij.get(naam, "")), {"name": naam, "aria-label": label})
+wow
+
+such memoriaal_rij much rek_opties, btw_opties, rij:
+    such cellen = [
+        regel_keuze(REGEL_VELDEN[0], REGEL_KOPPEN[0], rek_opties, rij),
+        regel_invoer(REGEL_VELDEN[1], REGEL_KOPPEN[1], rij),
+        regel_invoer(REGEL_VELDEN[2], REGEL_KOPPEN[2], rij),
+        regel_keuze(REGEL_VELDEN[3], REGEL_KOPPEN[3], btw_opties, rij),
+        regel_invoer(REGEL_VELDEN[4], REGEL_KOPPEN[4], rij),
+    ]
+    return html.el("tr", [html.el("td", c) for c in cellen])
+wow
+
+such memoriaal_tabel much model, regels:
+    such rek_opties = rekening_opties(model["rekeningen"])
+    such btw_opties = onderdelen_v.met_leeg(model["btw_opties"], meldingen.GEEN_OPTIE)
+    such rijen = [memoriaal_rij(rek_opties, btw_opties, regels[i] if i < len(regels) else {}) for i in range(max([len(regels), MEMO_RIJEN]))]
+    such kop = html.el("thead", html.el("tr", [html.el("th", k, {"scope": "col"}) for k in REGEL_KOPPEN]))
+    return html.el("table", [html.el("caption", "Regels"), kop, html.el("tbody", rijen, {"data-regels": true})])
+wow
+
+# Zonder id op de regelvelden linkt de samenvatting niet naar een regel.
+such samenvatting much fout:
+    if fout == none or fout.veld not in REGEL_VELDEN:
+        return fout
+    return fouten.Fout(fout.message)
+wow
+
+# invoer["regels"] is per ingevulde regel een Dict met de REGEL_VELDEN.
+such memoriaal_pagina much model, invoer = {}, fout = none:
+    such velden = [
+        datumveld(model["datum"], invoer, fout),
+        tekstveld("omschrijving", "Omschrijving", invoer, fout),
+        tekstveld("relatie", "Relatie", invoer, fout),
+        tekstveld("correctie_van", "Correctie van post (id, optioneel)", invoer, fout),
+        memoriaal_tabel(model, invoer.get("regels", [])),
+        html.knop(BOEKEN),
+    ]
+    return formulier_pagina(MEMORIAAL, paden.JOURNAAL_MEMORIAAL, velden, samenvatting(fout), model["legenda"])
+wow
+
+such storno_pagina much model, invoer = {}, fout = none:
+    such kop = html.el("h1", STORNO)
+    such info = html.el("p", [meldingen.STORNO_VAN, " ", model["id"], ": ", model["datum"], ", ", model["omschrijving"]])
+    if model["weigering"] != none:
+        such uitleg = onderdelen_v.fout(fout.message) if fout != none else html.el("p", model["weigering"])
+        return layout_v.pagina(STORNO, [uitleg, kop, info], paden.JOURNAAL)
+    such velden = [html.verborgen("id", model["id"]), datumveld(model["storno_datum"], invoer, fout, "Datum storno"), html.knop(STORNEER)]
+    return layout_v.pagina(STORNO, [kop, info, html.formulier(paden.JOURNAAL_STORNO, "post", velden, fout)], paden.JOURNAAL)
+wow
+wow

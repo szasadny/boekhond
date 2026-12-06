@@ -2,21 +2,21 @@ so fetch
 so hunt
 so broncode
 
-so MIN_TESTS = 619
+so MIN_TESTS = 804
 so FIXTURES = "tests/fixtures.doge"
 so GEDEELD = ["tests/fixtures.doge", "tests/fakes.doge"]
-so TMPMAP_PATROON = "^so[ \\t]+TMPMAP[ \\t]*="
+so TMPMAP_PATROON = r"^so[ \t]+TMPMAP[ \t]*="
 so FIXTURE_NAAM_PATROON = "^(schoon|verse.*|drop|.*_req)$"
 so LITERALS = [["\"c[t]x\"", "literal ctx"], ["\"tmp[_]test_", "literal tmp_test_"]]
-so MET_PARAMS_PATROON = "^such[ \\t]+[A-Za-z_][A-Za-z0-9_]*[ \\t]+much[ \\t]"
+so MET_PARAMS_PATROON = r"^such[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]+much[ \t]"
 
 such gedeeld much pad:
-    return GEDEELD.contains(pad) or broncode.begint(pad, "tests/voorbeeld_")
+    return GEDEELD.contains(pad) or pad.starts_with("tests/voorbeeld_")
 wow
 
 such is_testbestand much pad:
     such b = fetch.basename(pad)
-    return broncode.begint(b, "test_") and broncode.eindigt(b, ".doge")
+    return b.starts_with("test_") and b.ends_with(".doge")
 wow
 
 such voeg_toe much gevonden, pad, entry:
@@ -44,7 +44,7 @@ wow
 such naam_fouten much pad, regels, fs, gevonden:
     such n = 0
     for f in fs:
-        if not f["top"] or not broncode.begint(f["naam"], "test"):
+        if not f["top"] or not f["naam"].starts_with("test"):
             continue
         such zonder_params = not hunt.test(MET_PARAMS_PATROON, regels[f["start"] - 1])
         if f["soort"] == "such" and zonder_params and is_testbestand(pad):

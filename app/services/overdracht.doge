@@ -1,12 +1,11 @@
 so json
 so dson
-so strings
 so bijlagen
 so journaal
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 # Import alleen op een instance zonder administratie: nooit iets overschrijven, en een tweede
 # import van dezelfde bundel boekt niets dubbel.
@@ -22,13 +21,17 @@ so ADMINISTRATIE = collectie.ADMINISTRATIE
 # Eigen bodycap: de bundel draagt alle bijlagen als base64.
 so MAX_IMPORT_BYTES = 268435456
 # Wat een misvormde bundel bij het lezen oplevert; elke andere fout is geen invoerfout.
-so STRUCTUURFOUTEN = ["TypeError", "KeyError", "AttrError", "ValueError", "IndexOutOfBounds"]
+so STRUCTUURFOUTEN = [TypeError, KeyError, AttrError, ValueError, IndexOutOfBounds]
 
 such is_leeg much store:
     for naam in ADMINISTRATIE:
         if len(store.laad(naam, [])) > 0:
             return false
     return true
+wow
+
+such overzicht much store:
+    return {"leeg": is_leeg(store)}
 wow
 
 such exporteer much store:
@@ -54,9 +57,9 @@ such parse_bundel much tekst:
     pls
         very bundel = json.parse(tekst)
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
-        bonk meldingen.EXPORT_GEEN_JSON
+        bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_JSON)
     return bundel
 wow
 
@@ -65,7 +68,7 @@ such formaat_van much bundel:
     pls
         return bundel["formaat"]
     oh no err!
-        if err.type != "KeyError" and err.type != "TypeError":
+        if not isa(err, KeyError) and not isa(err, TypeError):
             bonk err
     return none
 wow
@@ -73,11 +76,11 @@ wow
 such controleer_collecties much collecties:
     for naam in collecties.keys():
         if not COLLECTIES.contains(naam):
-            bonk meldingen.onbekende_collectie_in_export(naam)
+            bonk fouten.Ongeldig(meldingen.onbekende_collectie_in_export(naam))
     for post in leeg_als_none(collecties, collectie.JOURNAAL):
         if not journaal.balans_klopt(post["regels"]):
             such pid = post["id"]
-            bonk meldingen.export_post_balanceert_niet(pid)
+            bonk fouten.Ongeldig(meldingen.export_post_balanceert_niet(pid))
 wow
 
 such lees_bestanden much bundel, collecties:
@@ -85,21 +88,21 @@ such lees_bestanden much bundel, collecties:
     for b in leeg_als_none(collecties, collectie.BIJLAGEN):
         such bid = b["id"]
         if not bijlagen.geldig_pad(bid, b["pad"]):
-            bonk meldingen.ongeldig_bijlage_pad(bid)
+            bonk fouten.Ongeldig(meldingen.ongeldig_bijlage_pad(bid))
         if not bundel["bestanden"].has(bid):
-            bonk meldingen.bijlagebestand_ontbreekt(bid)
+            bonk fouten.Ongeldig(meldingen.bijlagebestand_ontbreekt(bid))
         such data = bundel["bestanden"][bid].from_b64()
         if len(data) != b["grootte_bytes"] or len(data) > bijlagen.MAX_BYTES:
-            bonk meldingen.bijlagebestand_verkeerde_grootte(bid)
+            bonk fouten.Ongeldig(meldingen.bijlagebestand_verkeerde_grootte(bid))
         bestanden[bid] = data
     return bestanden
 wow
 
 such lees_audit much audit:
-    for regel in strings.split(audit, "\n"):
-        if strings.trim(regel) != "":
+    for regel in audit.split("\n"):
+        if regel.trim() != "":
             dson.parse(regel)
-    if audit != "" and audit[len(audit) - 1] != "\n":
+    if audit != "" and not audit.ends_with("\n"):
         return audit + "\n"
     return audit
 wow
@@ -108,10 +111,10 @@ wow
 such lees much tekst:
     such bundel = parse_bundel(tekst)
     if formaat_van(bundel) != FORMAAT:
-        bonk meldingen.GEEN_BOEKHOND_EXPORT
+        bonk fouten.Ongeldig(meldingen.GEEN_BOEKHOND_EXPORT)
     if bundel["versie"] != VERSIE:
         such v = bundel["versie"]
-        bonk meldingen.onbekende_exportversie(v)
+        bonk fouten.Ongeldig(meldingen.onbekende_exportversie(v))
     such collecties = bundel["collecties"]
     controleer_collecties(collecties)
     such bestanden = lees_bestanden(bundel, collecties)
@@ -119,24 +122,23 @@ such lees much tekst:
 wow
 
 such leeg_als_none much collecties, naam:
-    if not collecties.has(naam) or collecties[naam] == none:
-        return []
-    return collecties[naam]
+    such c = collecties.get(naam)
+    return [] if c == none else c
 wow
 
 # Rekeningschema en instellingen van deze instance worden vervangen door die uit de bundel.
 such importeer much store, tekst:
     if not is_leeg(store):
-        bonk meldingen.INSTANCE_NIET_LEEG
+        bonk fouten.Conflict(meldingen.INSTANCE_NIET_LEEG)
     such b = none
     pls
         very b = lees(tekst)
     oh no err!
-        if fouten.is_domein(err):
-            bonk meldingen.export_ongeldig(err.message)
-        if not STRUCTUURFOUTEN.contains(err.type):
+        if isa(err, fouten.Fout):
+            bonk fouten.Ongeldig(meldingen.export_ongeldig(err.message))
+        if len([k for k in STRUCTUURFOUTEN if isa(err, k)]) == 0:
             bonk err
-        bonk meldingen.EXPORT_ONVERWACHTE_STRUCTUUR
+        bonk fouten.Ongeldig(meldingen.EXPORT_ONVERWACHTE_STRUCTUUR)
     such collecties = b["collecties"]
     such aantallen = {}
     for naam in ADMINISTRATIE:
@@ -146,8 +148,21 @@ such importeer much store, tekst:
     for bijlage in leeg_als_none(collecties, collectie.BIJLAGEN):
         store.bewaar_bestand(bijlage["pad"], b["bestanden"][bijlage["id"]])
     for naam in COLLECTIES:
-        if collecties.has(naam) and collecties[naam] != none:
+        if collecties.get(naam) != none:
             store.bewaar(naam, collecties[naam])
     return aantallen
+wow
+
+such importeer_upload much store, bestanden:
+    if len(bestanden) == 0:
+        bonk fouten.Ongeldig(meldingen.GEEN_EXPORTBESTAND)
+    such tekst = ""
+    pls
+        very tekst = bestanden[0]["data"].decode()
+    oh no err!
+        if not isa(err, ValueError):
+            bonk err
+        bonk fouten.Ongeldig(meldingen.EXPORT_GEEN_TEKSTBESTAND)
+    return importeer(store, tekst)
 wow
 wow

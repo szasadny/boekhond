@@ -1,0 +1,63 @@
+so "../../web/html.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so KOPPEN = ["Nummer", "Naam", "Type", "Btw-code", "Actie"]
+so DEACTIVEER_TITEL = "Rekening deactiveren"
+
+such deactivering much r:
+    such nr = r["nummer"]
+    return {
+        "id": nr,
+        "wie": " rekening " + nr,
+        "titel": DEACTIVEER_TITEL,
+        "vraag": meldingen.rekening_deactiveren_vraag(nr, r["naam"]),
+        "knop": "Rekening {nr} deactiveren",
+        "activeer": paden.rekening_activeer(nr),
+        "deactiveer": paden.rekening_deactiveer(nr),
+        "terug": paden.REKENINGEN,
+    }
+wow
+
+such actie much r:
+    if r["actief"] and r["systeem"]:
+        return "systeemrekening"
+    return onderdelen_v.activering_actie(deactivering(r), r["actief"])
+wow
+
+such lijst much rijen:
+    such cellen = [[r["nummer"], r["naam"], r["type"], r["btw"], actie(r)] for r in rijen]
+    such dialogen = [onderdelen_v.deactiveer_dialoog(deactivering(r)) for r in rijen if r["actief"] and not r["systeem"]]
+    return [html.tabel_regio("Rekeningschema", html.tabel(KOPPEN, cellen, bijschrift = "Rekeningschema")), dialogen]
+wow
+
+such toevoeg_formulier much model, invoer, fout:
+    such velden = [
+        html.veld("nummer", "Nummer", "text", invoer.get("nummer", ""), fout, {"required": true, "inputmode": "numeric"}),
+        html.veld("naam", "Naam", "text", invoer.get("naam", ""), fout, {"required": true}),
+        html.keuze("type", "Type", model["type_opties"], invoer.get("type", model["standaard_type"]), fout),
+        html.keuze("btw_code", "Btw-code", onderdelen_v.met_leeg(model["btw_opties"], meldingen.GEEN_OPTIE), invoer.get("btw_code", ""), fout),
+        html.knop("Toevoegen"),
+    ]
+    return html.formulier(paden.REKENINGEN, "post", velden, fout)
+wow
+
+# fout hoort bij het toevoegformulier, actiefout bij het (de)activeren in de lijst.
+such pagina much model, invoer = {}, fout = none, actiefout = none:
+    such inhoud = [
+        onderdelen_v.fout(actiefout.message) if actiefout != none else none,
+        html.el("h1", "Rekeningen"),
+        lijst(model["rijen"]),
+        html.el("h2", "Nieuwe rekening"),
+        toevoeg_formulier(model, invoer, fout),
+        onderdelen_v.btw_legenda(model["legenda"]),
+    ]
+    return layout_v.pagina("Rekeningen", inhoud, paden.REKENINGEN)
+wow
+
+such bevestig_pagina much r:
+    return onderdelen_v.deactiveer_pagina(deactivering(r))
+wow
+wow

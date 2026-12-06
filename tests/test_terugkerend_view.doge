@@ -1,0 +1,92 @@
+so "../app/views/terugkerend_v.doge"
+so "../lib/fouten.doge"
+
+such model:
+    such rijen = [
+        {"id": "s-1", "leverancier": "Acme <inc>", "omschrijving": "Hosting", "bedrag": "USD 20,00", "kosten_rek": "4000", "btw": "Import buiten EU", "dag": 3, "vanaf": "2026-01", "actief": true},
+        {"id": "s-2", "leverancier": "Kantoor", "omschrijving": "Huur", "bedrag": "EUR 500,00", "kosten_rek": "4200", "btw": "Voorbelasting 21%", "dag": 1, "vanaf": "2026-02", "actief": false},
+    ]
+    such legenda = [{"code": "c", "label": "Voorbelasting 21%", "uitleg": "Rubriek 5b."}]
+    such m = {"rijen": rijen, "rekening_opties": [["4000", "4000 Software"]], "btw_opties": [["c", "Voorbelasting 21%"]], "legenda": legenda}
+    m.update({"valuta_opties": [["EUR", "EUR"], ["USD", "USD"]], "standaard_valuta": "EUR", "max_dag": 28, "standaard_vanaf": "2026-07"})
+    return m
+wow
+
+such test_lijst_tabel_met_caption_en_koppen:
+    such p = str(terugkerend_v.pagina(model()))
+    amaze ("<title>Terugkerende kosten · Boekhond</title>" in p)
+    amaze ("<h1>Terugkerende kosten</h1>" in p)
+    amaze ("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Kostensjablonen\"><table>\n<caption>Kostensjablonen</caption>" in p)
+    for kop in ["Leverancier", "Omschrijving", "Rekening", "Btw-code", "Vanaf", "Actie"]:
+        amaze ("<th scope=\"col\">{kop}</th>" in p), kop
+    amaze ("<th scope=\"col\" class=\"num\">Bedrag ex</th>" in p)
+    amaze ("<th scope=\"col\" class=\"num\">Dag</th>" in p)
+    amaze ("<td>Acme &lt;inc&gt;</td><td>Hosting</td><td class=\"num\">USD 20,00</td><td>4000</td><td>Import buiten EU</td><td class=\"num\">3</td>" in p)
+    amaze ("<a href=\"/terugkerend\" class=\"actief\" aria-current=\"page\">" in p)
+    amaze ("<form action=\"/terugkerend/genereer\" method=\"post\">\n<button type=\"submit\">Genereer nu</button>" in p)
+wow
+
+such test_actief_sjabloon_opent_bevestigdialoog:
+    such p = str(terugkerend_v.pagina(model()))
+    such naam = "<span class=\"visually-hidden\"> sjabloon Acme &lt;inc&gt;: Hosting</span>"
+    amaze ("<button type=\"button\" commandfor=\"deactiveer-s-1\" command=\"show-modal\">Deactiveren{naam}</button>" in p)
+    amaze ("<dialog id=\"deactiveer-s-1\" aria-labelledby=\"deactiveer-s-1-titel\"><h1 id=\"deactiveer-s-1-titel\">Kostensjabloon deactiveren</h1>" in p)
+    amaze ("<p>Sjabloon Acme &lt;inc&gt;: Hosting deactiveren?" in p)
+    amaze ("<form action=\"/terugkerend/s-1/deactiveer\" method=\"post\">\n<input type=\"hidden\" name=\"bevestig\" value=\"ja\">" in p)
+    amaze ("<button type=\"submit\">Sjabloon Acme &lt;inc&gt;: Hosting deactiveren</button>" in p)
+wow
+
+such test_inactief_sjabloon_activeert_zonder_dialoog:
+    such p = str(terugkerend_v.pagina(model()))
+    amaze "deactiveer-s-2" not in p
+    amaze ("<td>inactief <form action=\"/terugkerend/s-2/activeer\" method=\"post\" class=\"inline\">" in p)
+    amaze ("Activeren<span class=\"visually-hidden\"> sjabloon Kantoor: Huur</span></button>" in p)
+    amaze len(p.split("<dialog ")) == 2
+wow
+
+such test_toevoegformulier_labels_en_standaarden:
+    such p = str(terugkerend_v.pagina(model()))
+    amaze ("<h2>Nieuw sjabloon</h2><p>Dollarbedragen worden bij het boeken omgerekend" in p)
+    amaze ("<label for=\"veld-leverancier\">Leverancier<input id=\"veld-leverancier\" name=\"leverancier\" type=\"text\" value=\"\">" in p)
+    amaze ("<label for=\"veld-bedrag_ex\">Bedrag excl. btw (in gekozen valuta)<input" in p)
+    amaze ("<option value=\"EUR\" selected>EUR</option>" in p)
+    amaze ("<select id=\"veld-kosten_rek\" name=\"kosten_rek\" required><option value=\"\" selected>(kies kostenrekening)</option>" in p)
+    amaze ("<select id=\"veld-btw_code\" name=\"btw_code\"><option value=\"\" selected>standaard van de kostenrekening</option>" in p)
+    amaze ("<label for=\"veld-dag\">Dag van de maand (1-28)<input id=\"veld-dag\" name=\"dag\" type=\"number\" value=\"1\" required min=\"1\" max=\"28\">" in p)
+    amaze ("name=\"vanaf\" type=\"month\" value=\"2026-07\" required" in p)
+    amaze "formulierfout" not in p
+    amaze ("<details class=\"legenda\">" in p)
+wow
+
+such test_formulierfout_markeert_veld_en_houdt_invoer:
+    such fout = fouten.Ongeldig("ongeldige vanaf-maand (JJJJ-MM): 2026-13", "vanaf")
+    such invoer = {"leverancier": "Lev", "bedrag_ex": "20,00", "valuta": "USD", "kosten_rek": "4000", "btw_code": "c", "dag": "5", "vanaf": "2026-13"}
+    such p = str(terugkerend_v.pagina(model(), invoer, fout))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-vanaf\">ongeldige vanaf-maand (JJJJ-MM): 2026-13</a></p>" in p)
+    amaze ("name=\"vanaf\" type=\"month\" value=\"2026-13\" aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
+    amaze ("name=\"leverancier\" type=\"text\" value=\"Lev\">" in p)
+    amaze ("<option value=\"USD\" selected>" in p)
+    amaze ("<option value=\"4000\" selected>" in p)
+    amaze ("<option value=\"c\" selected>" in p)
+    amaze ("name=\"dag\" type=\"number\" value=\"5\"" in p)
+wow
+
+such test_actiefout_en_resultaat_boven_de_lijst:
+    such p = str(terugkerend_v.pagina(model(), actiefout = fouten.Conflict("niet <nu>")))
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">niet &lt;nu&gt;</p><h1>Terugkerende kosten</h1>" in p)
+    amaze "formulierfout" not in p
+    such res = {"geboekt": 1, "fouten": [{"sjabloon": "s-1", "reden": "koers <weg>"}]}
+    such r = str(terugkerend_v.pagina(model(), resultaat = res))
+    amaze ("<main id=\"inhoud\">\n<p>1 post geboekt, 1 geweigerd.</p><p class=\"fout\">koers &lt;weg&gt;</p><h1>" in r)
+wow
+
+such test_bevestig_pagina_zonder_js:
+    such p = str(terugkerend_v.bevestig_pagina({"id": "s-1", "leverancier": "Acme", "omschrijving": "Hosting", "actief": true}))
+    amaze ("<title>Kostensjabloon deactiveren · Boekhond</title>" in p)
+    amaze ("<p>Sjabloon Acme: Hosting deactiveren? Daarna worden er geen nieuwe maandposten meer geboekt." in p)
+    amaze ("<form action=\"/terugkerend/s-1/deactiveer\" method=\"post\">" in p)
+    amaze ("<button type=\"submit\">Sjabloon Acme: Hosting deactiveren</button>" in p)
+    amaze ("<a href=\"/terugkerend\">Annuleren</a>" in p)
+    amaze "<dialog" not in p
+wow
+wow

@@ -1,8 +1,16 @@
-so "../app/core/fouten.doge"
+so "../lib/fouten.doge"
 so fixtures
 
-such bonkt:
-    bonk "kapot"
+such ongeldig:
+    bonk fouten.Ongeldig("bedrag ontbreekt", veld = "bedrag")
+wow
+
+such ongeldig_zonder_veld:
+    bonk fouten.Ongeldig("bedrag ontbreekt")
+wow
+
+such vergrendeld:
+    bonk fouten.Vergrendeld("tijdvak Q3-2026 is ingediend en vergrendeld")
 wow
 
 such sleutel_ontbreekt:
@@ -10,12 +18,53 @@ such sleutel_ontbreekt:
     return d["x"]
 wow
 
-such test_bonk_is_domeinfout:
-    amaze fouten.is_domein(fixtures.vang(bonkt))
+such test_fout_draagt_melding_en_veld:
+    such err = fixtures.vang(ongeldig)
+    amaze err.message == "bedrag ontbreekt"
+    amaze err.veld == "bedrag"
+    amaze err.type == "Ongeldig"
+    amaze fouten.Conflict("x").veld == none
 wow
 
-such test_andere_fout_is_geen_domeinfout:
-    amaze not fouten.is_domein(fixtures.vang(sleutel_ontbreekt))
+such test_elke_soort_is_een_fout:
+    for k in [fouten.Ongeldig, fouten.NietGevonden, fouten.Conflict, fouten.Vergrendeld, fouten.ExternFout]:
+        such err = k("x")
+        amaze isa(err, fouten.Fout)
+        amaze isa(err, Error)
+wow
+
+such test_soorten_zijn_gescheiden:
+    such soorten = [fouten.Ongeldig, fouten.NietGevonden, fouten.Conflict, fouten.ExternFout]
+    for a in soorten:
+        for b in soorten:
+            amaze isa(a("x"), b) == (a == b)
+wow
+
+such test_vergrendeld_is_een_conflict:
+    such err = fixtures.vang(vergrendeld)
+    amaze isa(err, fouten.Vergrendeld)
+    amaze isa(err, fouten.Conflict)
+    amaze isa(err, fouten.Fout)
+    amaze not isa(fouten.Conflict("x"), fouten.Vergrendeld)
+wow
+
+such test_andere_fout_is_geen_fout:
+    such err = fixtures.vang(sleutel_ontbreekt)
+    amaze not isa(err, fouten.Fout)
+    amaze not isa(ValueError("x"), fouten.Fout)
+wow
+
+such test_met_veld_geeft_waarde_of_wijst_veld_aan:
+    amaze fouten.met_veld("bedrag", much: 5) == 5
+    such gezet = fixtures.vang(much: fouten.met_veld("grondslag", ongeldig_zonder_veld))
+    amaze isa(gezet, fouten.Ongeldig) and gezet.veld == "grondslag" and gezet.message == "bedrag ontbreekt"
+wow
+
+such test_met_veld_laat_eigen_veld_en_andere_fouten_staan:
+    amaze fixtures.vang(much: fouten.met_veld("grondslag", ongeldig)).veld == "bedrag"
+    such conflict = fixtures.vang(much: fouten.met_veld("grondslag", vergrendeld))
+    amaze isa(conflict, fouten.Vergrendeld) and conflict.veld == none
+    amaze isa(fixtures.vang(much: fouten.met_veld("grondslag", sleutel_ontbreekt)), KeyError)
 wow
 
 wow

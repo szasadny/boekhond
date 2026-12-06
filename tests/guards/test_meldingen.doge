@@ -1,17 +1,16 @@
 so hunt
-so strings
 so broncode
 
 so MELDINGEN = "app/core/meldingen.doge"
 so CONSTANTE_PATROON = "^so +([A-Za-z_][A-Za-z0-9_]*) *="
-so GEBRUIK_PATROON = "\\bmeldingen\\.[A-Za-z_][A-Za-z0-9_]*"
+so GEBRUIK_PATROON = r"\bmeldingen\.[A-Za-z_][A-Za-z0-9_]*"
 
 such sjabloon_van much code_regels:
     such delen = []
     for r in code_regels:
         for l in broncode.strings_van(r[1])["literals"]:
             delen.append(l)
-    return strings.join(delen, "")
+    return delen.join("")
 wow
 
 # Per melding de tekst; een {…}-gat wordt "{}", zodat parameternamen niet meetellen.

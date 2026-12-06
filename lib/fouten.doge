@@ -1,0 +1,35 @@
+# Een Fout draagt een melding voor de gebruiker; elke andere fout is een crash.
+many Fout much Error:
+    such init much bericht, veld = none:
+        super.init(bericht)
+        self.veld = veld
+    wow
+wow
+
+many Ongeldig much Fout:
+wow
+
+many NietGevonden much Fout:
+wow
+
+many Conflict much Fout:
+wow
+
+many Vergrendeld much Conflict:
+wow
+
+many ExternFout much Fout:
+wow
+
+# Een Ongeldig zonder veld uit werk() wijst alsnog het formulierveld aan; een eigen veld blijft staan.
+such met_veld much veld, werk:
+    pls
+        return werk()
+    oh no err!
+        if not isa(err, Ongeldig) or err.veld != none:
+            bonk err
+        err.veld = veld
+        bonk err
+wow
+
+wow

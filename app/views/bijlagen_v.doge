@@ -1,0 +1,100 @@
+so "../../web/html.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so BESTAND = "bestand"
+so POST_ID = "post_id"
+so BIJLAGE_ID = "bijlage_id"
+so DATALIST_ID = "koppelbare-posten"
+so UPLOAD_TITEL = "Bewijs uploaden"
+so INBOX_TITEL = "Import-inbox"
+
+such accept much exts:
+    return ["." + e for e in exts].join(",")
+wow
+
+such verborgen_tekst much tekst:
+    return html.el("span", tekst, {"class": "visually-hidden"})
+wow
+
+such upload_formulier much model, fout:
+    such f = onderdelen_v.op_veld(fout, BESTAND)
+    such attrs = {"data-upload": true, "data-max-bytes": model["max_bytes"]}
+    such exts = model["toegestane_ext"]
+    such veld = html.bestand(BESTAND, "Inkoopbewijs ({exts.join("/")})", accept(exts), true, f, attrs)
+    return html.formulier(paden.UPLOAD, "post", [veld, html.knop("Uploaden")], f, {"enctype": "multipart/form-data"})
+wow
+
+such upload much model, fout = none:
+    return layout_v.pagina(UPLOAD_TITEL, [html.el("h1", UPLOAD_TITEL), upload_formulier(model, fout)], paden.INBOX)
+wow
+
+such koppel_veld much b, invoer, fout:
+    such hier = fout != none and invoer.get(BIJLAGE_ID, "") == b["id"]
+    such waarde = invoer.get(POST_ID, "") if hier else ""
+    such attrs = {"id": "koppel-" + b["id"], "list": DATALIST_ID, "required": true, "placeholder": "Zoek op datum of omschrijving", "autocomplete": "off"}
+    such label = verborgen_tekst("Journaalpost voor " + b["naam"])
+    return html.veld(POST_ID, label, "text", waarde, onderdelen_v.op_veld(fout if hier else none, POST_ID), attrs)
+wow
+
+such inbox_rij much b, invoer, fout:
+    such knop = html.knop(["Koppelen", verborgen_tekst(" " + b["naam"])])
+    such velden = [html.verborgen(BIJLAGE_ID, b["id"]), koppel_veld(b, invoer, fout), knop]
+    return [html.link(paden.bijlage(b["id"]), b["naam"]), html.formulier(paden.KOPPEL, "post", velden, attrs = {"class": "inline"})]
+wow
+
+such inbox_tabel much items, invoer, fout:
+    if len(items) == 0:
+        return html.el("p", "De inbox is leeg.")
+    such tabel = html.tabel(["Bestand", "Koppelen aan post"], [inbox_rij(b, invoer, fout) for b in items], bijschrift = "Te koppelen bijlagen")
+    return html.tabel_regio("Te koppelen bijlagen", tabel)
+wow
+
+such posten_datalist much opties:
+    return html.el("datalist", html.opties_van(opties, none), {"id": DATALIST_ID})
+wow
+
+such post_label much r:
+    return [r["post_id"], r["post_datum"], r["post_omschrijving"]].join(" ")
+wow
+
+such gekoppeld_tabel much rijen:
+    if len(rijen) == 0:
+        return none
+    such cellen = [[html.link(paden.bijlage(r["id"]), r["naam"]), html.link(paden.journaal_post(r["post_id"]), post_label(r))] for r in rijen]
+    return html.tabel_regio("Gekoppelde bijlagen", html.tabel(["Bestand", "Journaalpost"], cellen, bijschrift = "Gekoppelde bijlagen"))
+wow
+
+such scan_resultaat much res:
+    if res == none:
+        return none
+    such over = res["overgeslagen"]
+    such tekst = meldingen.aantal_geimporteerd(res["geimporteerd"])
+    if len(over) == 0:
+        return html.el("p", tekst)
+    such lijst = html.el("ul", [html.el("li", o["naam"] + ": " + o["reden"]) for o in over])
+    return [html.el("p", tekst + meldingen.en_overgeslagen(len(over))), lijst]
+wow
+
+such acties:
+    such scan = html.formulier(paden.INBOX_SCAN, "post", html.knop("Scan importmap"), attrs = {"class": "inline"})
+    return html.el("div", [html.link(paden.UPLOAD, UPLOAD_TITEL), " ", scan])
+wow
+
+# fout komt van scannen of koppelen; invoer houdt de gekozen bijlage en post vast.
+such inbox much model, scan = none, fout = none, invoer = {}:
+    such items = model["inbox"]
+    such inhoud = [
+        html.foutsamenvatting(fout) if fout != none else none,
+        html.el("h1", INBOX_TITEL),
+        scan_resultaat(scan),
+        acties(),
+        inbox_tabel(items, invoer, fout),
+        posten_datalist(model["post_opties"]) if len(items) > 0 else none,
+        gekoppeld_tabel(model["gekoppeld"]),
+    ]
+    return layout_v.pagina("Inbox", inhoud, paden.INBOX)
+wow
+wow

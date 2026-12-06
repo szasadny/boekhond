@@ -1,0 +1,58 @@
+so http
+so static
+so herkomst
+
+such zonder_body much req:
+    return req.get("method") == "HEAD"
+wow
+
+# Geen err.message: die kan requestdata bevatten.
+such log_crash much err, req:
+    bark "verzoekfout: {err.type} in {err.file}:{err.line} bij {req.get("method")} {req.get("path")}"
+wow
+
+many Afhandeling:
+    such init much router, ctx, hosts, static_prefix, static_map, interne_fout, fout_antwoord = none:
+        self.router = router
+        self.ctx = ctx
+        self.hosts = hosts
+        self.static_prefix = static_prefix
+        self.static_map = static_map
+        self.interne_fout = interne_fout
+        self.fout_antwoord = fout_antwoord
+    wow
+
+    # Gooit nooit: elke fout wordt een schone 500, zodat de verwerk-loop blijft draaien.
+    such verwerk much req:
+        pls
+            return http.bouw_response(self.antwoord(req), zonder_body(req))
+        oh no err!
+            return self.fout_response(err, req)
+    wow
+
+    such antwoord much req:
+        if req.has("afgewezen"):
+            return req["afgewezen"]
+        such reden = herkomst.weiger_reden(req, self.hosts)
+        if reden != none:
+            return http.tekst_response(403, reden)
+        such pad = req["path"]
+        if pad.starts_with(self.static_prefix):
+            return static.bedien(self.static_map, pad[len(self.static_prefix):], req["headers"])
+        req["ctx"] = self.ctx
+        return self.router.verwerk(req)
+    wow
+
+    such fout_response much err, req:
+        if self.fout_antwoord != none:
+            pls
+                such resp = self.fout_antwoord(err)
+                if resp != none:
+                    return http.bouw_response(resp, zonder_body(req))
+            oh no hookfout!
+                log_crash(hookfout, req)
+        log_crash(err, req)
+        return http.bouw_response(http.tekst_response(500, self.interne_fout), zonder_body(req))
+    wow
+wow
+wow

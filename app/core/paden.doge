@@ -1,4 +1,4 @@
-so strings
+so "../../lib/datum.doge"
 
 so HOME = "/"
 so HEALTH = "/health"
@@ -48,7 +48,7 @@ so OVERDRACHT_EXPORT = "/overdracht/export.json"
 so OVERDRACHT_IMPORT = "/overdracht/import"
 
 such vul much patroon, param, waarde:
-    return strings.replace(patroon, "\{" + param + "\}", str(waarde))
+    return patroon.replace("\{" + param + "\}", str(waarde))
 wow
 
 such journaal_post much id:
@@ -77,6 +77,10 @@ wow
 
 such met_tijdvak much pad, j, kw:
     return "{pad}?j={j}&kw={kw}"
+wow
+
+such met_tijdvak_van much pad, d:
+    return met_tijdvak(pad, datum.jaar(d), datum.kwartaal(d))
 wow
 
 such journaal_storno much id:

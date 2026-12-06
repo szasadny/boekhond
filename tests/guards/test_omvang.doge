@@ -5,7 +5,7 @@ so MAX_BRON = 300
 so MAX_TEST = 500
 so MAX_FUNCTIE = 40
 so MAX_REGEL = 160
-so CONSTANTE_PATROON = "^so[ \\t]+([A-Za-z_][A-Za-z0-9_]*)[ \\t]*="
+so CONSTANTE_PATROON = r"^so[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*="
 
 such code_tussen much code, start, eind:
     such n = 0
@@ -56,7 +56,7 @@ such volgorde_fouten much regels:
     if eerste == none:
         return uit
     for r in broncode.code_regels(regels):
-        if r[0] < eerste or not broncode.begint(r[1], "so "):
+        if r[0] < eerste or not r[1].starts_with("so "):
             continue
         such imp = hunt.groups(broncode.IMPORT_PATROON, r[1])
         such con = hunt.groups(CONSTANTE_PATROON, r[1])
@@ -93,12 +93,12 @@ such test_omvang:
         voeg_toe(aantallen, pad, bron_tellers(rs))
         voeg_toe(volgorde, pad, volgorde_fouten(rs))
     for pad in broncode.doge_tests():
-        such rs = broncode.regels(pad)
-        voeg_toe(aantallen, pad, bestand_tellers(rs, MAX_TEST))
-        voeg_toe(volgorde, pad, volgorde_fouten(rs))
+        such ts = broncode.regels(pad)
+        voeg_toe(aantallen, pad, bestand_tellers(ts, MAX_TEST))
+        voeg_toe(volgorde, pad, volgorde_fouten(ts))
     such delen = splits(broncode.baseline("omvang"))
     such fouten = broncode.ratchet_aantal("omvang", aantallen, delen[0]) + broncode.ratchet_set("omvang", volgorde, delen[1])
-    broncode.rapport(broncode.uniek(fouten))
+    broncode.rapport(list(set(fouten)))
 wow
 
 such test_omvang_bron_tellers:
@@ -113,7 +113,7 @@ such test_omvang_bron_tellers:
 wow
 
 such test_omvang_volgorde:
-    such rs = ["so strings", "so A = 1", "many M:", "    so binnen", "wow", "so B = [", "]", "so \"../x.doge\"", "so c", "such f:", "wow"]
+    such rs = ["so hunt", "so A = 1", "many M:", "    so binnen", "wow", "so B = [", "]", "so \"../x.doge\"", "so c", "such f:", "wow"]
     amaze volgorde_fouten(rs) == ["constante na functie B", "import na functie ../x.doge", "import na functie c"]
     amaze volgorde_fouten(["so A = 1", "such x = 2"]) == []
 wow

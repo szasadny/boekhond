@@ -1,0 +1,36 @@
+so "../app/views/layout_v.doge"
+so "../web/html.doge"
+
+such test_nav_markeert_alleen_de_actieve_sectie:
+    such n = str(layout_v.nav("/journaal"))
+    amaze ("<a href=\"/journaal\" class=\"actief\" aria-current=\"page\">Journaal</a>" in n)
+    amaze ("<a href=\"/mollie\">Inkomsten</a>" in n)
+    amaze len(n.split("aria-current")) == 2
+    amaze "aria-current" not in str(layout_v.nav(none))
+wow
+
+such test_pagina_chrome_sectie_en_klasse:
+    such p = str(layout_v.pagina("Rekeningen <x>", html.el("p", "hoi"), "/rekeningen", "breed"))
+    amaze ("<title>Rekeningen &lt;x&gt; · Boekhond</title>" in p)
+    amaze ("<a href=\"/rekeningen\" class=\"actief\" aria-current=\"page\">" in p)
+    amaze ("<main id=\"inhoud\" class=\"breed\">\n<p>hoi</p>\n</main>" in p)
+    amaze ("<link rel=\"stylesheet\" href=\"/static/style.css\">" in p)
+    amaze ("<script src=\"/static/js/boekhond.js\" defer></script>" in p)
+wow
+
+such test_kaal_zonder_nav_met_skip_doel:
+    such p = str(layout_v.kaal("Print", html.el("p", "x")))
+    amaze ("href=\"#inhoud\">Naar inhoud</a>\n<main id=\"inhoud\">\n<p>x</p>\n</main>" in p)
+    amaze "<nav>" not in p
+wow
+
+such test_foutpagina_titel_per_status_en_escaped_bericht:
+    such gevallen = [[400, "Ongeldige invoer"], [404, "Niet gevonden"], [409, "Niet mogelijk"], [502, "Externe dienst niet bereikbaar"]]
+    for g in gevallen:
+        such p = str(layout_v.foutpagina(g[0], "kapot <b>"))
+        amaze ("<title>{g[1]} · Boekhond</title>" in p), g[1]
+        amaze ("<h1>{g[1]}</h1>" in p), g[1]
+        amaze ("<p class=\"fout\">kapot &lt;b&gt;</p>" in p)
+        amaze ("<a href=\"/\">Naar het overzicht</a>" in p)
+wow
+wow

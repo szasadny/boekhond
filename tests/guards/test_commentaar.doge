@@ -1,25 +1,24 @@
 so hunt
-so strings
 so broncode
 
 so MAX_BLOK = 2
 so VERBODEN = [
-    ["Hard Rule \\d", "Hard Rule-citaat"],
+    [r"Hard Rule \d", "Hard Rule-citaat"],
     ["§", "§-citaat"],
-    ["doge#\\d", "upstream-issuenummer"],
-    ["#\\d\{2,}", "issuenummer"],
-    ["[Pp]hase \\d", "fasenummer"],
-    ["[Ff]ase \\d", "fasenummer"],
+    [r"doge#\d", "upstream-issuenummer"],
+    [r"#\d{2,}", "issuenummer"],
+    [r"[Pp]hase \d", "fasenummer"],
+    [r"[Ff]ase \d", "fasenummer"],
     ["voorheen", "wijzigingsverhaal"],
     ["vroeger", "wijzigingsverhaal"],
     ["TODO", "TODO"],
     ["FIXME", "FIXME"],
 ]
 so BANNER_ALLEEN = "^[-=#*~]+$"
-so BANNER_HERHAALD = "-\{4,}|=\{4,}|#\{4,}|\\*\{4,}|~\{4,}"
+so BANNER_HERHAALD = r"-{4,}|={4,}|#{4,}|\*{4,}|~{4,}"
 
 such inhoud_fouten much t, prefix:
-    such tekst = strings.trim(t[len(prefix):])
+    such tekst = t[len(prefix):].trim()
     such uit = []
     for v in VERBODEN:
         if hunt.test(v[0], tekst):
@@ -48,8 +47,8 @@ such staart_commentaren much regels:
     such uit = []
     for tekst in regels:
         such code = broncode.zonder_commentaar(tekst)
-        if len(code) < len(tekst) and strings.trim(code) != "":
-            uit.append(strings.trim(tekst[len(code):]))
+        if len(code) < len(tekst) and code.trim() != "":
+            uit.append(tekst[len(code):].trim())
     return uit
 wow
 
@@ -66,7 +65,7 @@ wow
 such djs_bestanden:
     such uit = []
     for pad in broncode.bestanden():
-        if broncode.begint(pad, "static/djs/") and broncode.eindigt(pad, ".djs"):
+        if pad.starts_with("static/djs/") and pad.ends_with(".djs"):
             uit.append(pad)
     return uit
 wow
@@ -85,7 +84,7 @@ wow
 such test_commentaar_regels:
     amaze commentaar_fouten(["# een", "# twee", "x = 1", "# drie"], "#") == []
     such f = commentaar_fouten(["# a", "# a", "# b"], "#")
-    amaze len(f) == 2 and strings.contains(f[0], "blok van 3") and strings.contains(f[1], "dubbele")
+    amaze len(f) == 2 and "blok van 3" in f[0] and "dubbele" in f[1]
     amaze len(commentaar_fouten(["shh een", "shh twee", "  shh drie"], "shh")) == 1
 wow
 

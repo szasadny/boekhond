@@ -1,6 +1,7 @@
-so strings
 so "../app/services/rekeningen.doge"
 so "../app/handlers/rekeningen_h.doge"
+so "../app/services/btw.doge"
+so "../lib/fouten.doge"
 so fixtures
 
 such test_seed_idempotent:
@@ -88,9 +89,11 @@ such test_toevoegen_handler_fout_geeft_400_en_houdt_invoer:
     such resp = rekeningen_h.toevoegen(req)
     amaze resp["status"] == 400
     such body = str(resp["body"])
-    amaze strings.contains(body, "rekeningnummer mag alleen cijfers bevatten")
-    amaze strings.contains(body, "value=\"49/00\"")
-    amaze strings.contains(body, "value=\"Reiskosten\"")
+    amaze ("rekeningnummer mag alleen cijfers bevatten" in body)
+    amaze ("value=\"49/00\"" in body)
+    amaze ("value=\"Reiskosten\"" in body)
+    amaze ("name=\"nummer\" type=\"text\" value=\"49/00\" aria-invalid=\"true\"" in body)
+    amaze ("<a href=\"#veld-nummer\">rekeningnummer mag alleen cijfers bevatten</a>" in body)
     amaze len(rekeningen.alle(s)) == len(rekeningen.STANDAARD)
     fixtures.schoon("rekeningen")
 wow
@@ -100,6 +103,9 @@ such test_deactiveer_handler_vraagt_bevestiging:
     such req = fixtures.req(s, "POST", "/rekeningen/4200/deactiveer", {"params": {"nummer": "4200"}})
     such resp = rekeningen_h.deactiveer(req)
     amaze resp["status"] == 200
+    amaze ("<h1>Rekening deactiveren</h1>" in resp["body"])
+    amaze ("name=\"bevestig\" value=\"ja\"" in resp["body"])
+    amaze "<dialog" not in resp["body"]
     amaze rekeningen.zoek(rekeningen.alle(s), "4200")["actief"] == true
     req["body"] = "bevestig=ja"
     amaze rekeningen_h.deactiveer(req)["status"] == 303
@@ -109,11 +115,16 @@ such test_deactiveer_handler_vraagt_bevestiging:
     fixtures.schoon("rekeningen")
 wow
 
-such test_rij_systeemrekening_zonder_deactiveerknop:
-    such bank = rekeningen.zoek(rekeningen.STANDAARD, "1100")
-    amaze not strings.contains(rekeningen_h.rij(bank), "deactiveer")
-    such kantoor = rekeningen.zoek(rekeningen.STANDAARD, "4200")
-    amaze strings.contains(rekeningen_h.rij(kantoor), "deactiveer")
+such test_systeemrekening_deactiveren_geeft_409_op_de_lijst:
+    such s = fixtures.verse_store("rekeningen")
+    such req = fixtures.req(s, "POST", "/rekeningen/1100/deactiveer", {"params": {"nummer": "1100"}, "body": "bevestig=ja"})
+    such resp = rekeningen_h.deactiveer(req)
+    amaze resp["status"] == 409
+    amaze ("<p class=\"fout\">rekening 1100 kan niet gedeactiveerd worden: de app boekt hier zelf op</p>" in resp["body"])
+    amaze ("<caption>Rekeningschema</caption>" in resp["body"])
+    amaze "formulierfout" not in resp["body"]
+    amaze rekeningen.zoek(rekeningen.alle(s), "1100")["actief"]
+    fixtures.schoon("rekeningen")
 wow
 
 such test_voeg_toe_laat_invoer_ongemoeid:
@@ -126,11 +137,56 @@ such test_voeg_toe_laat_invoer_ongemoeid:
     fixtures.schoon("rekeningen")
 wow
 
-such test_type_opties_volgen_types:
-    such opties = rekeningen_h.type_opties()
+such test_overzicht_type_opties_volgen_types:
+    such opties = rekeningen.overzicht(fixtures.kale_store("rekeningen"))["type_opties"]
     amaze len(opties) == len(rekeningen.TYPES)
     for i in range(len(opties)):
         amaze opties[i] == [rekeningen.TYPES[i], rekeningen.TYPES[i]]
+    fixtures.schoon("rekeningen")
+wow
+
+such test_overzicht_rijen:
+    such s = fixtures.verse_store("rekeningen")
+    rekeningen.deactiveer(s, "4300")
+    such m = rekeningen.overzicht(s)
+    amaze len(m["rijen"]) == len(rekeningen.STANDAARD)
+    such per = {}
+    for r in m["rijen"]:
+        per[r["nummer"]] = r
+    amaze per["4200"] == {"nummer": "4200", "naam": "Kantoorkosten", "type": "kosten", "btw": btw.label(btw.VOORBELASTING_HOOG), "actief": true, "systeem": false}
+    amaze per["1100"]["systeem"] and per["1100"]["btw"] == ""
+    amaze not per["4300"]["actief"]
+    amaze m["standaard_type"] == rekeningen.TYPE_KOSTEN
+    amaze m["btw_opties"] == btw.opties("alle") and m["legenda"] == btw.legenda("alle")
+    fixtures.schoon("rekeningen")
+wow
+
+such test_kosten_opties_alleen_actieve_kostenrekeningen:
+    such s = fixtures.verse_store("rekeningen")
+    rekeningen.deactiveer(s, "4300")
+    such met = rekeningen.kosten_opties(s)
+    amaze [o[0] for o in met] == ["4000", "4100", "4200", "4400", "4500", "8900"]
+    amaze met[2] == ["4200", "4200 Kantoorkosten (standaard: {btw.label(btw.VOORBELASTING_HOOG)})"]
+    amaze met[5] == ["8900", "8900 Afrondingsverschillen"]
+    fixtures.schoon("rekeningen")
+wow
+
+such test_voeg_toe_fout_noemt_het_veld:
+    such gevallen = [
+        [{"nummer": "", "naam": "X", "type": "kosten", "btw_code": none}, "nummer"],
+        [{"nummer": "4a", "naam": "X", "type": "kosten", "btw_code": none}, "nummer"],
+        [{"nummer": "4700", "naam": "", "type": "kosten", "btw_code": none}, "naam"],
+        [{"nummer": "4700", "naam": "X", "type": "raar", "btw_code": none}, "type"],
+        [{"nummer": "1100", "naam": "X", "type": "kosten", "btw_code": none}, "nummer"],
+    ]
+    for g in gevallen:
+        such s = fixtures.verse_store("rekeningen")
+        such voeg:
+            rekeningen.voeg_toe(s, g[0])
+        wow
+        such err = fixtures.vang(voeg)
+        amaze isa(err, fouten.Fout) and err.veld == g[1], g[1]
+    fixtures.schoon("rekeningen")
 wow
 
 such test_per_nummer:
@@ -170,7 +226,10 @@ such test_handler_onbekende_rekening_geeft_404:
     such req = fixtures.req(s, "POST", "/rekeningen/9999/deactiveer", {"params": {"nummer": "9999"}, "body": "bevestig=ja"})
     amaze rekeningen_h.deactiveer(req)["status"] == 404
     amaze rekeningen_h.activeer(req)["status"] == 404
-    amaze rekeningen_h.deactiveer_bevestig(req)["status"] == 404
+    req["body"] = ""
+    such bevestig = fixtures.bedien(rekeningen_h.deactiveer, req)
+    amaze bevestig["status"] == 404
+    amaze ("<p class=\"fout\">onbekende rekening</p>" in bevestig["body"])
     fixtures.schoon("rekeningen")
 wow
 wow

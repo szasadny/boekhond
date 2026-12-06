@@ -1,7 +1,5 @@
 so fetch
 so hunt
-so nerd
-so strings
 so broncode
 
 so STDLIB = ["nerd", "strings", "hunt", "fetch", "env", "howl", "crypto", "pack", "json", "dson", "nap", "roll", "chase"]
@@ -18,7 +16,8 @@ so LAGEN = [
 ]
 so TOEGESTAAN = {
     "routes": ["app/handlers/", "web/router.doge", "app/core/", "lib/"],
-    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/services/", "app/views/", "app/core/", "lib/"],
+    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/handlers/antwoord_h.doge", "app/handlers/activering_h.doge",
+        "app/services/", "app/views/", "app/core/", "lib/"],
     "views": ["web/html.doge", "app/core/", "lib/", "app/views/"],
     "services": ["app/store/collectie.doge", "app/core/", "lib/", "app/services/"],
     "store": ["app/store/", "app/core/", "lib/"],
@@ -35,7 +34,7 @@ such laag much pad:
     if pad == "app/routes.doge":
         return "routes"
     for l in LAGEN:
-        if broncode.begint(pad, l[0]):
+        if pad.starts_with(l[0]):
             return l[1]
     return none
 wow
@@ -43,10 +42,10 @@ wow
 such mag much l, doel:
     if doel == "main.doge":
         return false
-    if broncode.begint(doel, "stdlib:") or l == "main" or l == "tests":
+    if doel.starts_with("stdlib:") or l == "main" or l == "tests":
         return true
     for p in TOEGESTAAN[l]:
-        if doel == p or (broncode.eindigt(p, "/") and broncode.begint(doel, p)):
+        if doel == p or (p.ends_with("/") and doel.starts_with(p)):
             return true
     return false
 wow
@@ -70,7 +69,7 @@ wow
 
 such tarjan much graaf:
     such st = {"teller": 0, "idx": {}, "low": {}, "stapel": [], "op": {}, "sccs": []}
-    for v in broncode.gesorteerd(graaf.keys()):
+    for v in sorted(graaf.keys()):
         if not st["idx"].has(v):
             verbind(v, graaf, st)
     return st["sccs"]
@@ -87,18 +86,18 @@ such verbind much v, graaf, st:
             continue
         if not st["idx"].has(w):
             verbind(w, graaf, st)
-            st["low"][v] = nerd.min(st["low"][v], st["low"][w])
+            st["low"][v] = min([st["low"][v], st["low"][w]])
         elif st["op"][w]:
-            st["low"][v] = nerd.min(st["low"][v], st["idx"][w])
+            st["low"][v] = min([st["low"][v], st["idx"][w]])
     if st["low"][v] != st["idx"][v]:
         return none
     such scc = []
-    such w = none
-    while w != v:
-        w = st["stapel"].pop()
-        st["op"][w] = false
-        scc.append(w)
-    st["sccs"].append(broncode.gesorteerd(scc))
+    such top = none
+    while top != v:
+        top = st["stapel"].pop()
+        st["op"][top] = false
+        scc.append(top)
+    st["sccs"].append(sorted(scc))
 wow
 
 # Alleen bronbestanden: tests mogen alles importeren en vormen geen cyclus met de app.
@@ -108,7 +107,7 @@ such cyclus_fouten much graaf, gevonden:
         if laag(pad) != "tests":
             bron[pad] = graaf[pad]
     for scc in tarjan(bron):
-        such entry = "cyclus " + strings.join(scc, ",")
+        such entry = "cyclus " + scc.join(",")
         such cyclus = len(scc) > 1 or bron[scc[0]].contains(scc[0])
         if cyclus and not ALLOWED_CYCLES.contains(entry):
             voeg_toe(gevonden, scc[0], entry)
@@ -122,23 +121,23 @@ such basename_fouten much paden, gevonden:
             per[b] = []
         per[b].append(pad)
     for pad in paden:
-        such b = fetch.basename(pad)
-        such stam = b[0:len(b) - 5]
+        such basis = fetch.basename(pad)
+        such stam = basis[0:len(basis) - 5]
         if STDLIB.contains(stam):
             voeg_toe(gevonden, pad, "basename stdlib " + stam)
-        for ander in per[b]:
+        for ander in per[basis]:
             if ander != pad:
                 voeg_toe(gevonden, pad, "basename ook in " + ander)
 wow
 
 such suffix_fouten much paden, gevonden:
     for pad in paden:
-        such h = broncode.eindigt(pad, "_h.doge")
-        such v = broncode.eindigt(pad, "_v.doge")
-        if broncode.begint(pad, "app/handlers/"):
+        such h = pad.ends_with("_h.doge")
+        such v = pad.ends_with("_v.doge")
+        if pad.starts_with("app/handlers/"):
             if not h:
                 voeg_toe(gevonden, pad, "suffix ontbreekt")
-        elif broncode.begint(pad, "app/views/"):
+        elif pad.starts_with("app/views/"):
             if not v:
                 voeg_toe(gevonden, pad, "suffix ontbreekt")
         elif h or v:
@@ -146,26 +145,26 @@ such suffix_fouten much paden, gevonden:
 wow
 
 such module_naam much doel:
-    if broncode.begint(doel, "stdlib:"):
+    if doel.starts_with("stdlib:"):
         return doel[7:]
     such b = fetch.basename(doel)
     return b[0:len(b) - 5]
 wow
 
 such locals_van much code:
-    if not strings.contains(code, "such "):
+    if "such " not in code:
         return []
-    such g = hunt.groups(PARAMS_PATROON, code) if broncode.eindigt(code, ":") else none
-    if g == none and strings.contains(code, "="):
+    such g = hunt.groups(PARAMS_PATROON, code) if code.ends_with(":") else none
+    if g == none and "=" in code:
         g = hunt.groups(DECLARATIE_PATROON, code)
     if g == none:
         return []
     such uit = []
-    for deel in strings.split(g[1], ","):
-        such t = strings.trim(deel)
-        if broncode.begint(t, "many "):
-            t = strings.trim(t[5:])
-        uit.append(strings.trim(strings.split(t, "=")[0]))
+    for deel in g[1].split(","):
+        such t = deel.trim()
+        if t.starts_with("many "):
+            t = t[5:].trim()
+        uit.append(t.split("=")[0].trim())
     return uit
 wow
 
@@ -179,20 +178,10 @@ such schaduw_fouten much pad, regels, doelen, gevonden:
                 voeg_toe(gevonden, pad, "schaduw " + naam)
 wow
 
-# Onder doge test botsen geneste functies met dezelfde naam binnen een bestand: de laatste wint, captures worden none.
-such geneste_fouten much pad, regels, gevonden:
-    such top = []
-    such genest = []
-    for f in broncode.functies_van(regels):
-        if f["soort"] == "such" and f["top"]:
-            top.append(f["naam"])
-        elif f["soort"] == "such" and f["klasse"] == none:
-            genest.append(f["naam"])
-    such gezien = []
-    for naam in genest:
-        if top.contains(naam) or gezien.contains(naam):
-            voeg_toe(gevonden, pad, "dubbele geneste functie " + naam)
-        gezien.append(naam)
+# Een alias maakt de stam onvindbaar voor de guards die op modulenaam zoeken.
+such alias_fouten much pad, regels, gevonden:
+    for naam in broncode.aliassen_van(regels):
+        voeg_toe(gevonden, pad, "alias " + naam)
 wow
 
 such test_lagen:
@@ -207,8 +196,46 @@ such test_lagen:
     for pad in graaf.keys():
         such rs = broncode.regels(pad)
         schaduw_fouten(pad, rs, graaf[pad], gevonden)
-        geneste_fouten(pad, rs, gevonden)
+        alias_fouten(pad, rs, gevonden)
     broncode.rapport(broncode.ratchet_set("lagen", gevonden))
+wow
+
+such test_lagen_gedeelde_handler_helpers:
+    amaze mag("handlers", "app/handlers/invoer_h.doge")
+    amaze mag("handlers", "app/handlers/antwoord_h.doge")
+    amaze not mag("handlers", "app/handlers/journaal_h.doge")
+    amaze mag("main", "app/handlers/antwoord_h.doge")
+    amaze not mag("web", "app/handlers/antwoord_h.doge")
+wow
+
+such test_lagen_activering_h_alleen_voor_handlers:
+    amaze mag("handlers", "app/handlers/activering_h.doge")
+    for l in ["views", "services", "web", "lib"]:
+        amaze not mag(l, "app/handlers/activering_h.doge"), l
+wow
+
+such test_lagen_views:
+    for doel in ["web/html.doge", "app/core/paden.doge", "lib/geld.doge", "app/views/layout_v.doge", "stdlib:hunt"]:
+        amaze mag("views", doel), doel
+    for doel in ["app/services/rekeningen.doge", "app/store/store.doge", "app/store/collectie.doge", "web/forms.doge", "web/http.doge", "app/handlers/invoer_h.doge"]:
+        amaze not mag("views", doel), doel
+    amaze mag("handlers", "app/views/rekeningen_v.doge")
+    amaze not mag("services", "app/views/rekeningen_v.doge")
+    such gevonden = {}
+    suffix_fouten(["app/views/layout_v.doge", "app/views/kaal.doge", "tests/test_x_v.doge", "app/services/x_v.doge", "app/handlers/x_v.doge"], gevonden)
+    amaze gevonden == {
+        "app/views/kaal.doge": ["suffix ontbreekt"],
+        "tests/test_x_v.doge": ["suffix verboden"],
+        "app/services/x_v.doge": ["suffix verboden"],
+        "app/handlers/x_v.doge": ["suffix ontbreekt"],
+    }
+wow
+
+such test_lagen_alias:
+    such gevonden = {}
+    alias_fouten("lib/x.doge", ["so nerd aka n", "so \"../web/html.doge\" aka h", "so fetch"], gevonden)
+    alias_fouten("tests/test_x.doge", ["so nerd aka n"], gevonden)
+    amaze gevonden == {"lib/x.doge": ["alias n", "alias h"], "tests/test_x.doge": ["alias n"]}
 wow
 
 wow

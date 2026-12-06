@@ -1,5 +1,3 @@
-so strings
-so "../app/handlers/weergave.doge"
 so "../app/handlers/dashboard_h.doge"
 so "../app/services/dashboard.doge"
 so "../app/services/journaal.doge"
@@ -12,15 +10,6 @@ so voorbeeld_bijlagen
 
 such pdf_bijlage much s:
     return bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("f.pdf", voorbeeld_bijlagen.pdf()), "upload")
-wow
-
-such test_openstaand_banner_termijn:
-    such laat = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 1, "deadline": "2026-04-30", "te_laat": true}])
-    amaze strings.contains(laat, "<p class=\"banner te-laat\">")
-    amaze strings.contains(laat, weergave.termijn_markering(true))
-    such optijd = dashboard_h.openstaand_banner([{"jaar": 2026, "kwartaal": 2, "deadline": "2026-07-31", "te_laat": false}])
-    amaze strings.contains(optijd, "<p class=\"banner\">")
-    amaze not strings.contains(optijd, "Termijn verstreken.")
 wow
 
 # Op datum, nieuwste eerst; gelijke datum: laatst ingevoegd eerst.
@@ -74,9 +63,9 @@ such test_overzicht_inbox_telt_als_inbox:
     journaal.koppel_bijlage(s, post["id"], half["id"])
     such m = dashboard.overzicht(s, "2026-08-15")
     amaze m["inbox"] == 1
-    amaze m["inbox"] == len(koppeling.inbox(s))
+    amaze m["inbox"] == koppeling.aantal_inbox(s, journaal.alle(s))
     such html = dashboard_h.pagina(fixtures.get(s, "/"))["body"]
-    amaze strings.contains(html, ">Inbox (1)</a>")
+    amaze (">Inbox (1)</a>" in html)
     fixtures.schoon("dashboard")
 wow
 

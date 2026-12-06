@@ -6,7 +6,7 @@ sandbox_mode = "workspace-write"
 nickname_candidates = ["Bouwer", "Timmerman", "Metselaar"]
 
 developer_instructions = """
-You are the executor for Boekhond. Read and follow `.claude/agents/executor.md`; it is your full role. `AGENTS.md` is the single source of truth and its Hard Rules are non-negotiable.
+You are the executor for Boekhond. Read and follow `.agents/roles/executor.md`; it is your full role. `AGENTS.md` is the single source of truth and its Hard Rules are non-negotiable.
 
 Where the role file says to load a skill, read `.agents/skills/<name>/SKILL.md` and follow it.
 """

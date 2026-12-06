@@ -1,0 +1,77 @@
+so "../app/views/mollie_v.doge"
+so "../lib/fouten.doge"
+so "../app/core/meldingen.doge"
+
+such model much kan_syncen = true, laatste = none, afgehandeld = []:
+    such posten = [
+        {"datum": "2026-07-01", "omschrijving": "SaaS <abonnement>", "bedrag": dec("12.10"), "payment_id": "tr_1"},
+        {"datum": "2026-07-02", "omschrijving": "Refund re_1", "bedrag": dec("-12.10"), "payment_id": "tr_1"},
+    ]
+    return {"posten": posten, "laatste_sync": laatste, "afgehandeld": afgehandeld, "kan_syncen": kan_syncen}
+wow
+
+such resultaat:
+    such regels = [["verschoven", "Eigen tijdvak al ingediend: tr_2."], ["geweigerd", "Niet geboekt, bedrag niet in EUR: tr_<x> (USD 1.00)."]]
+    return {"geboekt": 2, "geweigerd": 1, "meldingen": regels, "geweigerd_items": [{"soort": "mollie-payment", "id": "tr_<x>", "bedrag": "USD 1.00"}]}
+wow
+
+such test_posten_tabel_met_caption_en_rechts_uitgelijnd_bedrag:
+    such p = str(mollie_v.pagina(model()))
+    amaze ("<h1>Inkomsten</h1><p>Nog niet gesynct.</p>" in p)
+    amaze ("<a href=\"/mollie\" class=\"actief\" aria-current=\"page\">" in p)
+    amaze ("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Geboekte Mollie-posten\"><table>\n<caption>Geboekte Mollie-posten</caption>" in p)
+    amaze ("<th scope=\"col\" class=\"num\">Bedrag</th>" in p)
+    amaze ("<td>SaaS &lt;abonnement&gt;</td><td class=\"num\">12,10</td><td>tr_1</td>" in p)
+    amaze ("<td>Refund re_1</td><td class=\"num\">-12,10</td><td>tr_1</td>" in p)
+    amaze "Met de hand afgehandeld" not in p
+wow
+
+such test_laatste_sync_en_afgehandeld_tabel:
+    such p = str(mollie_v.pagina(model(laatste = "2026-07-03", afgehandeld = [{"soort": "mollie-payment", "id": "tr_u", "datum": "2026-07-04"}])))
+    amaze ("<p>Laatste Mollie-sync: 2026-07-03.</p>" in p)
+    amaze ("<h2>Met de hand afgehandeld</h2>" in p)
+    amaze ("<caption>Met de hand afgehandeld</caption>" in p)
+    amaze ("<td>2026-07-04</td><td>mollie-payment</td><td>tr_u</td>" in p)
+wow
+
+such test_syncknop_alleen_met_key:
+    such met = str(mollie_v.pagina(model()))
+    amaze ("<form action=\"/mollie/sync\" method=\"post\">\n<button type=\"submit\">Sync nu</button>" in met)
+    such zonder = str(mollie_v.pagina(model(kan_syncen = false)))
+    amaze "/mollie/sync" not in zonder
+    amaze ("<p class=\"fout\">{meldingen.GEEN_MOLLIE_KEY}</p>" in zonder)
+wow
+
+such test_syncfout_in_formulier_of_als_banner:
+    such fout = fouten.ExternFout("Mollie is <niet> bereikbaar")
+    such met = str(mollie_v.pagina(model(), syncfout = fout))
+    amaze ("<form action=\"/mollie/sync\" method=\"post\">\n<p id=\"formulierfout\" class=\"fout\" role=\"alert\">Mollie is &lt;niet&gt; bereikbaar</p>" in met)
+    such zonder = str(mollie_v.pagina(model(kan_syncen = false), syncfout = fouten.Conflict("geen key")))
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">geen key</p><h1>Inkomsten</h1>" in zonder)
+wow
+
+such test_mislukte_sync_zonder_key_meldt_een_keer:
+    such fout = fouten.Conflict(meldingen.GEEN_MOLLIE_KEY)
+    such p = str(mollie_v.pagina(model(kan_syncen = false), syncfout = fout))
+    amaze len(p.split(meldingen.GEEN_MOLLIE_KEY)) == 2
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">{meldingen.GEEN_MOLLIE_KEY}</p><h1>Inkomsten</h1>" in p)
+wow
+
+such test_syncresultaat_met_afhandelformulieren:
+    such p = str(mollie_v.pagina(model(), res = resultaat()))
+    amaze ("<main id=\"inhoud\">\n<p>2 posten geboekt, 1 geweigerd.</p><p class=\"fout\">Eigen tijdvak al ingediend: tr_2.</p>" in p)
+    amaze ("<p class=\"fout\">Niet geboekt, bedrag niet in EUR: tr_&lt;x&gt; (USD 1.00).</p><p>Boek een geweigerd item" in p)
+    amaze ("<li><form action=\"/mollie/afgehandeld\" method=\"post\">" in p)
+    amaze ("<input type=\"hidden\" name=\"soort\" value=\"mollie-payment\"><input type=\"hidden\" name=\"id\" value=\"tr_&lt;x&gt;\">" in p)
+    amaze ("tr_&lt;x&gt; (USD 1.00) <button type=\"submit\">Markeer als afgehandeld<span class=\"visually-hidden\"> tr_&lt;x&gt;</span></button>" in p)
+    amaze "tr_<x>" not in p
+wow
+
+such test_gemarkeerd_en_actiefout:
+    such ok = str(mollie_v.pagina(model(), gemarkeerd = "tr_u"))
+    amaze ("<main id=\"inhoud\">\n<p>tr_u is als afgehandeld gemarkeerd.</p><h1>" in ok)
+    such fout = str(mollie_v.pagina(model(), actiefout = fouten.Ongeldig("ongeldig <id>")))
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">ongeldig &lt;id&gt;</p><h1>" in fout)
+    amaze "formulierfout" not in fout
+wow
+wow

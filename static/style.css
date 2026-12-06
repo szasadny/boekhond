@@ -327,7 +327,7 @@
         text-decoration: underline var(--accent-tekst);
     }
 
-    /* Actieve sectie (server-gezet via weergave.SECTIE, geen JS). */
+    /* Actieve sectie (server-gezet via layout_v.pagina, geen JS). */
     header nav a.actief {
         color: var(--tekst);
         font-weight: 600;
@@ -527,6 +527,75 @@
 
     details.legenda table {
         margin-block-start: 0.5rem;
+    }
+
+    .zijpaneel {
+        padding: 0.85rem 1rem;
+        background: var(--bg);
+        border: 1px solid var(--rand);
+        border-radius: var(--radius);
+    }
+
+    caption {
+        caption-side: top;
+        padding: 0 0 0.4rem;
+        text-align: start;
+        font-weight: 600;
+    }
+
+    /* Foutsamenvatting van html.formulier; het veld met de fout draagt aria-invalid. */
+    #formulierfout {
+        margin: 0 0 var(--ruimte);
+        padding: 0.6rem 0.85rem;
+        background: var(--fout-zacht);
+        border: 1px solid var(--fout);
+        border-inline-start-width: 4px;
+        border-radius: var(--radius);
+    }
+
+    #formulierfout a {
+        color: var(--fout);
+    }
+
+    [aria-invalid="true"] {
+        border: 2px solid var(--fout);
+    }
+
+    dialog {
+        max-inline-size: min(32rem, calc(100% - 2 * var(--ruimte)));
+        padding: calc(var(--ruimte) * 1.25);
+        color: var(--tekst);
+        background: var(--bg);
+        border: 1px solid var(--rand);
+        border-radius: var(--radius);
+        box-shadow: 0 8px 24px var(--schaduw);
+    }
+
+    dialog h1 {
+        margin-block-start: 0;
+        font-size: 1.25rem;
+    }
+
+    dialog form {
+        display: inline-block;
+        margin: 0 0.5rem 0 0;
+    }
+
+    dialog > button[command="close"] {
+        color: var(--tekst);
+        background: var(--bg-zacht);
+        border-color: var(--rand-sterk);
+    }
+
+    /* Zonder beide regels scrollt de pagina achter de modal mee. */
+    dialog:modal {
+        overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+        overflow: hidden;
+        overscroll-behavior: contain;
+        background: rgb(0 0 0 / 0.45);
     }
 
     /* Progressive enhancement (static/js/boekhond.js): zonder JS worden deze classes nooit gezet. */

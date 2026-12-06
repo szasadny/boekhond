@@ -1,0 +1,77 @@
+so "../app/views/rekeningen_v.doge"
+so "../lib/fouten.doge"
+
+such model:
+    such rijen = [
+        {"nummer": "1100", "naam": "Bank", "type": "activa", "btw": "", "actief": true, "systeem": true},
+        {"nummer": "4200", "naam": "Kantoor <kosten>", "type": "kosten", "btw": "Voorbelasting 21%", "actief": true, "systeem": false},
+        {"nummer": "4300", "naam": "Verzekeringen", "type": "kosten", "btw": "", "actief": false, "systeem": false},
+    ]
+    such legenda = [{"code": "c", "label": "Voorbelasting 21%", "uitleg": "Rubriek 5b."}]
+    such types = [["activa", "activa"], ["kosten", "kosten"]]
+    return {"rijen": rijen, "type_opties": types, "standaard_type": "kosten", "btw_opties": [["c", "Voorbelasting 21%"]], "legenda": legenda}
+wow
+
+such test_lijst_tabel_met_caption_en_koppen:
+    such p = str(rekeningen_v.pagina(model()))
+    amaze ("<h1>Rekeningen</h1>" in p)
+    amaze ("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Rekeningschema\"><table>\n<caption>Rekeningschema</caption>" in p)
+    for kop in ["Nummer", "Naam", "Type", "Btw-code", "Actie"]:
+        amaze ("<th scope=\"col\">{kop}</th>" in p), kop
+    amaze ("<td>Kantoor &lt;kosten&gt;</td>" in p)
+    amaze ("<a href=\"/rekeningen\" class=\"actief\" aria-current=\"page\">" in p)
+wow
+
+such test_actieve_rekening_opent_bevestigdialoog:
+    such p = str(rekeningen_v.pagina(model()))
+    amaze ("<button type=\"button\" commandfor=\"deactiveer-4200\" command=\"show-modal\">Deactiveren<span class=\"visually-hidden\"> rekening 4200</span>" in p)
+    amaze ("<dialog id=\"deactiveer-4200\" aria-labelledby=\"deactiveer-4200-titel\">" in p)
+    amaze ("<p>Rekening 4200 Kantoor &lt;kosten&gt; deactiveren?" in p)
+    amaze ("<form action=\"/rekeningen/4200/deactiveer\" method=\"post\">\n<input type=\"hidden\" name=\"bevestig\" value=\"ja\">" in p)
+wow
+
+such test_systeem_en_inactieve_rekening_zonder_dialoog:
+    such p = str(rekeningen_v.pagina(model()))
+    amaze ("<td>systeemrekening</td>" in p)
+    amaze "deactiveer-1100" not in p
+    amaze "deactiveer-4300" not in p
+    amaze ("<td>inactief <form action=\"/rekeningen/4300/activeer\" method=\"post\" class=\"inline\">" in p)
+    amaze ("Activeren<span class=\"visually-hidden\"> rekening 4300</span></button>" in p)
+    amaze len(p.split("<dialog ")) == 2
+wow
+
+such test_toevoegformulier_labels_en_standaardtype:
+    such p = str(rekeningen_v.pagina(model()))
+    amaze ("<h2>Nieuwe rekening</h2><form action=\"/rekeningen\" method=\"post\">" in p)
+    amaze ("<label for=\"veld-nummer\">Nummer<input id=\"veld-nummer\" name=\"nummer\" type=\"text\" value=\"\" required" in p)
+    amaze ("<label for=\"veld-naam\">Naam<input" in p)
+    amaze ("<option value=\"kosten\" selected>kosten</option>" in p)
+    amaze ("<label for=\"veld-btw_code\">Btw-code<select id=\"veld-btw_code\" name=\"btw_code\"><option value=\"\" selected>(geen)</option>" in p)
+    amaze "formulierfout" not in p
+    amaze ("<details class=\"legenda\">" in p)
+wow
+
+such test_formulierfout_markeert_veld_en_houdt_invoer:
+    such fout = fouten.Ongeldig("rekeningnaam is verplicht", "naam")
+    such p = str(rekeningen_v.pagina(model(), {"nummer": "4600", "naam": "", "type": "activa", "btw_code": "c"}, fout))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-naam\">rekeningnaam is verplicht</a></p>" in p)
+    amaze ("name=\"naam\" type=\"text\" value=\"\" aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
+    amaze ("name=\"nummer\" type=\"text\" value=\"4600\" required" in p)
+    amaze ("<option value=\"activa\" selected>" in p)
+    amaze ("<option value=\"c\" selected>" in p)
+wow
+
+such test_actiefout_als_banner_boven_de_lijst:
+    such p = str(rekeningen_v.pagina(model(), actiefout = fouten.Conflict("niet <nu>")))
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">niet &lt;nu&gt;</p><h1>Rekeningen</h1>" in p)
+    amaze "formulierfout" not in p
+wow
+
+such test_bevestig_pagina_zonder_js:
+    such p = str(rekeningen_v.bevestig_pagina({"nummer": "4200", "naam": "Kantoor", "type": "kosten", "btw_code": none, "actief": true}))
+    amaze ("<title>Rekening deactiveren · Boekhond</title>" in p)
+    amaze ("<button type=\"submit\">Rekening 4200 deactiveren</button>" in p)
+    amaze ("<a href=\"/rekeningen\">Annuleren</a>" in p)
+    amaze "<dialog" not in p
+wow
+wow

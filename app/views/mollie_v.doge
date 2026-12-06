@@ -1,0 +1,82 @@
+so "../../web/html.doge"
+so "../../lib/geld.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so TITEL = "Inkomsten"
+so KOPPEN = ["Datum", "Omschrijving", "Bedrag", "Payment"]
+so POSTEN_BIJSCHRIFT = "Geboekte Mollie-posten"
+so AFGEHANDELD_KOPPEN = ["Gemarkeerd op", "Soort", "Mollie-id"]
+so AFGEHANDELD_KOP = "Met de hand afgehandeld"
+so AFHANDEL_KNOP = "Markeer als afgehandeld"
+
+such sync_regel much laatste:
+    return "Nog niet gesynct." if laatste == none else "Laatste Mollie-sync: {laatste}."
+wow
+
+such posten_tabel much posten:
+    such rijen = [[p["datum"], p["omschrijving"], geld.formatteer(p["bedrag"]), p["payment_id"]] for p in posten]
+    return html.tabel_regio(POSTEN_BIJSCHRIFT, html.tabel(KOPPEN, rijen, [2], bijschrift = POSTEN_BIJSCHRIFT))
+wow
+
+such afgehandeld_deel much lijst:
+    if len(lijst) == 0:
+        return none
+    such tabel = html.tabel(AFGEHANDELD_KOPPEN, [[a["datum"], a["soort"], a["id"]] for a in lijst], bijschrift = AFGEHANDELD_KOP)
+    such toelichting = html.el("p", "Deze geweigerde items slaat de sync over.")
+    return [html.el("h2", AFGEHANDELD_KOP), toelichting, html.tabel_regio(AFGEHANDELD_KOP, tabel)]
+wow
+
+# Zonder key geen syncformulier: de melding staat hier, of na een mislukte sync alleen als banner bovenaan.
+such sync_actie much model, fout:
+    if model["kan_syncen"]:
+        return html.formulier(paden.MOLLIE_SYNC, "post", html.knop("Sync nu"), fout)
+    return onderdelen_v.fout(meldingen.GEEN_MOLLIE_KEY) if fout == none else none
+wow
+
+such afhandel_item much it:
+    such knop = html.knop([AFHANDEL_KNOP, html.el("span", " " + it["id"], {"class": "visually-hidden"})])
+    such inhoud = [html.verborgen("soort", it["soort"]), html.verborgen("id", it["id"]), "{it["id"]} ({it["bedrag"]}) ", knop]
+    return html.el("li", html.formulier(paden.MOLLIE_AFGEHANDELD, "post", inhoud))
+wow
+
+such afhandel_formulieren much items:
+    such uitleg = html.el("p", "Boek een geweigerd item met de hand en markeer het daarna als afgehandeld.")
+    return [uitleg, html.el("ul", [afhandel_item(it) for it in items])]
+wow
+
+# res is mollie.samenvatting van een sync.
+such resultaat much res:
+    such delen = [html.el("p", meldingen.boek_samenvatting(res["geboekt"], res["geweigerd"]))]
+    for r in res["meldingen"]:
+        delen.append(onderdelen_v.fout(r[1]))
+        if r[0] == "geweigerd":
+            delen.append(afhandel_formulieren(res["geweigerd_items"]))
+    return delen
+wow
+
+such banner much model, syncfout, actiefout:
+    if actiefout != none:
+        return onderdelen_v.fout(actiefout.message)
+    if syncfout != none and not model["kan_syncen"]:
+        return onderdelen_v.fout(syncfout.message)
+    return none
+wow
+
+# syncfout hoort bij "Sync nu", actiefout bij het markeren als afgehandeld.
+such pagina much model, res = none, gemarkeerd = none, syncfout = none, actiefout = none:
+    such inhoud = [
+        banner(model, syncfout, actiefout),
+        resultaat(res) if res != none else none,
+        html.el("p", meldingen.mollie_gemarkeerd(gemarkeerd)) if gemarkeerd != none else none,
+        html.el("h1", TITEL),
+        html.el("p", sync_regel(model["laatste_sync"])),
+        sync_actie(model, syncfout),
+        posten_tabel(model["posten"]),
+        afgehandeld_deel(model["afgehandeld"]),
+    ]
+    return layout_v.pagina(TITEL, inhoud, paden.MOLLIE)
+wow
+wow

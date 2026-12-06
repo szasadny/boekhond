@@ -1,0 +1,127 @@
+so "../app/services/terugkerend.doge"
+so "../app/handlers/terugkerend_h.doge"
+so fixtures
+so voorbeeld_terugkerend
+
+so NAAM = "terugkerend_h"
+
+such test_deactiveer_handler_vraagt_bevestiging:
+    such s = fixtures.verse_store(NAAM)
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    such req = fixtures.req(s, "POST", "/terugkerend/{sj["id"]}/deactiveer", {"params": {"id": sj["id"]}})
+    such resp = terugkerend_h.deactiveer(req)
+    amaze resp["status"] == 200
+    amaze ("<h1>Kostensjabloon deactiveren</h1>" in resp["body"])
+    amaze ("name=\"bevestig\" value=\"ja\"" in resp["body"])
+    amaze "<dialog" not in resp["body"]
+    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
+    req["body"] = "bevestig=ja"
+    amaze terugkerend_h.deactiveer(req)["status"] == 303
+    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == false
+    amaze terugkerend_h.activeer(req)["status"] == 303
+    amaze terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"] == true
+    fixtures.schoon(NAAM)
+wow
+
+such toevoeg_body much dag:
+    return "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=4000&btw_code=import_buiten_eu&dag={dag}&vanaf=2026-01"
+wow
+
+such test_toevoegen_ongeldige_dag_geeft_400:
+    such s = fixtures.verse_store(NAAM)
+    for dag in ["abc", "", "1.5", "0", "29"]:
+        such resp = terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", toevoeg_body(dag)))
+        amaze resp["status"] == 400
+        amaze ("dag van de maand moet" in resp["body"])
+        amaze ("name=\"dag\" type=\"number\" value=\"{dag}\" aria-invalid=\"true\"" in resp["body"])
+        amaze ("<a href=\"#veld-dag\">dag van de maand moet" in resp["body"])
+    amaze terugkerend.alle(s) == []
+    amaze terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", toevoeg_body("15")))["status"] == 303
+    amaze terugkerend.alle(s)[0]["dag"] == 15
+    fixtures.schoon(NAAM)
+wow
+
+such test_genereer_handler_meldt_aantal:
+    such s = fixtures.verse_store(NAAM)
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    such req = fixtures.post(s, "/terugkerend/genereer")
+    such een = terugkerend_h.genereer(req)
+    amaze een["status"] == 200
+    amaze ("<p>1 post geboekt.</p>" in een["body"])
+    amaze ("<p>0 posten geboekt.</p>" in terugkerend_h.genereer(req)["body"])
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("10.00", "Dollarabo"))
+    such fout = terugkerend_h.genereer(req)
+    amaze fout["status"] == 400
+    amaze ("<p>0 posten geboekt, 1 geweigerd.</p>" in fout["body"])
+    fixtures.schoon(NAAM)
+wow
+
+such test_formulier_standaard_btw_van_kostenrekening:
+    such s = fixtures.verse_store(NAAM)
+    such h = terugkerend_h.lijst(fixtures.get(s, "/terugkerend"))["body"]
+    amaze ("<option value=\"\" selected>standaard van de kostenrekening</option>" in h)
+    amaze ("4000 Software en abonnementen (standaard: " in h)
+    amaze "value=\"import_buiten_eu\" selected" not in h
+    such req = fixtures.post(s, "/terugkerend", "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=4300&btw_code=&dag=1&vanaf=2026-01")
+    amaze terugkerend_h.toevoegen(req)["status"] == 303
+    amaze terugkerend.alle(s)[0]["btw_code"] == "geen_btw"
+    such fout = terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", "leverancier=Lev&omschrijving=Abo&bedrag_ex=20,00&valuta=EUR&kosten_rek=8900&btw_code=&dag=1&vanaf=2026-01"))
+    amaze fout["status"] == 400
+    amaze ("<a href=\"#veld-btw_code\">kies een btw-code: rekening 8900 heeft geen standaard-btw-code</a>" in fout["body"])
+    amaze len(terugkerend.alle(s)) == 1
+    fixtures.schoon(NAAM)
+wow
+
+such test_genereer_handler_gedeeltelijk_geboekt_is_200:
+    such s = fixtures.verse_store(NAAM)
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    terugkerend.voeg_toe(s, voorbeeld_terugkerend.usd_sjabloon("10.00", "Dollarabo"))
+    such resp = terugkerend_h.genereer(fixtures.post(s, "/terugkerend/genereer"))
+    amaze resp["status"] == 200
+    amaze ("<p>1 post geboekt, 1 geweigerd.</p>" in resp["body"])
+    amaze ("<p class=\"fout\">USD-sjabloon Dollarabo: geen WISE_API_TOKEN ingesteld, niet geboekt</p>" in resp["body"])
+    amaze len(s.laad("journaal", [])) == 1
+    fixtures.schoon(NAAM)
+wow
+
+such test_handler_onbekend_sjabloon_geeft_404:
+    such s = fixtures.verse_store(NAAM)
+    such req = fixtures.req(s, "POST", "/terugkerend/s-9/deactiveer", {"params": {"id": "s-9"}, "body": "bevestig=ja"})
+    amaze terugkerend_h.deactiveer(req)["status"] == 404
+    amaze terugkerend_h.activeer(req)["status"] == 404
+    req["body"] = ""
+    such bevestig = fixtures.bedien(terugkerend_h.deactiveer, req)
+    amaze bevestig["status"] == 404
+    amaze ("<p class=\"fout\">onbekend kostensjabloon</p>" in bevestig["body"])
+    fixtures.schoon(NAAM)
+wow
+
+such test_toevoegen_fout_markeert_kostenrekening_en_houdt_invoer:
+    such s = fixtures.verse_store(NAAM)
+    such body = "leverancier=Lev%20%3Cx%3E&omschrijving=Abo&bedrag_ex=20,00&valuta=USD&kosten_rek=9999&btw_code=&dag=3&vanaf=2026-02"
+    such resp = terugkerend_h.toevoegen(fixtures.post(s, "/terugkerend", body))
+    amaze resp["status"] == 400
+    such h = resp["body"]
+    amaze ("<a href=\"#veld-kosten_rek\">onbekende kostenrekening: 9999</a>" in h)
+    amaze ("<select id=\"veld-kosten_rek\" name=\"kosten_rek\" aria-invalid=\"true\" aria-describedby=\"formulierfout\" required>" in h)
+    amaze ("name=\"leverancier\" type=\"text\" value=\"Lev &lt;x&gt;\">" in h)
+    amaze ("<option value=\"USD\" selected>USD</option>" in h)
+    amaze ("name=\"vanaf\" type=\"month\" value=\"2026-02\"" in h)
+    amaze terugkerend.alle(s) == []
+    fixtures.schoon(NAAM)
+wow
+
+such test_activeren_met_inactieve_kostenrekening_geeft_409_op_de_lijst:
+    such s = fixtures.verse_store(NAAM)
+    such sj = terugkerend.voeg_toe(s, voorbeeld_terugkerend.sjabloon())
+    terugkerend.deactiveer(s, sj["id"])
+    fixtures.forceer_rekening_actief(s, "4000", false)
+    such resp = terugkerend_h.activeer(fixtures.req(s, "POST", "/terugkerend/{sj["id"]}/activeer", {"params": {"id": sj["id"]}}))
+    amaze resp["status"] == 409
+    amaze ("<p class=\"fout\">kostenrekening 4000 is inactief, activeer die eerst</p><h1>Terugkerende kosten</h1>" in resp["body"])
+    amaze ("<caption>Kostensjablonen</caption>" in resp["body"])
+    amaze "formulierfout" not in resp["body"]
+    amaze not terugkerend.zoek(terugkerend.alle(s), sj["id"])["actief"]
+    fixtures.schoon(NAAM)
+wow
+wow

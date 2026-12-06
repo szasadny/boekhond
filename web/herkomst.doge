@@ -1,4 +1,3 @@
-so strings
 so http
 
 # Guard tegen CSRF en DNS rebinding.
@@ -8,36 +7,36 @@ so VEILIGE_METHODES = ["GET", "HEAD", "OPTIONS"]
 such kop much req, naam:
     such headers = req["headers"]
     if headers.has(naam):
-        return strings.smoll(strings.trim(headers[naam][0]))
+        return headers[naam][0].trim().lower()
     return none
 wow
 
 such zonder_poort much host:
-    if len(host) > 0 and host[0] == "[":
-        return strings.split(host, "]")[0] + "]"
-    return strings.split(host, ":")[0]
+    if host.starts_with("["):
+        return host.split("]")[0] + "]"
+    return host.split(":")[0]
 wow
 
 # Loopback mag altijd: de scheduler roept 127.0.0.1 aan. Een entry zonder poort matcht elke poort.
 such host_toegestaan much host, toegestaan:
     if host == none or host == "":
         return false
-    such h = strings.smoll(host)
+    such h = host.lower()
     such naam = zonder_poort(h)
     if http.is_loopback(naam):
         return true
     for t in toegestaan:
-        such e = strings.smoll(strings.trim(t))
+        such e = t.trim().lower()
         if e != "" and (e == h or e == naam):
             return true
     return false
 wow
 
 such origin_host much origin:
-    such delen = strings.split(origin, "://")
+    such delen = origin.split("://")
     if len(delen) != 2:
         return none
-    return strings.split(delen[1], "/")[0]
+    return delen[1].split("/")[0]
 wow
 
 # none = doorlaten, anders de reden voor een 403. Zonder Sec-Fetch-Site en Origin is het geen

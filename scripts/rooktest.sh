@@ -42,8 +42,6 @@ declare -A AFWIJKENDE_STATUS=(
 ONBEKENDE_IDS=(
     /journaal/rook-onbekend
     /bijlagen/rook-onbekend
-    /rekeningen/rook-onbekend/deactiveer
-    /terugkerend/rook-onbekend/deactiveer
 )
 
 SECURITY_KOPPEN=(
@@ -158,6 +156,8 @@ verwacht "HEAD /" 200 "$(status -I "$base/")"
 for route in "${ONBEKENDE_IDS[@]}"; do
     verwacht "GET $route" 404 "$(status "$base$route")"
 done
+verwacht "POST /rekeningen/rook-onbekend/deactiveer" 404 "$(status -X POST "${POST_KOPPEN[@]}" "$base/rekeningen/rook-onbekend/deactiveer")"
+verwacht "POST /terugkerend/rook-onbekend/deactiveer" 404 "$(status -X POST "${POST_KOPPEN[@]}" "$base/terugkerend/rook-onbekend/deactiveer")"
 
 verwacht "POST /internal/run-recurring zonder token" 403 "$(status -X POST "$base/internal/run-recurring")"
 
@@ -219,6 +219,21 @@ stap_bevat() {
     fi
 }
 
+# Slaagt als een <tag> in de body alle attributen heeft, in willekeurige volgorde.
+stap_tag() {
+    local reden="$1" tag="$2" tags attr
+    shift 2
+    checks=$((checks + 1))
+    tags="$(body | grep -o "<$tag [^>]*>" || true)"
+    for attr in "$@"; do
+        tags="$(grep -F -- " $attr" <<<"$tags" || true)"
+    done
+    if [[ -z "$tags" ]]; then
+        flow_reden="$reden"
+        return 1
+    fi
+}
+
 stap_mist() {
     checks=$((checks + 1))
     if grep -qF -- "$2" <<<"$3"; then
@@ -270,7 +285,7 @@ flow_memoriaal() {
     stap "Location na memoriaal" "$tijdvak" "$(kop Location)" || return 1
     vraag "$base" "$tijdvak"
     stap "GET $tijdvak" 200 "$antwoord" || return 1
-    post_id="$(body | grep -o "href=\"/journaal/j-[0-9]*\">$ROOK_MEMO<" | grep -o 'j-[0-9]*' | head -n 1 || true)"
+    post_id="$(body | grep -o "<a [^>]*href=\"/journaal/j-[0-9]*\"[^>]*>$ROOK_MEMO<" | grep -o 'href="/journaal/j-[0-9]*"' | grep -o 'j-[0-9]*' | head -n 1 || true)"
     checks=$((checks + 1))
     if [[ -z "$post_id" ]]; then
         flow_reden="memoriaalpost staat niet in $tijdvak"
@@ -288,18 +303,19 @@ flow_rekeningen() {
     post "$base" /rekeningen -d "nummer=$ROOK_REKENING" --data-urlencode "naam=Rooktest rekening" -d type=kosten -d btw_code=
     stap "POST /rekeningen" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "nieuwe rekening niet actief in /rekeningen" "action=\"$deact\"" "$(body)" || return 1
-    vraag "$base" "$deact"
-    stap "GET $deact" 200 "$antwoord" || return 1
-    stap_bevat "bevestigpagina mist bevestig=ja" 'name="bevestig" value="ja"' "$(body)" || return 1
+    stap_tag "nieuwe rekening niet actief in /rekeningen" form "action=\"$deact\"" || return 1
+    stap_tag "rekening zonder bevestigdialoog in /rekeningen" button "commandfor=\"deactiveer-$ROOK_REKENING\"" 'command="show-modal"' || return 1
+    post "$base" "$deact"
+    stap "POST $deact zonder bevestig" 200 "$antwoord" || return 1
+    stap_tag "bevestigpagina mist bevestig=ja" input 'name="bevestig"' 'value="ja"' || return 1
     post "$base" "$deact" -d bevestig=ja
     stap "POST $deact met bevestig=ja" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "rekening niet inactief in /rekeningen" "inactief <form action=\"$act\"" "$(body)" || return 1
+    stap_tag "rekening niet inactief in /rekeningen" form "action=\"$act\"" || return 1
     post "$base" "$act"
     stap "POST $act" 303 "$antwoord" || return 1
     rekeningenlijst || return 1
-    stap_bevat "rekening niet weer actief in /rekeningen" "action=\"$deact\"" "$(body)" || return 1
+    stap_tag "rekening niet weer actief in /rekeningen" form "action=\"$deact\"" || return 1
 }
 
 flow_bijlagen() {
@@ -310,7 +326,7 @@ flow_bijlagen() {
     stap "GET /inbox" 200 "$antwoord" || return 1
     stap_bevat "$ROOK_BON staat niet in /inbox" "$ROOK_BON" "$(body)" || return 1
     local bijlage_id
-    bijlage_id="$(body | grep -o 'name="bijlage_id" value="b-[0-9]*"' | grep -o 'b-[0-9]*' | head -n 1 || true)"
+    bijlage_id="$(body | grep -o '<input[^>]*name="bijlage_id"[^>]*>' | grep -o 'value="b-[0-9]*"' | grep -o 'b-[0-9]*' | head -n 1 || true)"
     post "$base" /upload -F "bestand=@$werk/bon.pdf;type=text/plain;filename=rooktest-bon.txt"
     stap "POST /upload .txt" 400 "$antwoord" || return 1
     if [[ -z "$post_id" ]]; then
@@ -320,7 +336,7 @@ flow_bijlagen() {
     post "$base" /koppel -d "bijlage_id=$bijlage_id" -d "post_id=$post_id"
     stap "POST /koppel" 303 "$antwoord" || return 1
     vraag "$base" /inbox
-    stap_mist "bijlage $bijlage_id staat na koppelen nog in de inbox" "name=\"bijlage_id\" value=\"$bijlage_id\"" "$(body)" || return 1
+    stap_mist "bijlage $bijlage_id staat na koppelen nog in de inbox" "value=\"$bijlage_id\"" "$(body)" || return 1
     vraag "$base" "/journaal/$post_id"
     stap_bevat "bijlage niet zichtbaar op /journaal/$post_id" "$ROOK_BON" "$(body)" || return 1
 }
@@ -334,7 +350,7 @@ flow_aangifte() {
     vraag "$base" /aangiften
     stap_bevat "Q$vorig_kw-$vorig_jaar niet in /aangiften" "Q$vorig_kw-$vorig_jaar" "$(body)" || return 1
     memoriaal "$base" "Rooktest vergrendeld"
-    stap "POST /journaal/memoriaal in ingediend tijdvak" 400 "$antwoord" || return 1
+    stap "POST /journaal/memoriaal in ingediend tijdvak" 409 "$antwoord" || return 1
     stap_bevat "geen vergrendeld-melding" "tijdvak Q$vorig_kw-$vorig_jaar is ingediend en vergrendeld" "$(body)" || return 1
     if [[ -z "$post_id" ]]; then
         flow_reden="geen memoriaalpost om te storneren"
@@ -343,7 +359,7 @@ flow_aangifte() {
     vraag "$base" "/journaal/storno?id=$post_id"
     stap "GET /journaal/storno?id=$post_id" 200 "$antwoord" || return 1
     local storno_datum
-    storno_datum="$(body | grep -o 'name="datum" type="date" value="[0-9-]*"' | grep -o '[0-9]\{4\}-[0-9-]*' || true)"
+    storno_datum="$(body | grep -o '<input [^>]*name="datum"[^>]*>' | grep -o 'value="[0-9-]*"' | grep -o '[0-9]\{4\}-[0-9-]*' || true)"
     post "$base" /journaal/storno -d "id=$post_id" -d "datum=$storno_datum"
     stap "POST /journaal/storno" 303 "$antwoord" || return 1
     stap "Location na storno" "/journaal?j=$jaar&kw=$kwartaal" "$(kop Location)" || return 1
@@ -375,7 +391,7 @@ flow_import() {
     vraag "$tweede" "/journaal?j=$vorig_jaar&kw=$vorig_kw"
     stap_bevat "geimporteerde memoriaalpost ontbreekt" "$ROOK_MEMO" "$(body)" || return 1
     post "$tweede" /overdracht/import -F "export=@$werk/export.json;type=application/json;filename=export.json"
-    stap "POST /overdracht/import nogmaals" 400 "$antwoord" || return 1
+    stap "POST /overdracht/import nogmaals" 409 "$antwoord" || return 1
 }
 
 # Alleen binnen de container is de peer loopback; het slim-image heeft geen curl, dus bash /dev/tcp.

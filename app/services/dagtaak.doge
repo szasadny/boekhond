@@ -1,7 +1,7 @@
 so mollie
 so terugkerend
 so bijlagen
-so "../core/fouten.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so MOLLIE = "mollie"
@@ -26,7 +26,7 @@ such voer_uit much naam, stap, store, bron:
     pls
         return {"stap": naam, "resultaat": stap(store, bron), "fout": none, "intern": false}
     oh no err!
-        if fouten.is_domein(err):
+        if isa(err, fouten.Fout):
             return {"stap": naam, "resultaat": none, "fout": err.message, "intern": false}
         bark "dagtaak-fout {naam}: {err.type} in {err.file}:{err.line}"
         return {"stap": naam, "resultaat": none, "fout": meldingen.INTERNE_FOUT, "intern": true}

@@ -1,0 +1,12 @@
+so "../app/core/paden.doge"
+
+such test_met_tijdvak_van:
+    amaze paden.met_tijdvak_van("/journaal", "2025-12-31") == "/journaal?j=2025&kw=4"
+    amaze paden.met_tijdvak_van("/aangifte/doen", "2026-04-01") == "/aangifte/doen?j=2026&kw=2"
+wow
+
+such test_rekening_paden:
+    amaze paden.rekening_deactiveer("4200") == "/rekeningen/4200/deactiveer"
+    amaze paden.rekening_activeer("4200") == "/rekeningen/4200/activeer"
+wow
+wow

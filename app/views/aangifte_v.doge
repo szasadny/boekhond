@@ -1,0 +1,303 @@
+so "../../web/html.doge"
+so "../../lib/geld.doge"
+so "../../lib/datum.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so TITEL = "Aangifte"
+so DOEN_TITEL = "Aangifte doen"
+so LIJST_TITEL = "Aangiften"
+so RUBRIEKEN_TITEL = "Rubrieken"
+so PORTAAL_TITEL = "Velden voor Mijn Belastingdienst Zakelijk"
+so POSTEN_TITEL = "Btw per post"
+so AFRONDING_TITEL = "Afronding op hele euro's"
+so AANSLUITING_TITEL = "Aansluiting op het grootboek"
+so LIJST_BIJSCHRIFT = "Ingediende aangiften"
+so RUBRIEK_KOPPEN = ["Rubriek", "Bedrag", "Btw"]
+so PORTAAL_KOPPEN = ["Rubriek", "Omschrijving", "Bedrag", "Btw"]
+so POSTEN_KOPPEN = ["Datum", "Omschrijving", "Btw-code", "Rubriek", "Bedrag excl. btw", "Btw verschuldigd (5a)", "Voorbelasting (5b)"]
+so AANSLUITING_KOPPEN = ["Onderdeel", "Aangifte (op de cent)", "Grootboek", "Verschil"]
+so AFRONDING_KOPPEN = ["Onderdeel", "Op de cent", "Op de aangifte"]
+so LIJST_KOPPEN = ["Tijdvak", "Ingediend op", "Saldo"]
+so UITLEG_ID = "uitleg"
+so UITLEG_VRAAG = "Hoe komt dit saldo tot stand?"
+so BEGRIPPEN_VRAAG = "Wat betekenen 5a, 5b en saldo?"
+so BEGRIPPEN = [
+    ["5a verschuldigd", "De btw die je moet afdragen: btw over je omzet, plus de btw die je zelf aangeeft bij verlegde inkoop."],
+    ["5b voorbelasting", "De btw die je mag aftrekken: btw op zakelijke inkopen, plus de verlegde btw die je al in 5a hebt aangegeven."],
+    ["Saldo", "5a min 5b. Positief betaal je, negatief krijg je terug."],
+]
+so VERLEGD = [
+    "Verlegde btw (rubriek 2a, 4a en 4b): bij inkoop van buiten Nederland betaal je de leverancier geen btw. Je geeft die btw zelf aan (telt in 5a)",
+    "en trekt hem in dezelfde aangifte weer af (telt in 5b). Netto kost het je niets, maar het moet wel op de aangifte staan.",
+]
+so AFRONDING_REGEL = [
+    "In de aangifte staan hele euro's, en je mag in je eigen voordeel afronden:",
+    "de verschuldigde btw per rubriek naar beneden, de voorbelasting naar boven.",
+]
+
+such euro much n:
+    return geld.formatteer_euro(n)
+wow
+
+such titel_van much soort, m:
+    return "{soort} {datum.kwartaal_label(m["jaar"], m["kwartaal"])}"
+wow
+
+such banner much inhoud:
+    return html.el("p", inhoud, {"class": "banner"})
+wow
+
+such tijdvak_velden much ov:
+    return [html.verborgen("j", ov["jaar"]), html.verborgen("kw", ov["kwartaal"])]
+wow
+
+such tijdvak_link much pad, ov:
+    return paden.met_tijdvak(pad, ov["jaar"], ov["kwartaal"])
+wow
+
+such markering much te_laat:
+    such m = onderdelen_v.termijn_markering(te_laat)
+    return [" ", m] if m != none else none
+wow
+
+such termijn much tekst, t:
+    return ["{tekst} {t["deadline"]}.", markering(t["te_laat"])]
+wow
+
+# Hele euro's, zoals op de aangifte.
+such conclusie much saldo:
+    if saldo > 0:
+        return "Je betaalt € {euro(saldo)} btw aan de Belastingdienst."
+    if saldo < 0:
+        return "Je krijgt € {euro(0 - saldo)} btw terug van de Belastingdienst."
+    return "Je hoeft niets te betalen en krijgt niets terug."
+wow
+
+such portaal_tabel much rijen:
+    return html.tabel(PORTAAL_KOPPEN, rijen, [2, 3], bijschrift = PORTAAL_TITEL)
+wow
+
+such rubriek_tabel much ov:
+    such rijen = [[r["code"], euro(r["bedrag"]), euro(r["btw"])] for r in ov["rubriek_rijen"]]
+    return html.tabel(RUBRIEK_KOPPEN, rijen, [1, 2], bijschrift = RUBRIEKEN_TITEL)
+wow
+
+such suppletie_banner much supp:
+    such b = geld.formatteer(supp["bedrag"])
+    if supp["verplicht"]:
+        such termijn_tekst = "binnen {supp["termijn_weken"]} weken na ontdekking in (verplicht sinds 2025)"
+        return banner("Suppletie vereist: gecorrigeerde btw {b} boven het drempelbedrag. Dien de suppletie {termijn_tekst}.")
+    return html.el("p", "Correcties verrekend: {b}") if supp["bedrag"] > 0 else none
+wow
+
+such aansluiting much a:
+    if a == none or a["klopt"]:
+        return none
+    such af, voor = [a["rekening_af"], a["rekening_voor"]]
+    such f = geld.formatteer
+    such rijen = [
+        ["Verschuldigd (5a), rekening {af}", f(a["verschuldigd"]), f(a["geboekt_af"]), f(a["verschil_af"])],
+        ["Voorbelasting (5b), rekening {voor}", f(a["voorbelasting"]), f(a["geboekt_voor"]), f(a["verschil_voor"])],
+    ]
+    such oorzaak = "Meestal is dat een memoriaalpost met een btw-code maar zonder boeking op {af}/{voor}, of een boeking op {af}/{voor} zonder btw-code."
+    such tekst = html.el("p", "De aangifte sluit niet aan op het grootboek. {oorzaak} Storneer die post en boek hem opnieuw.")
+    return html.el("div", [tekst, html.tabel(AANSLUITING_KOPPEN, rijen, [1, 2, 3], bijschrift = AANSLUITING_TITEL)], {"class": "fout"})
+wow
+
+such banners much ov:
+    such uit = []
+    if len(ov["onbekend"]) > 0:
+        uit.append(banner("Onbekende btw-code in post {ov["onbekend"].join(", ")}. Deze regels tellen niet mee in de aangifte."))
+    if ov["icp"]:
+        uit.append(banner("ICP-opgaaf vereist"))
+    return uit + [suppletie_banner(ov["suppletie"]), aansluiting(ov["aansluiting"])]
+wow
+
+such begrippen:
+    such dl = html.el("dl", [[html.el("dt", b[0]), html.el("dd", b[1])] for b in BEGRIPPEN])
+    return html.el("details", [html.el("summary", BEGRIPPEN_VRAAG), dl], {"class": "legenda"})
+wow
+
+such controle much u:
+    such n = len(u["posten"])
+    if n == 0:
+        return none
+    if len(u["afwijkend"]) == 0:
+        return html.el("p", "Controle: bij alle {n} posten met btw sluit de geboekte btw aan op de btw-code.")
+    such items = [html.el("li", "{sp["datum"]} {sp["omschrijving"]} ({sp["id"]})") for sp in u["afwijkend"]]
+    such advies = "Storneer de post en boek hem opnieuw met het juiste bedrag of de juiste btw-code."
+    such tekst = html.el("p", "Controle: bij deze posten wijkt de geboekte btw af van wat de btw-code voorschrijft. {advies}")
+    return html.el("div", [tekst, html.el("ul", items)], {"class": "fout"})
+wow
+
+such posten_tabel much ov:
+    such u = ov["uitleg"]
+    if len(u["posten"]) == 0:
+        return html.el("p", "Geen posten met btw in dit tijdvak.")
+    such f = geld.formatteer
+    such bedragen = much r: [f(r["grondslag"]), f(r["verschuldigd"]), f(r["voorbelasting"])]
+    such rijen = [[r["datum"], r["omschrijving"], r["label"], r["rubriek"]] + bedragen(r) for r in ov["btw_regels"]]
+    such voet = ["Totaal", "", "", "", "", f(u["verschuldigd"]), f(u["voorbelasting"])]
+    return html.tabel_regio(POSTEN_TITEL, html.tabel(POSTEN_KOPPEN, rijen, [4, 5, 6], voet, POSTEN_TITEL))
+wow
+
+# Exact op de cent naast de aangifte in hele euro's, zodat het afrondingsverschil zichtbaar is.
+such afronding much ov:
+    such u = ov["uitleg"]
+    such f = geld.formatteer
+    such rijen = [["{r["rubriek"]} btw", f(r["exact"]), euro(r["aangifte"])] for r in ov["afronding"]]
+    rijen += [["5a verschuldigd", f(u["verschuldigd"]), euro(ov["verschuldigd"])], ["5b voorbelasting", f(u["voorbelasting"]), euro(ov["voorbelasting"])]]
+    such voet = ["Saldo (5a min 5b)", f(u["saldo"]), euro(ov["saldo"])]
+    such uitleg_tekst = [html.el("p", AFRONDING_REGEL.join(" "))]
+    if ov["saldo"] != u["saldo"]:
+        uitleg_tekst.append(html.el("p", "Daardoor is het saldo {euro(ov["saldo"])} in plaats van {f(u["saldo"])}. Dat verschil is geen fout."))
+    such tabel = html.tabel_regio(AFRONDING_TITEL, html.tabel(AFRONDING_KOPPEN, rijen, [1, 2], voet, AFRONDING_TITEL))
+    return [html.el("h3", "Afronding"), uitleg_tekst, tabel]
+wow
+
+such uitleg much ov:
+    such u = ov["uitleg"]
+    such z = u["zonder_btw"]
+    such zonder = html.el("p", "{z} posten zonder btw (bijvoorbeeld bank/privé) tellen niet mee in de aangifte.") if z > 0 else none
+    such verlegd = html.el("p", VERLEGD.join(" ")) if ov["heeft_verlegd"] else none
+    such kop = html.el("h2", UITLEG_VRAAG, {"id": UITLEG_ID})
+    return [kop, banner(conclusie(ov["saldo"])), controle(u), posten_tabel(ov), zonder, verlegd, afronding(ov), begrippen()]
+wow
+
+such kpi much label, waarde, klasse = "kpi":
+    return html.el("div", [html.el("span", label, {"class": "kpi-label"}), html.el("span", waarde, {"class": "kpi-waarde"})], {"class": klasse})
+wow
+
+such indien_actie much ov:
+    if ov["ingediend"]:
+        return html.el("p", html.el("strong", "Ingediend op {ov["ingediend_op"]}"))
+    return html.formulier(paden.AANGIFTE_DIEN_IN, "get", [tijdvak_velden(ov), html.knop("Markeer ingediend")])
+wow
+
+such zijpaneel much ov:
+    such kpis = [
+        kpi("5a verschuldigd", euro(ov["verschuldigd"])),
+        kpi("5b voorbelasting", euro(ov["voorbelasting"])),
+        kpi("Saldo", euro(ov["saldo"]), "kpi kpi-saldo"),
+    ]
+    such csv = html.link(tijdvak_link(paden.AANGIFTE_EXPORT, ov), "CSV")
+    such afdruk = html.link(tijdvak_link(paden.AANGIFTE_PRINT, ov), "Printversie")
+    such links = html.el("p", [csv, " · ", afdruk, " · ", html.link(paden.AANGIFTEN, "Historie")])
+    return html.el("div", [html.el("div", kpis, {"class": "samenvatting"}), indien_actie(ov), links], {"class": "zijpaneel"})
+wow
+
+# fout is een mislukte indiening; die verschijnt boven het overzicht.
+such pagina much ov, fout = none:
+    such doen = html.link(tijdvak_link(paden.AANGIFTE_DOEN, ov), "Aangifte doen (stap voor stap) →")
+    such deadline = none if ov["ingediend"] else html.el("p", termijn("Uiterste indiendatum:", ov["termijn"]))
+    such inhoud = [
+        onderdelen_v.fout(fout.message) if fout != none else none,
+        html.el("h1", titel_van(TITEL, ov)),
+        onderdelen_v.kwartaal_nav(paden.AANGIFTE, ov["navigatie"]),
+        banner(doen),
+        deadline,
+        banners(ov),
+        html.el("div", [rubriek_tabel(ov), zijpaneel(ov)], {"class": "kolommen"}),
+        uitleg(ov),
+    ]
+    return layout_v.pagina(titel_van(TITEL, ov), inhoud, paden.AANGIFTE, "breed")
+wow
+
+such bevestig_pagina much ov:
+    such label = datum.kwartaal_label(ov["jaar"], ov["kwartaal"])
+    such titel = "Aangifte {label} markeren als ingediend"
+    such slot = "posten in {label} kun je niet meer wijzigen of toevoegen. Een correctie gaat dan alleen nog via een storno in een open tijdvak."
+    such wanneer = "Markeer pas als je de aangifte in Mijn Belastingdienst Zakelijk hebt ingediend."
+    such cijfers = "5a verschuldigd: {euro(ov["verschuldigd"])}. 5b voorbelasting: {euro(ov["voorbelasting"])}. Saldo: {euro(ov["saldo"])}."
+    such velden = [tijdvak_velden(ov), html.verborgen("bevestig", "ja"), html.knop("{label} definitief markeren als ingediend")]
+    such inhoud = [
+        html.el("h1", titel),
+        banner("Daarna is het tijdvak definitief vergrendeld: {slot} {wanneer}"),
+        html.el("p", cijfers),
+        html.formulier(paden.AANGIFTE_DIEN_IN, "post", velden),
+        html.el("p", html.link(tijdvak_link(paden.AANGIFTE, ov), meldingen.ANNULEREN)),
+    ]
+    return layout_v.pagina(titel, inhoud, paden.AANGIFTE)
+wow
+
+such mollie_item much d:
+    if not d["mollie_actief"]:
+        return html.el("li", "Inkomsten: geen Mollie-key ingesteld, sync wordt overgeslagen.")
+    such sync = html.formulier(paden.MOLLIE_SYNC, "post", html.knop("Sync nu"), attrs = {"class": "inline"})
+    such wanneer = "Nog niet gesynct." if d["laatste_sync"] == none else "Laatste Mollie-sync: {d["laatste_sync"]}."
+    return html.el("li", [wanneer, " ", sync])
+wow
+
+such eerder_item much t:
+    such label = datum.kwartaal_label(t["jaar"], t["kwartaal"])
+    such naar = html.link(tijdvak_link(paden.AANGIFTE_DOEN, t), "Naar {label}")
+    return html.el("li", ["Eerder tijdvak {label} is nog niet ingediend.", markering(t["te_laat"]), " ", naar])
+wow
+
+such checklist much d:
+    such n = d["inbox"]
+    such inbox = "Inbox leeg: alle bewijzen gekoppeld." if n == 0 else ["{n} ongekoppelde bewijzen in de inbox. ", html.link(paden.INBOX, "Naar inbox")]
+    return html.el("ul", [mollie_item(d), html.el("li", inbox)] + [eerder_item(t) for t in d["eerdere"]])
+wow
+
+such prive_formulier much d, invoer, fout:
+    if d["privegebruik"] == none:
+        return none
+    such velden = [
+        tijdvak_velden(d["overzicht"]),
+        html.veld("grondslag", "Grondslag privégebruik (excl. btw)", "text", invoer.get("grondslag", ""), fout, {"required": true, "inputmode": "decimal"}),
+        html.veld("datum", "Boekdatum", "date", invoer.get("datum", d["privegebruik"]["datum"]), fout, {"required": true}),
+        html.knop("Privégebruik boeken"),
+    ]
+    such wat = html.el("p", "Q4: denk aan de btw-correctie privégebruik (rubriek 1d) als je zakelijke goederen of diensten privé gebruikt.")
+    return html.el("div", [wat, html.formulier(paden.AANGIFTE_PRIVEGEBRUIK, "post", velden, fout, {"class": "inline"})], {"class": "banner"})
+wow
+
+such indienen much ov:
+    such naar_uitleg = html.link(tijdvak_link(paden.AANGIFTE, ov) + "#" + UITLEG_ID, UITLEG_VRAAG)
+    such s = ov["saldo"]
+    such saldo = html.el("p", ["Saldo: {euro(s)} (positief = te betalen, negatief = terug te vragen). {conclusie(s)} ", naar_uitleg])
+    such kenmerk = " Het betalingskenmerk vind je in Mijn Belastingdienst Zakelijk."
+    return [saldo, html.el("p", termijn("Uiterste indien- en betaaldatum:", ov["termijn"]) + [kenmerk]), indien_actie(ov)]
+wow
+
+# fout hoort bij het privégebruik-formulier; zonder dat formulier (geen Q4 of ingediend) staat hij boven de pagina.
+such doen_pagina much d, invoer = {}, fout = none:
+    such ov = d["overzicht"]
+    such los = fout != none and d["privegebruik"] == none
+    such inhoud = [
+        onderdelen_v.fout(fout.message) if los else none,
+        html.el("h1", titel_van(DOEN_TITEL, ov)),
+        onderdelen_v.kwartaal_nav(paden.AANGIFTE_DOEN, ov["navigatie"]),
+        html.el("h2", "1. Controleer"),
+        checklist(d),
+        prive_formulier(d, invoer, fout),
+        banners(ov),
+        html.el("h2", "2. Over te typen in Mijn Belastingdienst Zakelijk"),
+        html.el("p", "Neem elk veld exact over; lege velden vul je in met 0."),
+        html.tabel_regio(PORTAAL_TITEL, portaal_tabel(ov["portaal_rijen"])),
+        html.el("h2", "3. Indienen"),
+        indienen(ov),
+    ]
+    return layout_v.pagina(titel_van(DOEN_TITEL, ov), inhoud, paden.AANGIFTE, "breed")
+wow
+
+such lijst_pagina much rijen:
+    such inhoud = [html.el("h1", LIJST_TITEL), html.el("p", "Ingediende tijdvakken (het bevroren snapshot, 7 jaar bewaard). Klik een tijdvak voor de details.")]
+    if len(rijen) == 0:
+        inhoud.append(html.el("p", "Nog geen aangiften ingediend."))
+        return layout_v.pagina(LIJST_TITEL, inhoud, paden.AANGIFTE)
+    such tijdvak = much a: html.link(tijdvak_link(paden.AANGIFTE, a), datum.kwartaal_label(a["jaar"], a["kwartaal"]))
+    such cellen = [[tijdvak(a), a["ingediend_op"], euro(a["saldo"])] for a in rijen]
+    inhoud.append(html.tabel(LIJST_KOPPEN, cellen, [2], bijschrift = LIJST_BIJSCHRIFT))
+    return layout_v.pagina(LIJST_TITEL, inhoud, paden.AANGIFTE)
+wow
+
+such print_pagina much p:
+    such titel = titel_van(TITEL, p)
+    return layout_v.kaal(titel, [html.el("h1", titel), portaal_tabel(p["portaal_rijen"])])
+wow
+wow

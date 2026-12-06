@@ -1,5 +1,3 @@
-so strings
-
 # Eerst een Bytes-buffer, dan in één keer decoderen, anders breekt multi-byte UTF-8 (%E2%82%AC).
 # Een kapotte %XX blijft lenient een letterlijke '%'.
 such decode_component much s:
@@ -17,7 +15,7 @@ such decode_component much s:
                 very buf = buf + hexpaar.from_hex()
                 very i = i + 3
             oh no err!
-                if err.type != "ValueError":
+                if not isa(err, ValueError):
                     bonk err
                 very buf = buf + bytes("%")
                 very i = i + 1
@@ -27,7 +25,7 @@ such decode_component much s:
     pls
         return buf.decode()
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return s
 wow
@@ -36,14 +34,14 @@ such decode much body:
     such velden = {}
     if body == "":
         return velden
-    for paar in strings.split(body, "&"):
+    for paar in body.split("&"):
         if paar == "":
             continue
-        such stukken = strings.split(paar, "=")
+        such stukken = paar.split("=")
         such sleutel = decode_component(stukken[0])
         such waarde = ""
         if len(stukken) > 1:
-            very waarde = decode_component(strings.join(stukken[1:], "="))
+            very waarde = decode_component(stukken[1:].join("="))
         if velden.has(sleutel):
             velden[sleutel].append(waarde)
         else:
@@ -62,7 +60,7 @@ such geheel much velden, sleutel, standaard:
     pls
         return int(s)
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return standaard
 wow

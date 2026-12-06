@@ -1,5 +1,6 @@
 so btw
 so "../../lib/datum.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
@@ -38,7 +39,7 @@ wow
 
 such controleer_open much aangiften, d:
     if not is_open(aangiften, d):
-        bonk meldingen.tijdvak_vergrendeld(datum.kwartaal(d), datum.jaar(d))
+        bonk fouten.Vergrendeld(meldingen.tijdvak_vergrendeld(datum.kwartaal(d), datum.jaar(d)))
 wow
 
 such leg_vast much store, j, kw, snap:
@@ -63,20 +64,20 @@ wow
 such jaar_bereik much vandaag, vroegste:
     such huidig = datum.jaar(vandaag)
     such min_j = huidig - JAREN_TERUG
-    if vroegste != none and datum.jaar(vroegste) < min_j:
-        very min_j = datum.jaar(vroegste)
+    if vroegste != none:
+        very min_j = min([min_j, datum.jaar(vroegste)])
     return [min_j, huidig + JAREN_VOORUIT]
 wow
 
 such controleer_jaar much j, vandaag, vroegste:
     such bereik = jaar_bereik(vandaag, vroegste)
     if j < bereik[0] or j > bereik[1]:
-        bonk meldingen.ongeldig_jaar(j, bereik[0], bereik[1])
+        bonk fouten.Ongeldig(meldingen.ongeldig_jaar(j, bereik[0], bereik[1]))
 wow
 
 such controleer much j, kw, vandaag, vroegste:
     if kw < 1 or kw > 4:
-        bonk meldingen.ongeldig_kwartaal(kw)
+        bonk fouten.Ongeldig(meldingen.ongeldig_kwartaal(kw))
     controleer_jaar(j, vandaag, vroegste)
 wow
 
@@ -102,12 +103,11 @@ wow
 
 # Begint bij de vroegste post, of bij het vorige kwartaal voor een nihil-aangifte;
 # lege kwartalen daartussen tellen mee.
-such openstaande much store, vandaag, vroegste:
-    such aangiften = alle(store)
+such openstaande much aangiften, vandaag, vroegste:
     such hoog = nummer_van(vandaag) - 1
     such laag = hoog
-    if vroegste != none and nummer_van(vroegste) < laag:
-        very laag = nummer_van(vroegste)
+    if vroegste != none:
+        very laag = min([hoog, nummer_van(vroegste)])
     such uit = []
     for n in range(laag, hoog + 1):
         such j, kw = datum.uit_kwartaal_nummer(n)
@@ -116,16 +116,21 @@ such openstaande much store, vandaag, vroegste:
     return uit
 wow
 
-such te_doen much store, vandaag, vroegste:
-    such rij = openstaande(store, vandaag, vroegste)
+such te_doen much aangiften, vandaag, vroegste:
+    such rij = openstaande(aangiften, vandaag, vroegste)
     if len(rij) > 0:
         return [rij[0]["jaar"], rij[0]["kwartaal"]]
     return [datum.jaar(vandaag), datum.kwartaal(vandaag)]
 wow
 
-such lijst much store, vandaag, vroegste, laatste:
-    such aangiften = alle(store)
-    such te = te_doen(store, vandaag, vroegste)
+# Een ontbrekend jaar of kwartaal komt uit het te-doen tijdvak.
+such gekozen much aangiften, j, kw, vandaag, vroegste:
+    such standaard = te_doen(aangiften, vandaag, vroegste)
+    return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
+wow
+
+such lijst much aangiften, vandaag, vroegste, laatste:
+    such te = te_doen(aangiften, vandaag, vroegste)
     such laag = datum.kwartaal_nummer(te[0], te[1])
     such hoog = nummer_van(vandaag)
     if vroegste != none and nummer_van(vroegste) < laag:

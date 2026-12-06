@@ -1,0 +1,217 @@
+so "../app/views/journaal_v.doge"
+so "../lib/fouten.doge"
+
+such status much tekst, ref, storneerbaar = false:
+    return {"tekst": tekst, "ref": ref, "storneerbaar": storneerbaar}
+wow
+
+such lijst_model much ingediend = false:
+    such posten = [
+        {"id": "j-1", "datum": "2026-07-01", "omschrijving": "verkoop <a>", "bron": "memoriaal", "totaal": dec("1210"), "status": status(none, "j-1", true)},
+        {"id": "j-2", "datum": "2026-07-02", "omschrijving": "storno", "bron": "memoriaal", "totaal": dec("1210"), "status": status("Gestorneerd door", "j-3")},
+        {"id": "j-4", "datum": "2026-07-03", "omschrijving": "refund", "bron": "mollie", "totaal": dec("5.5"), "status": status("Mollie-refund", none)},
+    ]
+    such keuzes = [{"jaar": 2026, "kwartaal": 3, "ingediend": ingediend}, {"jaar": 2026, "kwartaal": 2, "ingediend": true}]
+    return {"jaar": 2026, "kwartaal": 3, "ingediend": ingediend, "keuzes": keuzes, "navigatie": {"vorig": [2026, 2], "volgend": none}, "posten": posten}
+wow
+
+such detail_model:
+    such regels = [
+        {"rekening": "4200", "naam": "Kantoor <kosten>", "debet": dec("121"), "credit": none, "btw_code": none},
+        {"rekening": "1100", "naam": "Bank", "debet": none, "credit": dec("121"), "btw_code": "c"},
+    ]
+    return {
+        "id": "j-5", "datum": "2026-07-15", "omschrijving": "<b>kantoor</b>", "bron": "memoriaal", "relatie": "Lev & Co",
+        "correctie_van": "j-1", "correctie_van_datum": "2026-01-15", "status": status("Storno van", "j-1"),
+        "regels": regels, "bijlagen": [{"id": "b-1", "naam": "bon.pdf"}],
+    }
+wow
+
+such legenda:
+    return [{"code": "c", "label": "Voorbelasting 21%", "uitleg": "Rubriek 5b."}]
+wow
+
+such inkoop_model:
+    return {"datum": "2026-07-15", "kostenrekeningen": [["4000", "4000 Software"], ["4200", "4200 Kantoor"]], "btw_opties": [["c", "Voorbelasting 21%"]], "legenda": legenda()}
+wow
+
+such rekeningen:
+    return [{"nummer": "1100", "naam": "Bank"}, {"nummer": "4200", "naam": "Kantoor"}]
+wow
+
+such bank_model:
+    such kanten = [["storting", "storting (geld erin)"], ["onttrekking", "onttrekking (geld eruit)"]]
+    return {"datum": "2026-07-15", "rekeningen": rekeningen(), "kant": "storting", "kanten": kanten}
+wow
+
+such memoriaal_model:
+    return {"datum": "2026-07-15", "rekeningen": rekeningen(), "btw_opties": [["c", "Voorbelasting 21%"]], "legenda": legenda()}
+wow
+
+such storno_model much weigering = none:
+    return {"id": "j-1", "datum": "2026-07-01", "omschrijving": "verkoop <a>", "weigering": weigering, "storno_datum": "2026-07-15"}
+wow
+
+such test_lijst_tabel_met_caption_koppen_en_bedrag:
+    such p = str(journaal_v.lijst_pagina(lijst_model()))
+    amaze ("<title>Journaal Q3-2026 · Boekhond</title>" in p)
+    amaze ("<h1>Journaal Q3-2026</h1>" in p)
+    amaze ("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Journaalposten Q3-2026\"><table>\n<caption>Journaalposten Q3-2026</caption>" in p)
+    for kop in ["Datum", "Omschrijving", "Bron", "Actie"]:
+        amaze ("<th scope=\"col\">{kop}</th>" in p), kop
+    amaze ("<th scope=\"col\" class=\"num\">Bedrag</th>" in p)
+    amaze ("<td class=\"num\">1.210,00</td>" in p)
+    amaze ("<td class=\"num\">5,50</td>" in p)
+    amaze ("<a href=\"/journaal/j-1\">verkoop &lt;a&gt;</a>" in p)
+    amaze ("<a href=\"/journaal\" class=\"actief\" aria-current=\"page\">" in p)
+wow
+
+such test_lijst_tijdvakkeuze_status_en_acties:
+    such p = str(journaal_v.lijst_pagina(lijst_model()))
+    amaze ("<form action=\"/journaal\" method=\"get\" class=\"inline\">" in p)
+    amaze ("<label for=\"veld-tv\">Tijdvak <select id=\"veld-tv\" name=\"tv\"><option value=\"2026-3\" selected>Q3-2026</option>" in p)
+    amaze ("<option value=\"2026-2\">Q2-2026 (ingediend)</option>" in p)
+    amaze ("<a href=\"/journaal?j=2026&amp;kw=2\">← Q2-2026</a>" in p)
+    amaze ("<p>Status: open.</p>" in p)
+    amaze ("<a href=\"/journaal/inkoop\">Inkoop boeken</a> · <a href=\"/journaal/bank\">Bank/privé boeken</a>" in p)
+    amaze ("<a href=\"/journaal/export.csv?j=2026&amp;kw=3\">CSV</a>" in p)
+    such dicht = str(journaal_v.lijst_pagina(lijst_model(true)))
+    amaze ("<p>Status: ingediend en vergrendeld; correcties boek je als storno in een open tijdvak.</p>" in dicht)
+wow
+
+such test_lijst_stornostatus_per_post:
+    such p = str(journaal_v.lijst_pagina(lijst_model()))
+    amaze ("<td><a href=\"/journaal/storno?id=j-1\">Storneer<span class=\"visually-hidden\"> post j-1</span></a></td>" in p)
+    amaze ("<td>Gestorneerd door <a href=\"/journaal/j-3\">j-3</a></td>" in p)
+    amaze ("<td>Mollie-refund</td>" in p)
+    amaze p.count(">Storneer<") == 1
+wow
+
+such test_detail_kenmerken_regels_en_bijlagen:
+    such p = str(journaal_v.detail_pagina(detail_model()))
+    amaze ("<title>Journaalpost j-5 · Boekhond</title>" in p)
+    amaze ("<dt>Omschrijving</dt><dd>&lt;b&gt;kantoor&lt;/b&gt;</dd>" in p)
+    amaze "<b>kantoor</b>" not in p
+    amaze ("<dt>Relatie</dt><dd>Lev &amp; Co</dd>" in p)
+    amaze ("<dt>Correctie van</dt><dd><a href=\"/journaal/j-1\">j-1</a> (2026-01-15)</dd>" in p)
+    amaze ("<dt>Storno</dt><dd>Storno van <a href=\"/journaal/j-1\">j-1</a></dd>" in p)
+    amaze ("<caption>Regels van journaalpost j-5</caption>" in p)
+    amaze ("<th scope=\"col\" class=\"num\">Debet</th><th scope=\"col\" class=\"num\">Credit</th>" in p)
+    amaze ("<tr><td>4200 Kantoor &lt;kosten&gt;</td><td class=\"num\">121,00</td><td class=\"num\"></td><td></td></tr>" in p)
+    amaze ("<td class=\"num\">121,00</td><td>c</td>" in p)
+    amaze ("<li><a href=\"/bijlagen/b-1\">bon.pdf</a></li>" in p)
+wow
+
+such test_detail_zonder_relatie_bijlagen_en_correctie_id:
+    such m = detail_model()
+    m["relatie"] = ""
+    m["correctie_van"] = none
+    m["bijlagen"] = []
+    m["status"] = status(none, "j-5", true)
+    such p = str(journaal_v.detail_pagina(m))
+    amaze "<dt>Relatie</dt>" not in p
+    amaze ("<dt>Correctie van</dt><dd>2026-01-15</dd>" in p)
+    amaze ("<p>Geen bijlagen gekoppeld.</p>" in p)
+    amaze ("<dd><a href=\"/journaal/storno?id=j-5\">Storneer" in p)
+    m["correctie_van_datum"] = none
+    amaze "Correctie van" not in str(journaal_v.detail_pagina(m))
+wow
+
+such test_inkoop_formulier_labels_opties_en_legenda:
+    such p = str(journaal_v.inkoop_pagina(inkoop_model()))
+    amaze ("<h1>Inkoop boeken</h1><form action=\"/journaal/inkoop\" method=\"post\">" in p)
+    amaze ("<label for=\"veld-datum\">Datum<input id=\"veld-datum\" name=\"datum\" type=\"date\" value=\"2026-07-15\" required>" in p)
+    for naam in ["leverancier", "omschrijving", "bedrag_ex", "btw_code", "kosten_rek"]:
+        amaze ("<label for=\"veld-{naam}\">" in p), naam
+    amaze ("name=\"bedrag_ex\" type=\"text\" value=\"\" inputmode=\"decimal\"" in p)
+    amaze ("<option value=\"\" selected>standaard van de kostenrekening</option><option value=\"c\">Voorbelasting 21%</option>" in p)
+    amaze ("<option value=\"\" selected>(kies kostenrekening)</option><option value=\"4000\">4000 Software</option>" in p)
+    amaze ("<details class=\"legenda\">" in p)
+    amaze "formulierfout" not in p
+wow
+
+such test_inkoop_formulierfout_markeert_veld_en_houdt_invoer:
+    such invoer = {"datum": "2026-07-14", "leverancier": "A<\"&B", "bedrag_ex": "abc", "btw_code": "c", "kosten_rek": "4200"}
+    such p = str(journaal_v.inkoop_pagina(inkoop_model(), invoer, fouten.Ongeldig("ongeldig bedrag: abc", "bedrag_ex")))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-bedrag_ex\">ongeldig bedrag: abc</a></p>" in p)
+    amaze ("name=\"bedrag_ex\" type=\"text\" value=\"abc\" aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
+    amaze ("name=\"leverancier\" type=\"text\" value=\"A&lt;&quot;&amp;B\">" in p)
+    amaze "A<\"&B" not in p
+    amaze ("name=\"datum\" type=\"date\" value=\"2026-07-14\"" in p)
+    amaze ("<option value=\"c\" selected>" in p)
+    amaze ("<option value=\"4200\" selected>" in p)
+    amaze p.count("aria-invalid") == 1
+wow
+
+such test_bank_formulier_kanten_en_rekeningen:
+    such p = str(journaal_v.bank_pagina(bank_model()))
+    amaze ("<title>Bank/privé boeken · Boekhond</title>" in p)
+    amaze ("<label for=\"veld-rekening\">Rekening<select id=\"veld-rekening\" name=\"rekening\"><option value=\"\" selected>(kies rekening)</option><option value=\"1100\">1100 Bank</option>" in p)
+    amaze ("<label for=\"veld-kant\">Soort<select id=\"veld-kant\" name=\"kant\"><option value=\"storting\" selected>storting (geld erin)</option>" in p)
+    amaze ("<label for=\"veld-bedrag\">Bedrag<input" in p)
+    amaze "<details" not in p
+    such fout = str(journaal_v.bank_pagina(bank_model(), {"kant": "onttrekking", "bedrag": ""}, fouten.Ongeldig("bedrag ontbreekt", "bedrag")))
+    amaze ("<option value=\"onttrekking\" selected>onttrekking (geld eruit)</option>" in fout)
+    amaze ("name=\"bedrag\" type=\"text\" value=\"\" aria-invalid=\"true\"" in fout)
+wow
+
+# De JS kloont een rij uit tbody[data-regels]; zonder id op de regelvelden ontstaan geen dubbele ids.
+such test_memoriaal_regels_toegankelijk_en_js_contract:
+    such p = str(journaal_v.memoriaal_pagina(memoriaal_model()))
+    amaze p.count("<select name=\"regel_rekening\" aria-label=\"Rekening\">") == journaal_v.MEMO_RIJEN
+    amaze p.count("<input name=\"regel_debet\" type=\"text\" inputmode=\"decimal\" value=\"\" aria-label=\"Debet\">") == journaal_v.MEMO_RIJEN
+    amaze p.count("aria-label=\"Credit\"") == journaal_v.MEMO_RIJEN
+    amaze p.count("<select name=\"regel_btw\" aria-label=\"Btw-code\"><option value=\"\" selected>(geen)</option>") == journaal_v.MEMO_RIJEN
+    amaze p.count("aria-label=\"Factuur-btw (optioneel)\"") == journaal_v.MEMO_RIJEN
+    amaze " id=" not in p.split("<tbody data-regels>")[1].split("</tbody>")[0]
+    amaze ("<table><caption>Regels</caption><thead><tr><th scope=\"col\">Rekening</th>" in p)
+    amaze p.count("<tbody data-regels>") == 1
+    amaze ("</table><button type=\"submit\">Boeken</button>\n</form>" in p)
+    amaze p.count(" selected>") == p.count("<option value=\"\" selected>")
+wow
+
+such test_memoriaal_houdt_alle_ingevulde_regels:
+    such regels = [{"regel_rekening": "4200", "regel_debet": "10,00", "regel_btw": "c"}]
+    for _ in range(journaal_v.MEMO_RIJEN):
+        regels.append({"regel_rekening": "1100", "regel_credit": "<1>"})
+    such p = str(journaal_v.memoriaal_pagina(memoriaal_model(), {"omschrijving": "A<B", "regels": regels}))
+    amaze p.count("name=\"regel_rekening\"") == journaal_v.MEMO_RIJEN + 1
+    amaze ("value=\"10,00\" aria-label=\"Debet\"" in p)
+    amaze ("value=\"&lt;1&gt;\" aria-label=\"Credit\"" in p)
+    amaze ("<option value=\"4200\" selected>4200 Kantoor</option>" in p)
+    amaze ("<option value=\"c\" selected>" in p)
+    amaze ("name=\"omschrijving\" type=\"text\" value=\"A&lt;B\">" in p)
+wow
+
+such test_memoriaal_regelfout_zonder_link_veldfout_met_link:
+    such regel = str(journaal_v.memoriaal_pagina(memoriaal_model(), {}, fouten.Ongeldig("ongeldig bedrag: x", "regel_debet")))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">ongeldig bedrag: x</p>" in regel)
+    amaze "aria-invalid" not in regel
+    such datum = str(journaal_v.memoriaal_pagina(memoriaal_model(), {}, fouten.Ongeldig("ongeldige datum", "datum")))
+    amaze ("<a href=\"#veld-datum\">ongeldige datum</a>" in datum)
+    amaze ("name=\"datum\" type=\"date\" value=\"2026-07-15\" aria-invalid=\"true\"" in datum)
+    such zonder = str(journaal_v.memoriaal_pagina(memoriaal_model(), {}, fouten.Conflict("tijdvak Q2-2026 is ingediend en vergrendeld")))
+    amaze ("role=\"alert\">tijdvak Q2-2026 is ingediend en vergrendeld</p>" in zonder)
+wow
+
+such test_storno_formulier:
+    such p = str(journaal_v.storno_pagina(storno_model()))
+    amaze ("<title>Storno · Boekhond</title>" in p)
+    amaze ("<h1>Storno</h1><p>Storno van j-1: 2026-07-01, verkoop &lt;a&gt;</p>" in p)
+    amaze ("<form action=\"/journaal/storno\" method=\"post\">\n<input type=\"hidden\" name=\"id\" value=\"j-1\">" in p)
+    amaze ("<label for=\"veld-datum\">Datum storno<input id=\"veld-datum\" name=\"datum\" type=\"date\" value=\"2026-07-15\" required>" in p)
+    amaze ("<button type=\"submit\">Storneer</button>" in p)
+    such fout = str(journaal_v.storno_pagina(storno_model(), {"datum": "2026-13-01"}, fouten.Ongeldig("ongeldige datum")))
+    amaze ("<p id=\"formulierfout\" class=\"fout\" role=\"alert\">ongeldige datum</p>" in fout)
+    amaze ("value=\"2026-13-01\"" in fout)
+wow
+
+such test_storno_weigering_zonder_formulier:
+    such p = str(journaal_v.storno_pagina(storno_model("post j-1 is al gestorneerd door j-2")))
+    amaze ("<main id=\"inhoud\">\n<p>post j-1 is al gestorneerd door j-2</p><h1>Storno</h1>" in p)
+    amaze "<form" not in p.split("<main")[1]
+    such fout = str(journaal_v.storno_pagina(storno_model("x"), {}, fouten.Conflict("post j-1 is al gestorneerd door j-2")))
+    amaze ("<p class=\"fout\">post j-1 is al gestorneerd door j-2</p><h1>Storno</h1>" in fout)
+    amaze "<p>x</p>" not in fout
+wow
+wow

@@ -1,6 +1,5 @@
 so howl
 so pack
-so strings
 so "../lib/teksten.doge"
 so "../web/http.doge"
 
@@ -54,60 +53,66 @@ wow
 such test_bouw_response_content_length_is_bytes:
     such raw = http.bouw_response(http.html_response("€"))
     such txt = raw.decode()
-    amaze strings.contains(txt, "HTTP/1.1 200 OK")
-    amaze strings.contains(txt, "Content-Length: 3")
-    amaze strings.contains(txt, "Content-Type: text/html")
+    amaze ("HTTP/1.1 200 OK" in txt)
+    amaze ("Content-Length: 3" in txt)
+    amaze ("Content-Type: text/html" in txt)
 wow
 
 such test_veiligheidskoppen_op_elke_response:
     for resp in [http.html_response("x"), http.redirect("/"), http.csv_response("a.csv", "x"), {"status": 200, "headers": {"Content-Type": "image/png"}, "body": bytes("")}]:
         such txt = http.bouw_response(resp).decode()
         such csp = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
-        amaze strings.contains(txt, "Content-Security-Policy: {csp}require-trusted-types-for 'script'; trusted-types 'none'{teksten.CRLF}")
-        amaze strings.contains(txt, "X-Frame-Options: DENY{teksten.CRLF}")
-        amaze strings.contains(txt, "X-Content-Type-Options: nosniff{teksten.CRLF}")
-        amaze strings.contains(txt, "Referrer-Policy: same-origin{teksten.CRLF}")
-        amaze strings.contains(txt, "Permissions-Policy: camera=(), microphone=(), geolocation=(){teksten.CRLF}")
-        amaze strings.contains(txt, "Cross-Origin-Opener-Policy: same-origin{teksten.CRLF}")
-        amaze strings.contains(txt, "Cross-Origin-Resource-Policy: same-origin{teksten.CRLF}")
+        amaze ("Content-Security-Policy: {csp}require-trusted-types-for 'script'; trusted-types 'none'{teksten.CRLF}" in txt)
+        amaze ("X-Frame-Options: DENY{teksten.CRLF}" in txt)
+        amaze ("X-Content-Type-Options: nosniff{teksten.CRLF}" in txt)
+        amaze ("Referrer-Policy: same-origin{teksten.CRLF}" in txt)
+        amaze ("Permissions-Policy: camera=(), microphone=(), geolocation=(){teksten.CRLF}" in txt)
+        amaze ("Cross-Origin-Opener-Policy: same-origin{teksten.CRLF}" in txt)
+        amaze ("Cross-Origin-Resource-Policy: same-origin{teksten.CRLF}" in txt)
 wow
 
 such test_cache_control:
     for resp in [http.html_response("x"), http.redirect("/"), http.tekst_response(404, "weg")]:
-        amaze strings.contains(http.bouw_response(resp).decode(), "Cache-Control: no-cache{teksten.CRLF}")
+        amaze ("Cache-Control: no-cache{teksten.CRLF}" in http.bouw_response(resp).decode())
     for resp in [http.csv_response("a.csv", "x"), http.download_response("a.json", http.JSON, "\{}")]:
         such txt = http.bouw_response(resp).decode()
-        amaze strings.contains(txt, "Cache-Control: no-store{teksten.CRLF}")
-        amaze not strings.contains(txt, "no-cache")
+        amaze ("Cache-Control: no-store{teksten.CRLF}" in txt)
+        amaze "no-cache" not in txt
 wow
 
 such test_niet_gewijzigd_zonder_body:
     such resp = {"status": 304, "headers": {"ETag": "\"abc\""}, "body": ""}
     such txt = http.bouw_response(resp).decode()
-    amaze strings.contains(txt, "HTTP/1.1 304 Not Modified{teksten.CRLF}")
-    amaze strings.contains(txt, "ETag: \"abc\"{teksten.CRLF}")
-    amaze not strings.contains(txt, "Content-Length")
-    amaze not strings.contains(txt, "{teksten.CRLF}Content-Type:")
-    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
+    amaze ("HTTP/1.1 304 Not Modified{teksten.CRLF}" in txt)
+    amaze ("ETag: \"abc\"{teksten.CRLF}" in txt)
+    amaze "Content-Length" not in txt
+    amaze "{teksten.CRLF}Content-Type:" not in txt
+    amaze txt.ends_with("{teksten.CRLF}{teksten.CRLF}")
 wow
 
 such test_csp_staat_geen_inline_toe:
-    amaze not strings.contains(http.CSP, "unsafe")
-    amaze not strings.contains(http.CSP, "*")
+    amaze "unsafe" not in http.CSP
+    amaze "*" not in http.CSP
 wow
 
 such test_redirect:
     such txt = http.bouw_response(http.redirect("/inbox")).decode()
-    amaze strings.contains(txt, "303 See Other")
-    amaze strings.contains(txt, "Location: /inbox")
-    amaze strings.contains(txt, "Content-Length: 0")
+    amaze ("303 See Other" in txt)
+    amaze ("Location: /inbox" in txt)
+    amaze ("Content-Length: 0" in txt)
 wow
 
 such test_tekst_response:
     such txt = http.bouw_response(http.tekst_response(404, "weg")).decode()
-    amaze strings.contains(txt, "404 Not Found")
-    amaze strings.contains(txt, "Content-Type: text/plain")
-    amaze strings.contains(txt, "{teksten.CRLF}{teksten.CRLF}weg")
+    amaze ("404 Not Found" in txt)
+    amaze ("Content-Type: text/plain" in txt)
+    amaze ("{teksten.CRLF}{teksten.CRLF}weg" in txt)
+wow
+
+such test_statusregel:
+    for geval in [[404, "404 Not Found"], [409, "409 Conflict"], [502, "502 Bad Gateway"], [500, "500 Internal Server Error"], [418, "418 "]]:
+        such txt = http.bouw_response(http.tekst_response(geval[0], "x")).decode()
+        amaze txt.starts_with("HTTP/1.1 {geval[1]}{teksten.CRLF}")
 wow
 
 such test_is_loopback:
@@ -135,8 +140,8 @@ wow
 such test_header_crlf_gestript:
     such resp = {"status": 303, "headers": {"Location": "/ok\r\nSet-Cookie: evil=1"}, "body": ""}
     such txt = http.bouw_response(resp).decode()
-    amaze strings.contains(txt, "Location: /okSet-Cookie: evil=1")
-    amaze not strings.contains(txt, "/ok\r\nSet-Cookie")
+    amaze ("Location: /okSet-Cookie: evil=1" in txt)
+    amaze "/ok\r\nSet-Cookie" not in txt
 wow
 
 such test_oversize_body_geweigerd:
@@ -213,9 +218,9 @@ wow
 
 such test_head_response_zonder_body:
     such txt = http.bouw_response(http.html_response("€"), true).decode()
-    amaze strings.contains(txt, "Content-Length: 3{teksten.CRLF}")
-    amaze txt[-4:] == "{teksten.CRLF}{teksten.CRLF}"
-    amaze not strings.contains(txt, "€")
+    amaze ("Content-Length: 3{teksten.CRLF}" in txt)
+    amaze txt.ends_with("{teksten.CRLF}{teksten.CRLF}")
+    amaze "€" not in txt
 wow
 
 such test_serveer_trage_client_blokkeert_niet:
@@ -233,7 +238,7 @@ such test_serveer_trage_client_blokkeert_niet:
     amaze item[0]["peer_host"] == "127.0.0.1"
     pack.drop(item[1], http.bouw_response(http.tekst_response(200, "ok")))
     such antwoord = howl.recv_line(client)
-    amaze strings.contains(antwoord, "200 OK")
+    amaze ("200 OK" in antwoord)
     howl.close(client)
     howl.close(traag)
     howl.close(idle)
@@ -285,4 +290,16 @@ such test_download_response:
     amaze resp["headers"] == verwacht
     amaze http.csv_response("journaal-Q1-2026.csv", "x")["headers"]["Content-Disposition"] == "attachment; filename=\"journaal-Q1-2026.csv\""
 wow
+such test_content_disposition_hex_per_byte:
+    amaze http.content_disposition("50% ü.pdf") == "attachment; filename=\"50% _.pdf\"; filename*=UTF-8''50%25%20%C3%BC.pdf"
+wow
+
+such test_is_loopback_haken_randgevallen:
+    amaze not http.is_loopback("[")
+    amaze not http.is_loopback("[]")
+    amaze not http.is_loopback("[127.0.0.2]")
+    amaze http.is_loopback("[127.0.0.1]")
+    amaze not http.is_loopback("")
+wow
+
 wow

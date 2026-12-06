@@ -1,45 +1,47 @@
 so rekeningen
 so terugkerend
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so REKENING = "rekening"
 so KOSTENSJABLOON = "kostensjabloon"
 
-# Het record dat de bevestigpagina toont, of none bij een onbekend id.
 such bevestiging much store, soort, id:
+    such item = none
     if soort == REKENING:
-        return rekeningen.zoek(rekeningen.alle(store), id)
-    if soort == KOSTENSJABLOON:
-        return terugkerend.zoek(terugkerend.alle(store), id)
-    bonk meldingen.onbekende_activeringssoort(soort)
+        very item = rekeningen.zoek(rekeningen.alle(store), id)
+    elif soort == KOSTENSJABLOON:
+        very item = terugkerend.zoek(terugkerend.alle(store), id)
+    else:
+        bonk fouten.Ongeldig(meldingen.onbekende_activeringssoort(soort))
+    if item == none:
+        bonk fouten.NietGevonden(meldingen.ONBEKENDE_REKENING if soort == REKENING else meldingen.ONBEKEND_KOSTENSJABLOON)
+    return item
 wow
 
-# Nooit verwijderen (bewaarplicht): deactiveren bewaart de historie. none bij een onbekend id.
+# Nooit verwijderen (bewaarplicht): deactiveren bewaart de historie.
 such deactiveer much store, soort, id:
-    if bevestiging(store, soort, id) == none:
-        return none
+    bevestiging(store, soort, id)
     if soort == KOSTENSJABLOON:
         return terugkerend.deactiveer(store, id)
     if rekeningen.SYSTEEM.contains(id):
-        bonk meldingen.systeemrekening(id)
+        bonk fouten.Conflict(meldingen.systeemrekening(id))
     such sjabloon = terugkerend.gebruikt_rekening(store, id)
     if sjabloon != none:
         such oms = sjabloon["omschrijving"]
-        bonk meldingen.rekening_in_sjabloon(id, oms)
+        bonk fouten.Conflict(meldingen.rekening_in_sjabloon(id, oms))
     return rekeningen.deactiveer(store, id)
 wow
 
 # Geen dubbele boeking na heractiveren: genereer slaat een al geboekte sjabloon+maand over.
 such activeer much store, soort, id:
     such item = bevestiging(store, soort, id)
-    if item == none:
-        return none
     if soort == REKENING:
         return rekeningen.activeer(store, id)
     such rek = rekeningen.zoek(rekeningen.alle(store), item["kosten_rek"])
     if rek == none or not rek["actief"]:
         such nr = item["kosten_rek"]
-        bonk meldingen.kostenrekening_eerst_activeren(nr)
+        bonk fouten.Conflict(meldingen.kostenrekening_eerst_activeren(nr))
     return terugkerend.activeer(store, id)
 wow
 wow

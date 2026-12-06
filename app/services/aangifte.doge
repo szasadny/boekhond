@@ -1,5 +1,6 @@
 so btw
 so journaal
+so boekingen
 so rekeningen
 so tijdvak
 so mollie
@@ -8,6 +9,7 @@ so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/csv.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../core/meldingen.doge"
 
 so BALANS_TYPES = [rekeningen.TYPE_ACTIVA, rekeningen.TYPE_PASSIVA, rekeningen.TYPE_EIGEN_VERMOGEN]
@@ -21,9 +23,9 @@ such suppletie_signaal much posten, aangiften, j, kw:
         if not journaal.in_tijdvak(p, j, kw):
             continue
         such od = none
-        if p.has("correctie_van_datum") and p["correctie_van_datum"] != none:
+        if p.get("correctie_van_datum") != none:
             very od = p["correctie_van_datum"]
-        elif p.has("storno_van") and p["storno_van"] != none:
+        elif p.get("storno_van") != none:
             such orig = journaal.zoek_post(posten, p["storno_van"])
             if orig != none:
                 very od = orig["datum"]
@@ -32,12 +34,10 @@ such suppletie_signaal much posten, aangiften, j, kw:
         if not tijdvak.is_ingediend(aangiften, datum.jaar(od), datum.kwartaal(od)):
             continue
         such tv = "{datum.jaar(od)}-Q{datum.kwartaal(od)}"
-        if not netto.has(tv):
-            netto[tv] = dec("0")
-        netto[tv] = netto[tv] + btw.post_effect(p)
+        netto[tv] = netto.get(tv, dec("0")) + btw.post_effect(p)
         very aantal = aantal + 1
     such s = btw.suppletie(netto)
-    return {"bedrag": s["bedrag"], "aantal": aantal, "verplicht": s["verplicht"]}
+    return {"bedrag": s["bedrag"], "aantal": aantal, "verplicht": s["verplicht"], "termijn_weken": btw.SUPPLETIE_TERMIJN_WEKEN}
 wow
 
 # Een ingediend record en een open berekening krijgen dezelfde vorm, met elke rubriek uit RUBRIEKEN.
@@ -56,10 +56,6 @@ such snapshot much bron, status, ingediend_op, onbekend:
     }
 wow
 
-such cijfers much store, j, kw:
-    return cijfers_uit(journaal.alle(store), tijdvak.alle(store), j, kw)
-wow
-
 # Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
 such cijfers_uit much posten, aangiften, j, kw:
     such a = tijdvak.vind(aangiften, j, kw)
@@ -73,18 +69,23 @@ such controleer much store, j, kw:
     tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
 wow
 
-# Journaal en aangiften één keer gelezen per read model; bonkt bij een ongeldig tijdvak.
+# Journaal en aangiften één keer gelezen per request; een ontbrekend jaar of kwartaal wordt het te-doen tijdvak.
 such basis much store, j, kw, vandaag:
-    such vroegste = journaal.vroegste(store)
-    tijdvak.controleer(j, kw, vandaag, vroegste)
-    return {"posten": journaal.alle(store), "aangiften": tijdvak.alle(store), "vandaag": vandaag, "vroegste": vroegste}
+    such posten = journaal.alle(store)
+    such aangiften = tijdvak.alle(store)
+    such vroegste = journaal.vroegste_uit(posten)
+    such gj, gkw = tijdvak.gekozen(aangiften, j, kw, vandaag, vroegste)
+    tijdvak.controleer(gj, gkw, vandaag, vroegste)
+    return {"jaar": gj, "kwartaal": gkw, "posten": posten, "aangiften": aangiften, "vandaag": vandaag, "vroegste": vroegste}
 wow
 
 such overzicht much store, j, kw, vandaag:
-    return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
+    return overzicht_uit(store, basis(store, j, kw, vandaag))
 wow
 
-such overzicht_uit much store, b, j, kw:
+such overzicht_uit much store, b:
+    such j = b["jaar"]
+    such kw = b["kwartaal"]
     such posten = b["posten"]
     such vandaag = b["vandaag"]
     such c = cijfers_uit(posten, b["aangiften"], j, kw)
@@ -98,6 +99,7 @@ such overzicht_uit much store, b, j, kw:
         "ingediend": ingediend,
         "ingediend_op": c["ingediend_op"],
         "rubrieken": c["rubrieken"],
+        "rubriek_rijen": [lijsten.met(c["rubrieken"][code], "code", code) for code in btw.RUBRIEKEN],
         "verschuldigd": c[btw.VERSCHULDIGD],
         "voorbelasting": c[btw.VOORBELASTING],
         "saldo": c[btw.SALDO],
@@ -106,6 +108,7 @@ such overzicht_uit much store, b, j, kw:
         "icp": btw.icp_vereist(posten, j, kw),
         "suppletie": suppletie_signaal(posten, b["aangiften"], j, kw),
         "uitleg": u,
+        "btw_regels": btw_regels(u),
         "afronding": afronding_rijen(c, u),
         "heeft_verlegd": heeft_verlegd(u),
         "aansluiting": none if ingediend else aansluiting_uit(store, posten, j, kw, spec),
@@ -114,9 +117,9 @@ such overzicht_uit much store, b, j, kw:
     }
 wow
 
-such eerdere_open much store, j, kw, vandaag, vroegste:
+such eerdere_open much aangiften, j, kw, vandaag, vroegste:
     such uit = []
-    for t in tijdvak.openstaande(store, vandaag, vroegste):
+    for t in tijdvak.openstaande(aangiften, vandaag, vroegste):
         if datum.kwartaal_nummer(t["jaar"], t["kwartaal"]) < datum.kwartaal_nummer(j, kw):
             uit.append(t)
     return uit
@@ -125,18 +128,27 @@ wow
 # Privégebruik alleen in Q4 van een nog open tijdvak, standaard geboekt op de laatste dag van het jaar.
 such doen much store, config, j, kw, vandaag:
     such b = basis(store, j, kw, vandaag)
-    such ov = overzicht_uit(store, b, j, kw)
+    such ov = overzicht_uit(store, b)
     such prive = none
-    if kw == btw.PRIVEGEBRUIK_KWARTAAL and not ov["ingediend"]:
-        very prive = {"datum": datum.kwartaal_grenzen(j, kw)[1]}
+    if ov["kwartaal"] == btw.PRIVEGEBRUIK_KWARTAAL and not ov["ingediend"]:
+        very prive = {"datum": datum.kwartaal_grenzen(ov["jaar"], ov["kwartaal"])[1]}
     return {
         "overzicht": ov,
         "mollie_actief": mollie.bron(config) != none,
         "laatste_sync": mollie.laatste_sync(store),
-        "inbox": len(koppeling.inbox(store)),
-        "eerdere": eerdere_open(store, j, kw, vandaag, b["vroegste"]),
+        "inbox": koppeling.aantal_inbox(store, b["posten"]),
+        "eerdere": eerdere_open(b["aangiften"], ov["jaar"], ov["kwartaal"], vandaag, b["vroegste"]),
         "privegebruik": prive,
     }
+wow
+
+# Een boeking pakt nooit stil een ander tijdvak dan het formulier noemt.
+such boek_privegebruik much store, j, kw, datum_s, grondslag:
+    controleer(store, j, kw)
+    datum.controleer(datum_s)
+    if not datum.in_kwartaal(datum_s, j, kw):
+        bonk fouten.Ongeldig(meldingen.datum_buiten_tijdvak(kw, j), veld = "datum")
+    return boekingen.boek_privegebruik(store, datum_s, grondslag)
 wow
 
 such lijst much store:
@@ -148,39 +160,37 @@ wow
 
 such print much store, j, kw:
     such b = basis(store, j, kw, store.vandaag())
-    return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers_uit(b["posten"], b["aangiften"], j, kw))}
+    such c = cijfers_uit(b["posten"], b["aangiften"], b["jaar"], b["kwartaal"])
+    return {"jaar": b["jaar"], "kwartaal": b["kwartaal"], "portaal_rijen": btw.portaal_rijen(c)}
 wow
 
 # Machine-leesbaar: hele euro's zonder duizendtallen-punt.
 such export much store, j, kw:
     such b = basis(store, j, kw, store.vandaag())
-    such c = cijfers_uit(b["posten"], b["aangiften"], j, kw)
+    such c = cijfers_uit(b["posten"], b["aangiften"], b["jaar"], b["kwartaal"])
     such rijen = []
     for code in btw.RUBRIEKEN:
         such rb = c["rubrieken"][code]
         rijen.append([code, str(rb["bedrag"]), str(rb["btw"])])
     for totaal in [btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO]:
         rijen.append([totaal, "", str(c[totaal])])
-    return {"naam": "aangifte-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
+    return {"naam": "aangifte-{datum.kwartaal_label(b["jaar"], b["kwartaal"])}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
 wow
 
 such dien_in much store, j, kw:
-    controleer(store, j, kw)
+    such posten = journaal.alle(store)
+    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste_uit(posten))
     if tijdvak.is_ingediend(tijdvak.alle(store), j, kw):
-        bonk meldingen.tijdvak_al_ingediend(kw, j)
+        bonk fouten.Conflict(meldingen.tijdvak_al_ingediend(kw, j))
     such grenzen = datum.kwartaal_grenzen(j, kw)
     if datum.sleutel(store.vandaag()) <= datum.sleutel(grenzen[1]):
-        bonk meldingen.tijdvak_niet_afgelopen(kw, j)
-    such snap = btw.rubrieken(journaal.alle(store), j, kw)
+        bonk fouten.Conflict(meldingen.tijdvak_niet_afgelopen(kw, j))
+    such snap = btw.rubrieken(posten, j, kw)
     return tijdvak.leg_vast(store, j, kw, snap)
 wow
 
 such beweging much post, rekening:
-    such som = dec("0")
-    for r in post["regels"]:
-        if r["rekening"] == rekening:
-            very som = som + geld.bedrag(r["debet"]) - geld.bedrag(r["credit"])
-    return som
+    return dec("0") + sum([geld.bedrag(r["debet"]) - geld.bedrag(r["credit"]) for r in post["regels"] if r["rekening"] == rekening])
 wow
 
 # "afwijkend": posten waarvan de geboekte btw niet aansluit op de btw-codes, in de praktijk
@@ -219,10 +229,20 @@ such heeft_verlegd much u:
     return false
 wow
 
+such btw_regels much u:
+    such uit = []
+    for sp in u["posten"]:
+        for r in sp["regels"]:
+            such rij = {"datum": sp["datum"], "omschrijving": sp["omschrijving"], "label": btw.label(r["code"])}
+            rij.update(r)
+            uit.append(rij)
+    return uit
+wow
+
 # Btw-betaling of -teruggave raakt alleen balansrekeningen en hoort niet in de aansluiting.
 such is_afrekening much post, reks:
     for r in post["regels"]:
-        if r.has("btw_code") and r["btw_code"] != none:
+        if r.get("btw_code") != none:
             return false
         if not reks.has(r["rekening"]) or not BALANS_TYPES.contains(reks[r["rekening"]]["type"]):
             return false
@@ -232,13 +252,9 @@ wow
 # Op de cent, vóór afronding op hele euro's, zodat de toegestane euro-afronding nooit een verschil geeft.
 such aansluiting_uit much store, posten, j, kw, spec:
     such reks = rekeningen.per_nummer(store)
-    such geboekt_af = dec("0")
-    such geboekt_voor = dec("0")
-    for p in posten:
-        if not journaal.in_tijdvak(p, j, kw) or is_afrekening(p, reks):
-            continue
-        very geboekt_af = geboekt_af - beweging(p, rekeningen.REK_AF_TE_DRAGEN)
-        very geboekt_voor = geboekt_voor + beweging(p, rekeningen.REK_VOORBELASTING)
+    such relevant = [p for p in posten if journaal.in_tijdvak(p, j, kw) and not is_afrekening(p, reks)]
+    such geboekt_af = dec("0") - sum([beweging(p, rekeningen.REK_AF_TE_DRAGEN) for p in relevant])
+    such geboekt_voor = dec("0") + sum([beweging(p, rekeningen.REK_VOORBELASTING) for p in relevant])
     such verschil_af = spec["verschuldigd"] - geboekt_af
     such verschil_voor = spec["voorbelasting"] - geboekt_voor
     return {
@@ -249,6 +265,8 @@ such aansluiting_uit much store, posten, j, kw, spec:
         "geboekt_voor": geboekt_voor,
         "verschil_voor": verschil_voor,
         "klopt": verschil_af == 0 and verschil_voor == 0,
+        "rekening_af": rekeningen.REK_AF_TE_DRAGEN,
+        "rekening_voor": rekeningen.REK_VOORBELASTING,
     }
 wow
 wow

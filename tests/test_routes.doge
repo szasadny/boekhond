@@ -1,5 +1,4 @@
 so hunt
-so strings
 so "../app/routes.doge"
 so "../app/core/paden.doge"
 so "../app/core/config.doge"
@@ -10,7 +9,7 @@ so NAAM = "routes"
 so AFWIJKEND = {paden.JOURNAAL_STORNO: 404, paden.AANGIFTE_DIEN_IN: 400}
 
 such verwerk much s, methode, pad, extra = {}:
-    return routes.maak_router().verwerk(fixtures.req(s, methode, pad, extra))
+    return fixtures.bedien(routes.maak_router().verwerk, fixtures.req(s, methode, pad, extra))
 wow
 
 such met_token much extra = {}:
@@ -23,7 +22,7 @@ wow
 such test_routes_get_zonder_param:
     such s = fixtures.verse_store(NAAM)
     for r in routes.ROUTES:
-        if r[0] != "GET" or strings.contains(r[1], "\{"):
+        if r[0] != "GET" or "\{" in r[1]:
             continue
         such verwacht = AFWIJKEND[r[1]] if AFWIJKEND.has(r[1]) else 200
         such st = verwerk(s, "GET", r[1])["status"]
@@ -35,14 +34,34 @@ such test_routes_onbekend_id_is_404:
     such s = fixtures.verse_store(NAAM)
     such n = 0
     for r in routes.ROUTES:
-        if r[0] != "GET" or not strings.contains(r[1], "\{"):
+        if r[0] != "GET" or "\{" not in r[1]:
             continue
         such pad = hunt.replace("\\\{[a-z]+\\}", r[1], "onbekend")
-        amaze strings.contains(pad, "onbekend"), pad
+        amaze ("onbekend" in pad), pad
         such st = verwerk(s, "GET", pad)["status"]
         amaze st == 404, "GET {pad} gaf {st}"
         n += 1
-    amaze n == 4
+    amaze n == 2
+    fixtures.schoon(NAAM)
+wow
+
+such test_routes_rekening_deactiveren_alleen_post:
+    such s = fixtures.verse_store(NAAM)
+    such pad = paden.rekening_deactiveer("4200")
+    such get = verwerk(s, "GET", pad)
+    amaze get["status"] == 405
+    amaze get["headers"]["Allow"] == "POST"
+    amaze verwerk(s, "POST", pad)["status"] == 200
+    fixtures.schoon(NAAM)
+wow
+
+such test_routes_kostensjabloon_deactiveren_alleen_post:
+    such s = fixtures.verse_store(NAAM)
+    such pad = paden.terugkerend_deactiveer("s-1")
+    such get = verwerk(s, "GET", pad)
+    amaze get["status"] == 405
+    amaze get["headers"]["Allow"] == "POST"
+    amaze verwerk(s, "POST", pad)["status"] == 404
     fixtures.schoon(NAAM)
 wow
 

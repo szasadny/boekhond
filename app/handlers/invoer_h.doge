@@ -1,6 +1,7 @@
 so "../../web/forms.doge"
 so "../../web/multipart.doge"
 so "../../lib/geld.doge"
+so "../../lib/fouten.doge"
 
 such store much req:
     return req["ctx"]["store"]
@@ -22,23 +23,22 @@ such param much req, naam:
     return req["params"][naam]
 wow
 
-# ?tv=JJJJ-K, anders ?j=&kw=, anders standaard; een kwartaal buiten 1..4 geeft ook standaard.
-such tijdvak_keuze much req, standaard:
+# ?tv=JJJJ-K, anders ?j=&kw=; een ontbrekend deel is none, een ongeldige tv of een kwartaal buiten 1..4 maakt beide none.
+such gevraagd_tijdvak much req:
     such query = req["query"]
-    such j = forms.geheel(query, "j", standaard[0])
-    such kw = forms.geheel(query, "kw", standaard[1])
+    such j = forms.geheel(query, "j", none)
+    such kw = forms.geheel(query, "kw", none)
     such tv = forms.enkel(query, "tv", "")
     if len(tv) == 6 and tv[4] == "-":
         pls
             very j = int(tv[0:4])
             very kw = int(tv[5:6])
         oh no err!
-            if err.type != "ValueError":
+            if not isa(err, ValueError):
                 bonk err
-            very j = standaard[0]
-            very kw = standaard[1]
-    if kw < 1 or kw > 4:
-        return standaard
+            return [none, none]
+    if kw != none and (kw < 1 or kw > 4):
+        return [none, none]
     return [j, kw]
 wow
 
@@ -48,9 +48,9 @@ wow
 
 such upload_bestanden much req, geen_upload, leeg:
     if not req["headers"].has("content-type"):
-        bonk geen_upload
+        bonk fouten.Ongeldig(geen_upload)
     if len(req["body"]) == 0:
-        bonk leeg
+        bonk fouten.Ongeldig(leeg)
     such grens = multipart.grens_uit_content_type(req["headers"]["content-type"][0])
     return multipart.parse(req["body"], grens)["bestanden"]
 wow
@@ -59,15 +59,18 @@ such bevestigd much req:
     return forms.enkel(velden(req), "bevestig", "") == "ja"
 wow
 
+such waarden much velden:
+    return {k: velden[k][0] for k in velden.keys() if len(velden[k]) > 0}
+wow
+
 such bedrag much velden, naam:
-    return geld.parse(forms.enkel(velden, naam, ""))
+    return fouten.met_veld(naam, much: geld.parse(forms.enkel(velden, naam, "")))
 wow
 
 such bedrag_of_none much velden, naam:
-    such tekst = forms.enkel(velden, naam, "")
-    if tekst == "":
+    if forms.enkel(velden, naam, "") == "":
         return none
-    return geld.parse(tekst)
+    return bedrag(velden, naam)
 wow
 
 # Herhaalde velden als één velden-Dict per rij; het aantal rijen volgt het eerste veld.

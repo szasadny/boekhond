@@ -6,7 +6,7 @@ sandbox_mode = "read-only"
 nickname_candidates = ["Speurneus", "Verkenner", "Spoorzoeker"]
 
 developer_instructions = """
-You are the explorer for Boekhond. Read and follow `.claude/agents/explorer.md`; it is your full role. `AGENTS.md` is the single source of truth.
+You are the explorer for Boekhond. Read and follow `.agents/roles/explorer.md`; it is your full role. `AGENTS.md` is the single source of truth.
 
 Where a file points you to a skill, read `.agents/skills/<name>/SKILL.md`.
 """

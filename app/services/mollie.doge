@@ -1,5 +1,4 @@
 so hunt
-so strings
 so journaal
 so btw
 so rekeningen
@@ -9,10 +8,10 @@ so mollie_api
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
 so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 so VALUTA = "EUR"
 so MAX_ID_LENGTE = 64
@@ -40,27 +39,19 @@ such gebrek much item, velden, datumveld:
     for v in velden:
         if extern_api.veld(item, [v]) == none:
             return v
-    pls
-        dec(extern_api.veld(item, ["amount", "value"]))
-    oh no err!
-        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
-            bonk err
+    if extern_api.waarde_of_none(much: dec(extern_api.veld(item, ["amount", "value"]))) == none:
         return "amount"
-    pls
-        datum.lokale_datum(item[datumveld])
-    oh no err!
-        if not extern_api.ANTWOORDFOUTEN.contains(err.type):
-            bonk err
+    if extern_api.waarde_of_none(much: datum.lokale_datum(item[datumveld])) == none:
         return datumveld
     return none
 wow
 
 # Geen koersconversie: een niet-EUR bedrag als euro boeken vervalst rubriek 1a.
 such vreemde_valuta much bedrag:
-    such cur = bedrag["currency"] if bedrag.has("currency") else "?"
+    such cur = bedrag.get("currency", "?")
     if cur == VALUTA:
         return none
-    such waarde = bedrag["value"] if bedrag.has("value") else ""
+    such waarde = bedrag.get("value", "")
     return "{cur} {waarde}"
 wow
 
@@ -75,7 +66,7 @@ such naar_post much item, spec:
     such vv = vreemde_valuta(item["amount"])
     if vv != none:
         such valutafout = spec["valutafout"]
-        bonk valutafout(vv, VALUTA)
+        bonk fouten.Ongeldig(valutafout(vv, VALUTA))
     such incl = dec(item["amount"]["value"])
     such delen = btw.verkoop_splits(incl)
     such kant = "debet" if spec["gespiegeld"] else "credit"
@@ -105,7 +96,7 @@ such probeer_post much store, post, ctx, soort, id, mislukt:
         journaal.controleer_post(post, ctx["rek_lijst"], ctx["aangiften"], ctx["vandaag"])
         return true
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         meld_mislukt(store, soort, id, err.message, mislukt)
         return false
@@ -141,7 +132,7 @@ wow
 such betaal_index much posten:
     such idx = {}
     for p in posten:
-        if p.has("mollie_payment_id") and p["mollie_payment_id"] != none:
+        if p.get("mollie_payment_id") != none:
             idx[p["mollie_payment_id"]] = p["id"]
     return idx
 wow
@@ -255,13 +246,13 @@ wow
 
 such laatste_sync much store:
     such inst = instellingen(store)
-    return inst["mollie_laatste_sync"] if inst.has("mollie_laatste_sync") else none
+    return inst.get("mollie_laatste_sync")
 wow
 
 # Geweigerde items die de gebruiker met de hand heeft geboekt.
 such afgehandeld much store:
     such inst = instellingen(store)
-    return inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
+    return inst.get("mollie_afgehandeld", [])
 wow
 
 such afgehandelde_ids much store:
@@ -273,11 +264,11 @@ wow
 
 such markeer_afgehandeld much store, soort, id:
     if not SPECS.has(soort):
-        bonk meldingen.ONBEKEND_SOORT_MOLLIE_ITEM
+        bonk fouten.Ongeldig(meldingen.ONBEKEND_SOORT_MOLLIE_ITEM)
     if len(id) > MAX_ID_LENGTE or not hunt.test("^[A-Za-z0-9_]+$", id):
-        bonk meldingen.ONGELDIG_MOLLIE_ID
+        bonk fouten.Ongeldig(meldingen.ONGELDIG_MOLLIE_ID)
     such inst = instellingen(store)
-    such lijst = inst["mollie_afgehandeld"] if inst.has("mollie_afgehandeld") else []
+    such lijst = inst.get("mollie_afgehandeld", [])
     for a in lijst:
         if a["id"] == id:
             return false
@@ -289,6 +280,8 @@ such markeer_afgehandeld much store, soort, id:
 wow
 
 such sync much store, bron:
+    if bron == none:
+        bonk fouten.Conflict(meldingen.GEEN_MOLLIE_KEY)
     such pres = boek_items(store, bron.betalingen(), PAYMENT)
     such rres = boek_items(store, bron.refunds(), REFUND)
     onthoud_sync(store)
@@ -304,9 +297,9 @@ such samenvatting much res:
     for s in SAMENVATTING:
         if len(res[s[0]]) > 0:
             such tekst = s[1]
-            regels.append([s[0], tekst(strings.join(res[s[0]], ", "))])
+            regels.append([s[0], tekst(res[s[0]].join(", "))])
     such n_geweigerd = len(res["vergrendeld"]) + len(res["geweigerd"]) + len(res["mislukt"])
-    return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels}
+    return {"geboekt": res["geboekt"], "geweigerd": n_geweigerd, "meldingen": regels, "geweigerd_items": res["geweigerd_items"]}
 wow
 
 such payment_id much p, payment_van:
@@ -336,7 +329,9 @@ such post_rijen much posten:
     return rijen
 wow
 
-such overzicht much store:
-    return {"posten": post_rijen(journaal.alle(store)), "laatste_sync": laatste_sync(store), "afgehandeld": afgehandeld(store)}
+such overzicht much store, cfg:
+    such o = {"posten": post_rijen(journaal.alle(store)), "laatste_sync": laatste_sync(store), "afgehandeld": afgehandeld(store)}
+    o["kan_syncen"] = bron(cfg) != none
+    return o
 wow
 wow

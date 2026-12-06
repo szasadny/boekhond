@@ -364,8 +364,9 @@ such test_bank_prive_weigert_priverekening_als_tegenrekening:
             very melding = err.message
         amaze melding == "kies een tegenrekening, niet de privérekening 0900 zelf", kant
     such s = fixtures.verse_store("journaal")
-    amaze "value=\"0900\"" not in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
-    amaze "value=\"1100\"" in journaal_h.bank_inhoud(fixtures.get(s, "/journaal/bank"), "")
+    such bank = journaal_h.bank_formulier(fixtures.get(s, "/journaal/bank"))["body"]
+    amaze "value=\"0900\"" not in bank
+    amaze "value=\"1100\"" in bank
     such resp = journaal_h.bank(fixtures.post(s, "/journaal/bank", "datum=2026-07-15&omschrijving=x&rekening=0900&bedrag=50&kant=storting"))
     amaze resp["status"] == 400
     amaze len(s.laad("journaal", [])) == 0
@@ -377,7 +378,7 @@ such test_inkoop_alleen_op_kostenrekening:
     for g in gevallen:
         such s = fixtures.verse_store("journaal")
         amaze weigering(s, journaal.inkoop_post("2026-07-15", "Lev", "x", dec("50"), "voorbelasting_hoog", g[0])) == g[1], g[0]
-    such h = journaal_h.inkoop_inhoud(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"), "")
+    such h = journaal_h.inkoop_formulier(fixtures.get(fixtures.verse_store("journaal"), "/journaal/inkoop"))["body"]
     amaze "value=\"4200\"" in h
     for nr in ["1100", "0900", "1510", "8000"]:
         amaze "value=\"{nr}\"" not in h, nr
@@ -399,7 +400,10 @@ wow
 
 such test_privegebruik_redirect_naar_tijdvak_van_boekdatum:
     such s = fixtures.verse_store("journaal")
-    such req = fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31")
+    such anders = aangifte_h.privegebruik(fixtures.post(s, "/aangifte/privegebruik", "j=2026&kw=4&grondslag=100%2C00&datum=2025-12-31"))
+    amaze anders["status"] == 400 and "datum valt niet in tijdvak Q4-2026" in anders["body"]
+    amaze len(s.laad("journaal", [])) == 0
+    such req = fixtures.post(s, "/aangifte/privegebruik", "j=2025&kw=4&grondslag=100%2C00&datum=2025-12-31")
     such resp = aangifte_h.privegebruik(req)
     amaze resp["status"] == 303
     amaze resp["headers"]["Location"] == "/aangifte/doen?j=2025&kw=4"
@@ -421,7 +425,7 @@ such test_bewaar_alle_nummert_en_audit_per_post:
     amaze len(lijst) == 3
     amaze lijst[2]["regels"][0]["debet"] == "30"
     such audit = s.laad_audit()
-    amaze fixtures.aantal(audit, "journaalpost") == 3
+    amaze audit.count("journaalpost") == 3
     amaze journaal.bewaar_alle(s, []) == []
     fixtures.schoon("journaal")
 wow

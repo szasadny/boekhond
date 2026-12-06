@@ -1,9 +1,9 @@
 so fetch
 so hunt
-so strings
 so "../app/store/store.doge"
 so "../app/services/rekeningen.doge"
 so "../web/forms.doge"
+so "../app/handlers/antwoord_h.doge"
 
 so MAP_VOORVOEGSEL = "tmp_test_"
 so CTX = "ctx"
@@ -47,8 +47,7 @@ wow
 
 such config much data_dir, extra = {}:
     such uit = {"poort": 8085, "data_dir": data_dir, "mollie_key": none, "intern_token": INTERN_TOKEN, "wise_token": none, "bind_host": LOOPBACK, "toegestane_hosts": []}
-    for k in extra:
-        uit[k] = extra[k]
+    uit.update(extra)
     return uit
 wow
 
@@ -62,21 +61,12 @@ such req much s, methode, pad, extra = {}, cfg = none:
         very c = config(data_dir)
     such uit = {"method": methode, "path": pad, "query": {}, "headers": {}, "body": "", "params": {}, "peer_host": LOOPBACK}
     uit[CTX] = {"store": s, "config": c}
-    for k in extra:
-        uit[k] = extra[k]
+    uit.update(extra)
     return uit
 wow
 
 such codeer_component much s:
-    such uit = ""
-    for i in range(len(s)):
-        such ch = s[i]
-        if hunt.test("^[A-Za-z0-9._~-]$", ch):
-            very uit = uit + ch
-        else:
-            for b in bytes(ch):
-                very uit = uit + "%" + strings.beeg(bytes([b]).hex())
-    return uit
+    return [char(b) if hunt.test(r"^[A-Za-z0-9._~-]$", char(b)) else "%{b:02X}" for b in bytes(s)].join("")
 wow
 
 # Paren [naam, waarde]; een naam mag herhalen, zoals een formulier met rijen.
@@ -84,7 +74,7 @@ such formulier much paren:
     such delen = []
     for p in paren:
         delen.append(codeer_component(p[0]) + "=" + codeer_component(p[1]))
-    return strings.join(delen, "&")
+    return delen.join("&")
 wow
 
 such get much s, pad, query = "":
@@ -127,6 +117,17 @@ such vang much f:
     return none
 wow
 
+# Zoals de request-loop: een Fout wordt het antwoord van antwoord_h.fout_antwoord, elke andere fout gaat door.
+such bedien much handler, r:
+    pls
+        return handler(r)
+    oh no err!
+        such resp = antwoord_h.fout_antwoord(err)
+        if resp == none:
+            bonk err
+        return resp
+wow
+
 such fout_van much f:
     such err = vang(f)
     if err == none:
@@ -141,13 +142,9 @@ such waarde_of_fout much f:
         return err.message
 wow
 
-such aantal much tekst, deel:
-    return len(strings.split(tekst, deel)) - 1
-wow
-
 such audit_regels much s, filter = "":
     such uit = []
-    for r in strings.split(s.laad_audit(), "\n"):
+    for r in s.laad_audit().split("\n"):
         if r != "" and filter in r:
             uit.append(r)
     return uit

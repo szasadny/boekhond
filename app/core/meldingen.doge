@@ -9,11 +9,13 @@ so REGEL_MET_BEDRAG_ZONDER_REKENING = "regel met bedrag mist een rekening"
 so TE_WEINIG_REGELS = "een journaalpost heeft minstens twee regels"
 so POST_BALANCEERT_NIET = "post balanceert niet: som(debet) != som(credit)"
 so POST_ZONDER_BEDRAG = "een journaalpost moet een bedrag groter dan nul hebben"
+so STORNO_VAN = "Storno van"
+so GESTORNEERD_DOOR = "Gestorneerd door"
+so TERUGBETAALD_VIA = "Terugbetaald via"
+so MOLLIE_REFUND = "Mollie-refund"
 so KIES_KOSTENREKENING = "kies een kostenrekening"
 so PRIVEGEBRUIK_ALLEEN_IN_Q4 = "privégebruik-correctie hoort in Q4 (laatste aangifte van het jaar)"
 so GRONDSLAG_PRIVEGEBRUIK_NIET_POSITIEF = "grondslag privégebruik moet groter zijn dan 0"
-so JOURNAALPOST_NIET_GEVONDEN = "journaalpost niet gevonden"
-so EEN_POST_GEBOEKT = "1 post geboekt"
 so GEEN_MULTIPART_UPLOAD = "geen multipart-upload"
 so KIES_BESTAND = "kies een bestand"
 so LEEG_BESTAND = "leeg bestand"
@@ -36,6 +38,14 @@ so GEEN_EXPORTBESTAND = "geen exportbestand geüpload"
 so INSTANCE_NIET_LEEG = "deze instance heeft al een administratie; importeren kan alleen op een lege instance"
 so EXPORT_ONVERWACHTE_STRUCTUUR = "export ongeldig: onverwachte structuur"
 so INTERNE_FOUT = "interne fout"
+so GEEN_OPTIE = "(geen)"
+so KIES_KOSTENREKENING_OPTIE = "(kies kostenrekening)"
+so STANDAARD_KOSTENREKENING_OPTIE = "standaard van de kostenrekening"
+so STORTING_OPTIE = "storting (geld erin)"
+so ONTTREKKING_OPTIE = "onttrekking (geld eruit)"
+so ANNULEREN = "Annuleren"
+so TERMIJN_VERSTREKEN = "Termijn verstreken."
+so BTW_LEGENDA_VRAAG = "Wat betekenen de btw-codes?"
 
 such onbekende_btw_code much code:
     return "onbekende btw-code: {code}"
@@ -125,10 +135,6 @@ such prive_als_tegenrekening much nummer:
     return "kies een tegenrekening, niet de privérekening {nummer} zelf"
 wow
 
-such posten_geboekt much n:
-    return "{n} posten geboekt"
-wow
-
 such en_geweigerd much n:
     return ", {n} geweigerd"
 wow
@@ -149,10 +155,6 @@ such al_terugbetaald much id, refund_id:
     return "post {id} is al deels of geheel terugbetaald via refund-post {refund_id} en kan niet gestorneerd worden"
 wow
 
-such onbekende_post much id:
-    return "Onbekende post: {id}"
-wow
-
 such ongeldig_kwartaal much kw:
     return "ongeldig kwartaal {kw}, kies 1 t/m 4"
 wow
@@ -167,6 +169,10 @@ wow
 
 such tijdvak_niet_afgelopen much kw, j:
     return "tijdvak {datum.kwartaal_label(j, kw)} is nog niet afgelopen"
+wow
+
+such datum_buiten_tijdvak much kw, j:
+    return "datum valt niet in tijdvak {datum.kwartaal_label(j, kw)}"
 wow
 
 such bestandstype_niet_toegestaan much ext:
@@ -257,6 +263,10 @@ such mollie_post_geweigerd much ids:
     return "Niet geboekt, post geweigerd: {ids}."
 wow
 
+such mollie_gemarkeerd much id:
+    return "{id} is als afgehandeld gemarkeerd."
+wow
+
 such wise_status much status:
     return "Wise API gaf status {status}"
 wow
@@ -305,4 +315,28 @@ such onbekende_activeringssoort much soort:
     return "onbekende soort om te (de)activeren: {soort}"
 wow
 
+such boek_samenvatting much geboekt, geweigerd:
+    such uit = "1 post geboekt" if geboekt == 1 else "{geboekt} posten geboekt"
+    if geweigerd > 0:
+        uit += en_geweigerd(geweigerd)
+    return uit + "."
+wow
+
+such standaard_btw much label:
+    return " (standaard: {label})"
+wow
+
+such fouttitel much status:
+    return {404: "Niet gevonden", 409: "Niet mogelijk", 502: "Externe dienst niet bereikbaar"}.get(status, "Ongeldige invoer")
+wow
+
+such rekening_deactiveren_vraag much nummer, naam:
+    such vraag = "Rekening {nummer} {naam} deactiveren?"
+    return vraag + " Daarna kun je er niet meer op boeken. Bestaande boekingen blijven staan en je kunt de rekening later weer activeren."
+wow
+
+such sjabloon_deactiveren_vraag much leverancier, omschrijving:
+    such vraag = "Sjabloon {leverancier}: {omschrijving} deactiveren?"
+    return vraag + " Daarna worden er geen nieuwe maandposten meer geboekt. Bestaande posten blijven staan en je kunt het sjabloon later weer activeren."
+wow
 wow

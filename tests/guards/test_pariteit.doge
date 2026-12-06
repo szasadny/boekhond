@@ -1,11 +1,8 @@
 so fetch
-so strings
 so hunt
-so "../../app/services/bijlagen.doge"
 so "../../app/core/config.doge"
 so "../../app/routes.doge"
 
-so DJS = "static/djs/boekhond.djs"
 so DOGE_VERSIE = ".doge-versie"
 so NVMRC = ".nvmrc"
 so DOCKERFILE = "Dockerfile"
@@ -34,19 +31,10 @@ such alle_groepen much patroon, tekst:
     return uit
 wow
 
-such js_lijst much tekst:
-    such uit = []
-    for stuk in strings.split(tekst, ","):
-        such s = strings.trim(stuk)
-        if s != "":
-            uit.append(s[1:len(s) - 1])
-    return uit
-wow
-
 such get_routes_zonder_param:
     such uit = []
     for r in routes.ROUTES:
-        if r[0] == "GET" and not strings.contains(r[1], "\{"):
+        if r[0] == "GET" and "\{" not in r[1]:
             uit.append(r[1])
     return uit
 wow
@@ -54,8 +42,8 @@ wow
 such rooktest_routes:
     such uit = []
     such binnen = false
-    for regel in strings.split(lees(ROOKTEST), "\n"):
-        such r = strings.trim(regel)
+    for regel in lees(ROOKTEST).split("\n"):
+        such r = regel.trim()
         if r == "GET_ROUTES=(":
             very binnen = true
         elif binnen and r == ")":
@@ -65,29 +53,21 @@ such rooktest_routes:
     return uit
 wow
 
-such test_upload_limieten_gelijk_in_djs:
-    such djs = lees(DJS)
-    such ext = js_lijst(groep("var TOEGESTANE_EXT = \\[([^\\]]*)\\]", djs, DJS))
-    amaze ext == bijlagen.TOEGESTANE_EXT, "TOEGESTANE_EXT in {DJS} is {ext}, bijlagen.doge zegt {bijlagen.TOEGESTANE_EXT}; pas {DJS} aan"
-    such max = int(groep("var MAX_BYTES = ([0-9]+)", djs, DJS))
-    amaze max == bijlagen.MAX_BYTES, "MAX_BYTES in {DJS} is {max}, bijlagen.doge zegt {bijlagen.MAX_BYTES}; pas {DJS} aan"
-wow
-
 such test_doge_versie_formaat:
-    such regel = strings.trim(lees(DOGE_VERSIE))
-    amaze hunt.test("^[0-9]+\\.[0-9]+\\.[0-9]+ [0-9a-f]\{64\}$", regel), "{DOGE_VERSIE} moet '<semver> <sha256 in 64 hex>' zijn, is '{regel}'; pas {DOGE_VERSIE} aan"
+    such regel = lees(DOGE_VERSIE).trim()
+    amaze hunt.test(r"^[0-9]+\.[0-9]+\.[0-9]+ [0-9a-f]{64}$", regel), "{DOGE_VERSIE} moet '<semver> <sha256 in 64 hex>' zijn, is '{regel}'; pas {DOGE_VERSIE} aan"
 wow
 
 such test_doge_versie_enige_bron:
     for pad in [DOCKERFILE, CI]:
         such tekst = lees(pad)
-        amaze strings.contains(tekst, DOGE_VERSIE), "{pad} verwijst niet naar {DOGE_VERSIE}; lees de doge-versie daaruit"
-        amaze not strings.contains(tekst, "--version 0."), "{pad} bevat een vaste '--version 0.'; lees de versie uit {DOGE_VERSIE}"
-        amaze not strings.contains(tekst, "doge-v0."), "{pad} bevat een vaste 'doge-v0.'; lees de versie uit {DOGE_VERSIE}"
+        amaze (DOGE_VERSIE in tekst), "{pad} verwijst niet naar {DOGE_VERSIE}; lees de doge-versie daaruit"
+        amaze "--version 0." not in tekst, "{pad} bevat een vaste '--version 0.'; lees de versie uit {DOGE_VERSIE}"
+        amaze "doge-v0." not in tekst, "{pad} bevat een vaste 'doge-v0.'; lees de versie uit {DOGE_VERSIE}"
 wow
 
 such test_node_major_gelijk:
-    such nvmrc = strings.trim(lees(NVMRC))
+    such nvmrc = lees(NVMRC).trim()
     such docker = groep("FROM node:([0-9]+)", lees(DOCKERFILE), DOCKERFILE)
     amaze nvmrc == docker, "{NVMRC} zegt node {nvmrc}, {DOCKERFILE} gebruikt node:{docker}; pas een van beide aan"
 wow

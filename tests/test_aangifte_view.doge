@@ -1,0 +1,189 @@
+so "../app/views/aangifte_v.doge"
+so "../lib/fouten.doge"
+
+such uitleg_model:
+    such regel = {"code": "hoog_21", "rubriek": "1a", "grondslag": dec("10000"), "verschuldigd": dec("2100"), "voorbelasting": dec("0"), "verlegd": false}
+    such post = {"id": "j-1", "datum": "2020-06-15", "omschrijving": "Verkoop <b>", "regels": [regel], "verschuldigd": dec("2100"), "voorbelasting": dec("0")}
+    return {"posten": [post], "afwijkend": [], "verschuldigd": dec("2100"), "voorbelasting": dec("0"), "saldo": dec("2100"), "zonder_btw": 0}
+wow
+
+such ov_model much ingediend = false:
+    such regel = {"datum": "2020-06-15", "omschrijving": "Verkoop <b>", "label": "Omzet 21%", "rubriek": "1a", "grondslag": dec("10000"),
+        "verschuldigd": dec("2100"), "voorbelasting": dec("0")}
+    return {
+        "jaar": 2020,
+        "kwartaal": 2,
+        "ingediend": ingediend,
+        "ingediend_op": "2020-07-10T09:00:00Z" if ingediend else none,
+        "rubriek_rijen": [{"code": "1a", "bedrag": 10000, "btw": 2100}, {"code": "1b", "bedrag": 0, "btw": 0}],
+        "verschuldigd": 2100,
+        "voorbelasting": 0,
+        "saldo": 2100,
+        "portaal_rijen": [["1a", "Leveringen/diensten belast met hoog tarief", "10.000", "2.100"]],
+        "onbekend": [],
+        "icp": false,
+        "suppletie": {"bedrag": dec("0"), "aantal": 0, "verplicht": false, "termijn_weken": 8},
+        "uitleg": uitleg_model(),
+        "btw_regels": [regel],
+        "afronding": [{"rubriek": "1a", "exact": dec("2100"), "aangifte": 2100}],
+        "heeft_verlegd": false,
+        "aansluiting": none,
+        "termijn": {"deadline": "2020-07-31", "te_laat": not ingediend},
+        "navigatie": {"vorig": [2020, 1], "volgend": [2020, 3]},
+    }
+wow
+
+such doen_model much prive = true:
+    return {
+        "overzicht": ov_model(),
+        "mollie_actief": false,
+        "laatste_sync": none,
+        "inbox": 2,
+        "eerdere": [{"jaar": 2019, "kwartaal": 4, "te_laat": true}],
+        "privegebruik": {"datum": "2020-12-31"} if prive else none,
+    }
+wow
+
+such test_overzicht_tabellen_met_caption_en_koppen:
+    such p = str(aangifte_v.pagina(ov_model()))
+    amaze ("<title>Aangifte Q2-2020 · Boekhond</title>" in p)
+    amaze ("<h1>Aangifte Q2-2020</h1>" in p)
+    amaze ("<a href=\"/aangifte\" class=\"actief\" aria-current=\"page\">" in p)
+    amaze ("<caption>Rubrieken</caption>\n<thead><tr><th scope=\"col\">Rubriek</th><th scope=\"col\" class=\"num\">Bedrag</th>" in p)
+    amaze ("<tr><td>1a</td><td class=\"num\">10.000</td><td class=\"num\">2.100</td></tr>" in p)
+    amaze ("<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"Btw per post\"><table>\n<caption>Btw per post</caption>" in p)
+    amaze ("<td>Verkoop &lt;b&gt;</td><td>Omzet 21%</td>" in p)
+    amaze "Verkoop <b>" not in p
+    amaze ("<tfoot><tr><td>Totaal</td>" in p)
+    amaze ("<h2 id=\"uitleg\">Hoe komt dit saldo tot stand?</h2>" in p)
+    amaze ("<a href=\"/aangifte?j=2020&amp;kw=1\">" in p) and ("<a href=\"/aangifte?j=2020&amp;kw=3\">" in p)
+wow
+
+such test_overzicht_open_tijdvak_toont_indienformulier_en_termijn:
+    such p = str(aangifte_v.pagina(ov_model()))
+    amaze ("<form action=\"/aangifte/dien-in\" method=\"get\">" in p)
+    amaze ("<input type=\"hidden\" name=\"j\" value=\"2020\"><input type=\"hidden\" name=\"kw\" value=\"2\"><button type=\"submit\">Markeer ingediend</button>" in p)
+    amaze ("<p>Uiterste indiendatum: 2020-07-31. <strong class=\"fout\">Termijn verstreken.</strong></p>" in p)
+    amaze ("<a href=\"/aangifte/export.csv?j=2020&amp;kw=2\">CSV</a>" in p)
+    amaze ("<a href=\"/aangifte/print?j=2020&amp;kw=2\">Printversie</a>" in p)
+wow
+
+such test_overzicht_ingediend_zonder_indienformulier:
+    such p = str(aangifte_v.pagina(ov_model(true)))
+    amaze ("<p><strong>Ingediend op 2020-07-10T09:00:00Z</strong></p>" in p)
+    amaze "Markeer ingediend" not in p
+    amaze "Uiterste indiendatum" not in p
+wow
+
+such test_overzicht_banners:
+    such ov = ov_model()
+    ov["onbekend"] = ["j-9", "<x>"]
+    ov["icp"] = true
+    ov["suppletie"] = {"bedrag": dec("2100"), "aantal": 1, "verplicht": true, "termijn_weken": 8}
+    such verschil = {"verschuldigd": dec("21"), "geboekt_af": dec("21"), "verschil_af": dec("0"), "voorbelasting": dec("21"), "geboekt_voor": dec("0")}
+    verschil.update({"verschil_voor": dec("21"), "klopt": false, "rekening_af": "1510", "rekening_voor": "1520"})
+    ov["aansluiting"] = verschil
+    such p = str(aangifte_v.pagina(ov))
+    amaze ("<p class=\"banner\">Onbekende btw-code in post j-9, &lt;x&gt;. Deze regels tellen niet mee in de aangifte.</p>" in p)
+    amaze ("<p class=\"banner\">ICP-opgaaf vereist</p>" in p)
+    amaze ("gecorrigeerde btw 2.100,00 boven het drempelbedrag. Dien de suppletie binnen 8 weken na ontdekking in" in p)
+    amaze ("<div class=\"fout\"><p>De aangifte sluit niet aan op het grootboek." in p)
+    amaze ("<caption>Aansluiting op het grootboek</caption>" in p)
+    amaze ("<td>Voorbelasting (5b), rekening 1520</td><td class=\"num\">21,00</td><td class=\"num\">0,00</td><td class=\"num\">21,00</td>" in p)
+wow
+
+such test_overzicht_zonder_afwijking_geen_banners:
+    such p = str(aangifte_v.pagina(ov_model()))
+    amaze "sluit niet aan" not in p
+    amaze "Suppletie" not in p
+    amaze "Correcties verrekend" not in p
+    amaze ("Controle: bij alle 1 posten met btw sluit de geboekte btw aan op de btw-code." in p)
+wow
+
+# Op de cent 0,00, op de aangifte -1: het verschil wordt uitgelegd.
+such test_afronding_legt_saldoverschil_uit:
+    such ov = ov_model()
+    ov["saldo"] = -1
+    ov["uitleg"]["saldo"] = dec("0")
+    such p = str(aangifte_v.pagina(ov))
+    amaze ("Daardoor is het saldo -1 in plaats van 0,00. Dat verschil is geen fout." in p)
+    amaze ("<caption>Afronding op hele euro&#39;s</caption>" in p)
+    amaze ("<tfoot><tr><td>Saldo (5a min 5b)</td><td class=\"num\">0,00</td><td class=\"num\">-1</td></tr></tfoot>" in p)
+    amaze "Daardoor is het saldo" not in str(aangifte_v.pagina(ov_model()))
+wow
+
+such test_conclusie_tekst:
+    amaze aangifte_v.conclusie(210) == "Je betaalt € 210 btw aan de Belastingdienst."
+    amaze aangifte_v.conclusie(-1) == "Je krijgt € 1 btw terug van de Belastingdienst."
+    amaze aangifte_v.conclusie(0) == "Je hoeft niets te betalen en krijgt niets terug."
+wow
+
+such test_bevestig_pagina_zonder_js:
+    such p = str(aangifte_v.bevestig_pagina(ov_model()))
+    amaze ("<title>Aangifte Q2-2020 markeren als ingediend · Boekhond</title>" in p)
+    amaze ("<p>5a verschuldigd: 2.100. 5b voorbelasting: 0. Saldo: 2.100.</p>" in p)
+    amaze ("<form action=\"/aangifte/dien-in\" method=\"post\">" in p)
+    amaze ("<input type=\"hidden\" name=\"kw\" value=\"2\"><input type=\"hidden\" name=\"bevestig\" value=\"ja\">" in p)
+    amaze ("<button type=\"submit\">Q2-2020 definitief markeren als ingediend</button>" in p)
+    amaze ("<a href=\"/aangifte?j=2020&amp;kw=2\">Annuleren</a>" in p)
+    amaze "<dialog" not in p
+wow
+
+such test_doen_pagina_stappen_en_portaaltabel:
+    such p = str(aangifte_v.doen_pagina(doen_model()))
+    amaze ("<title>Aangifte doen Q2-2020 · Boekhond</title>" in p)
+    amaze ("<h2>1. Controleer</h2>" in p) and ("<h2>3. Indienen</h2>" in p)
+    amaze ("<li>Inkomsten: geen Mollie-key ingesteld, sync wordt overgeslagen.</li>" in p)
+    amaze ("<li>2 ongekoppelde bewijzen in de inbox. <a href=\"/inbox\">Naar inbox</a></li>" in p)
+    such eerder = "<li>Eerder tijdvak Q4-2019 is nog niet ingediend. <strong class=\"fout\">Termijn verstreken.</strong> <a href=\"/aangifte/doen?j=2019&amp;kw=4\">"
+    amaze (eerder in p)
+    amaze ("aria-label=\"Velden voor Mijn Belastingdienst Zakelijk\"><table>\n<caption>Velden voor Mijn Belastingdienst Zakelijk</caption>" in p)
+    amaze ("<td>1a</td><td>Leveringen/diensten belast met hoog tarief</td><td class=\"num\">10.000</td><td class=\"num\">2.100</td>" in p)
+    amaze ("<a href=\"/aangifte?j=2020&amp;kw=2#uitleg\">Hoe komt dit saldo tot stand?</a>" in p)
+wow
+
+such test_doen_privegebruik_formulier:
+    such p = str(aangifte_v.doen_pagina(doen_model()))
+    amaze ("<form action=\"/aangifte/privegebruik\" method=\"post\" class=\"inline\">" in p)
+    amaze ("<label for=\"veld-grondslag\">Grondslag privégebruik (excl. btw)<input id=\"veld-grondslag\" name=\"grondslag\" type=\"text\" value=\"\" required" in p)
+    amaze ("<label for=\"veld-datum\">Boekdatum<input id=\"veld-datum\" name=\"datum\" type=\"date\" value=\"2020-12-31\" required>" in p)
+    amaze "formulierfout" not in p
+    amaze "privegebruik" not in str(aangifte_v.doen_pagina(doen_model(false)))
+wow
+
+such test_doen_privegebruik_fout_bij_formulier:
+    such fout = fouten.Ongeldig("ongeldig bedrag", "grondslag")
+    such p = str(aangifte_v.doen_pagina(doen_model(), {"grondslag": "x", "datum": "2020-12-30"}, fout))
+    amaze ("method=\"post\" class=\"inline\">\n<p id=\"formulierfout\" class=\"fout\" role=\"alert\"><a href=\"#veld-grondslag\">ongeldig bedrag</a></p>" in p)
+    amaze ("name=\"grondslag\" type=\"text\" value=\"x\" aria-invalid=\"true\" aria-describedby=\"formulierfout\"" in p)
+    amaze ("name=\"datum\" type=\"date\" value=\"2020-12-30\"" in p)
+wow
+
+# Zonder privégebruik-formulier staat de fout boven de pagina.
+such test_doen_fout_zonder_formulier_als_banner:
+    such p = str(aangifte_v.doen_pagina(doen_model(false), {}, fouten.Vergrendeld("tijdvak <Q4> is vergrendeld")))
+    amaze ("<main id=\"inhoud\" class=\"breed\">\n<p class=\"fout\">tijdvak &lt;Q4&gt; is vergrendeld</p><h1>" in p)
+wow
+
+such test_overzicht_fout_als_banner:
+    such p = str(aangifte_v.pagina(ov_model(), fouten.Conflict("tijdvak Q2-2020 is al ingediend")))
+    amaze ("<main id=\"inhoud\" class=\"breed\">\n<p class=\"fout\">tijdvak Q2-2020 is al ingediend</p><h1>Aangifte Q2-2020</h1>" in p)
+wow
+
+such test_lijst_pagina:
+    amaze ("<p>Nog geen aangiften ingediend.</p>" in str(aangifte_v.lijst_pagina([])))
+    such p = str(aangifte_v.lijst_pagina([{"jaar": 2020, "kwartaal": 2, "ingediend_op": "2020-07-10", "saldo": 2100}]))
+    amaze ("<title>Aangiften · Boekhond</title>" in p)
+    amaze ("<caption>Ingediende aangiften</caption>\n<thead><tr><th scope=\"col\">Tijdvak</th><th scope=\"col\">Ingediend op</th><th scope=\"col\" class=\"num\">Saldo</th>" in p)
+    amaze ("<tr><td><a href=\"/aangifte?j=2020&amp;kw=2\">Q2-2020</a></td><td>2020-07-10</td><td class=\"num\">2.100</td></tr>" in p)
+wow
+
+such test_print_pagina_kaal:
+    such p = str(aangifte_v.print_pagina({"jaar": 2020, "kwartaal": 2, "portaal_rijen": [["1a", "Hoog tarief", "10.000", "2.100"]]}))
+    amaze ("<title>Aangifte Q2-2020 · Boekhond</title>" in p)
+    amaze "<header>" not in p
+    amaze "tabel-regio" not in p
+    amaze ("<h1>Aangifte Q2-2020</h1><table>\n<caption>Velden voor Mijn Belastingdienst Zakelijk</caption>" in p)
+    amaze ("<td class=\"num\">10.000</td>" in p)
+wow
+wow

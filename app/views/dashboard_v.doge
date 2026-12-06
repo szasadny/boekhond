@@ -1,0 +1,64 @@
+so "../../web/html.doge"
+so "../../lib/geld.doge"
+so "../../lib/datum.doge"
+so "../core/paden.doge"
+so layout_v
+so onderdelen_v
+
+so TITEL = "Overzicht"
+
+such grafiek much titel, staven:
+    such rijen = [[s["label"], s["pct"], geld.formatteer(s["bedrag"]), "negatief" if s["negatief"] else ""] for s in staven]
+    return html.staafgrafiek(titel, rijen)
+wow
+
+such grafieken much m:
+    such j = m["jaar"]
+    such delen = [
+        grafiek("Omzet per maand {j}", m["omzet"]),
+        grafiek("Btw-saldo per kwartaal {j}", m["btw_saldo"]),
+        grafiek("Kosten per categorie {j}", m["kosten"]),
+    ]
+    return html.el("div", delen, {"class": "grafieken"})
+wow
+
+such overige much lijst:
+    if len(lijst) < 2:
+        return none
+    such labels = [datum.kwartaal_label(t["jaar"], t["kwartaal"]) for t in lijst[1:]].join(", ")
+    return " Ook nog niet ingediend: {labels}."
+wow
+
+such openstaand_banner much lijst:
+    if len(lijst) == 0:
+        return none
+    such eerste = lijst[0]
+    such label = datum.kwartaal_label(eerste["jaar"], eerste["kwartaal"])
+    such markering = onderdelen_v.termijn_markering(eerste["te_laat"])
+    such delen = [
+        "Aangifte {label} nog indienen, uiterlijk {eerste["deadline"]}.",
+        [" ", markering] if markering != none else none,
+        overige(lijst),
+        " ",
+        html.link(paden.AANGIFTE, "Naar aangifte"),
+    ]
+    return html.el("p", delen, {"class": "banner te-laat" if eerste["te_laat"] else "banner"})
+wow
+
+such laatste_posten much posten:
+    such items = [html.el("li", [p["datum"], ": ", html.link(paden.journaal_post(p["id"]), p["omschrijving"])]) for p in posten]
+    return [html.el("h2", "Laatste posten"), html.el("ul", items)]
+wow
+
+such pagina much m:
+    such inhoud = [
+        html.el("h1", "Overzicht {datum.kwartaal_label(m["jaar"], m["kwartaal"])}"),
+        openstaand_banner(m["openstaand"]),
+        html.el("p", html.link(paden.INBOX, "Inbox ({m["inbox"]})")),
+        html.el("p", "Uiterste indiendatum: {m["deadline"]}"),
+        grafieken(m),
+        laatste_posten(m["recent"]),
+    ]
+    return layout_v.pagina(TITEL, inhoud, paden.HOME, "breed")
+wow
+wow

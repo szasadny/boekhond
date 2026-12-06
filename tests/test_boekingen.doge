@@ -5,6 +5,7 @@ so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
 so "../app/services/rekeningen.doge"
 so "../app/services/mollie.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
@@ -30,9 +31,14 @@ such rij much rekening, debet, credit, code = "", btw_bedrag = none:
 wow
 
 # Zonder posten is het te-doen tijdvak het kwartaal vóór de klok (Q2-2026).
-such test_standaard_tijdvak:
+such test_lijst_en_export_kiezen_standaard_tijdvak:
     such s = store_met_klok()
-    amaze boekingen.standaard_tijdvak(s) == [2026, 2]
+    such m = boekingen.lijst(s, none, none)
+    amaze [m["jaar"], m["kwartaal"]] == [2026, 2]
+    such alleen_kw = boekingen.lijst(s, none, 3)
+    amaze [alleen_kw["jaar"], alleen_kw["kwartaal"]] == [2026, 3]
+    amaze boekingen.export(s, none, none)["naam"] == "journaal-Q2-2026.csv"
+    amaze boekingen.export(s, 2025, none)["naam"] == "journaal-Q2-2025.csv"
     fixtures.schoon(NAAM)
 wow
 
@@ -43,20 +49,20 @@ such test_lijst_read_model:
     aangifte.dien_in(s, 2026, 1)
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-01"))
     such sp = journaal.storneer(s, orig["id"], "2026-07-02")
-    such m = boekingen.lijst(s, [2026, 3])
+    such m = boekingen.lijst(s, 2026, 3)
     amaze [m["jaar"], m["kwartaal"], m["ingediend"]] == [2026, 3, false]
     amaze m["navigatie"] == {"vorig": [2026, 2], "volgend": [2026, 4]}
     amaze len(m["posten"]) == 2
     amaze m["posten"][0]["totaal"] == dec("1210")
-    amaze m["posten"][0]["status"] == {"soort": journaal.STATUS_GESTORNEERD, "ref": sp["id"]}
-    amaze m["posten"][1]["status"] == {"soort": journaal.STATUS_STORNO_VAN, "ref": orig["id"]}
+    amaze m["posten"][0]["status"] == {"tekst": "Gestorneerd door", "ref": sp["id"], "storneerbaar": false}
+    amaze m["posten"][1]["status"] == {"tekst": "Storno van", "ref": orig["id"], "storneerbaar": false}
     amaze m["keuzes"][0] == {"jaar": 2026, "kwartaal": 3, "ingediend": false}
     amaze m["keuzes"][-1] == {"jaar": 2026, "kwartaal": 1, "ingediend": true}
-    such dicht = boekingen.lijst(s, [2026, 1])
+    such dicht = boekingen.lijst(s, 2026, 1)
     amaze dicht["ingediend"]
-    amaze dicht["posten"][0]["status"] == {"soort": journaal.STATUS_STORNEERBAAR, "ref": q1["id"]}
+    amaze dicht["posten"][0]["status"] == {"tekst": none, "ref": q1["id"], "storneerbaar": true}
     such ongeldig:
-        boekingen.lijst(s, [1990, 1])
+        boekingen.lijst(s, 1990, 1)
     wow
     amaze fixtures.fout_van(ongeldig) == "ongeldig jaar 1990, kies 2025 t/m 2027"
     fixtures.schoon(NAAM)
@@ -69,19 +75,20 @@ such test_refund_post_niet_storneerbaar:
     r["paymentId"] = "tr_1"
     mollie.boek_items(s, [voorbeeld_mollie.betaling("tr_1", "12.10")], mollie.PAYMENT)
     mollie.boek_items(s, [r], mollie.REFUND)
-    such m = boekingen.lijst(s, [2026, 3])
+    such m = boekingen.lijst(s, 2026, 3)
     amaze len(m["posten"]) == 2
     such rp = m["posten"][1]
-    amaze m["posten"][0]["status"] == {"soort": journaal.STATUS_TERUGBETAALD, "ref": rp["id"]}
-    amaze rp["status"] == {"soort": journaal.STATUS_REFUND, "ref": "re_1"}
+    amaze m["posten"][0]["status"] == {"tekst": "Terugbetaald via", "ref": rp["id"], "storneerbaar": false}
+    amaze rp["status"] == {"tekst": "Mollie-refund", "ref": none, "storneerbaar": false}
     amaze boekingen.detail(s, rp["id"])["status"] == rp["status"]
-    amaze boekingen.storno_formulier(s, rp["id"], "2026-07-25")["weigering"] == rp["status"]
+    amaze boekingen.storno_formulier(s, rp["id"], "2026-07-25")["weigering"] == "post {rp["id"]} is een Mollie-refund en kan niet gestorneerd worden"
     fixtures.schoon(NAAM)
 wow
 
 such test_detail_read_model:
     such s = store_met_klok()
-    amaze boekingen.detail(s, "j-99") == none
+    such weg = fixtures.vang(much: boekingen.detail(s, "j-99"))
+    amaze isa(weg, fouten.NietGevonden) and weg.message == "onbekende journaalpost: j-99"
     such post = journaal.memoriaal_post("2026-07-10", "kantoor", "Lev", [{"rekening": "4200", "debet": "121", "credit": "", "btw_code": none}, {"rekening": "1100", "debet": "", "credit": "121", "btw_code": none}])
     such p = journaal.bewaar(s, post)
     such b = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("bon.pdf", voorbeeld_bijlagen.pdf()), "upload")
@@ -91,35 +98,45 @@ such test_detail_read_model:
     amaze m["regels"][0] == {"rekening": "4200", "naam": "Kantoorkosten", "debet": dec("121"), "credit": none, "btw_code": none}
     amaze m["regels"][1]["credit"] == dec("121")
     amaze m["bijlagen"] == [{"id": b["id"], "naam": "bon.pdf"}]
-    amaze m["status"] == {"soort": journaal.STATUS_STORNEERBAAR, "ref": p["id"]}
+    amaze m["status"] == {"tekst": none, "ref": p["id"], "storneerbaar": true}
     fixtures.schoon(NAAM)
 wow
 
 such test_formulieren_read_models:
     such s = store_met_klok()
     rekeningen.deactiveer(s, "4500")
-    amaze boekingen.inkoop_formulier(s, "2026-07-15") == {"datum": "2026-07-15"}
+    such inkoop = boekingen.inkoop_formulier(s, "2026-07-15")
+    amaze inkoop["datum"] == "2026-07-15"
+    amaze inkoop["kostenrekeningen"][0] == ["4000", "4000 Software en abonnementen (standaard: Inkoop buiten EU (btw verlegd))"]
+    such kosten_nrs = [o[0] for o in inkoop["kostenrekeningen"]]
+    amaze "4200" in kosten_nrs and "4500" not in kosten_nrs and "1100" not in kosten_nrs
+    amaze [o[0] for o in inkoop["btw_opties"]] == [l["code"] for l in inkoop["legenda"]]
+    amaze "hoog_21" not in [o[0] for o in inkoop["btw_opties"]] and "voorbelasting_hoog" in [o[0] for o in inkoop["btw_opties"]]
     such bank = boekingen.bank_formulier(s, "2026-07-15")
     amaze bank["kant"] == journaal.KANT_STORTING
+    amaze bank["kanten"] == [["storting", "storting (geld erin)"], ["onttrekking", "onttrekking (geld eruit)"]]
     such bank_nrs = []
     for r in bank["rekeningen"]:
         bank_nrs.append(r["nummer"])
     amaze "0900" not in bank_nrs and "1100" in bank_nrs and "4500" not in bank_nrs
     such memo_nrs = []
-    for r in boekingen.memoriaal_formulier(s, "2026-07-15")["rekeningen"]:
+    such memo = boekingen.memoriaal_formulier(s, "2026-07-15")
+    for r in memo["rekeningen"]:
         memo_nrs.append(r["nummer"])
     amaze "0900" in memo_nrs and "4500" not in memo_nrs
+    amaze "hoog_21" in [o[0] for o in memo["btw_opties"]] and len(memo["legenda"]) == len(memo["btw_opties"])
     fixtures.schoon(NAAM)
 wow
 
 such test_storno_formulier_read_model:
     such s = store_met_klok()
-    amaze boekingen.storno_formulier(s, "j-99", "2026-07-15") == none
+    such weg = fixtures.vang(much: boekingen.storno_formulier(s, "j-99", "2026-07-15"))
+    amaze isa(weg, fouten.NietGevonden) and weg.message == "onbekende journaalpost: j-99"
     such orig = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-01"))
     such m = boekingen.storno_formulier(s, orig["id"], "2026-07-15")
     amaze m == {"id": orig["id"], "datum": "2026-07-01", "omschrijving": "verkoop", "weigering": none, "storno_datum": "2026-07-15"}
     such sp = journaal.storneer(s, orig["id"], "2026-07-02")
-    amaze boekingen.storno_formulier(s, orig["id"], "2026-07-15")["weigering"] == {"soort": journaal.STATUS_GESTORNEERD, "ref": sp["id"]}
+    amaze boekingen.storno_formulier(s, orig["id"], "2026-07-15")["weigering"] == "post {orig["id"]} is al gestorneerd door {sp["id"]}"
     fixtures.schoon(NAAM)
 wow
 
@@ -179,7 +196,7 @@ such test_export_read_model:
     such s = store_met_klok()
     such p = journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-07-10"))
     journaal.bewaar(s, voorbeeld_journaal.verkoop21("2026-04-10"))
-    such e = boekingen.export(s, [2026, 3])
+    such e = boekingen.export(s, 2026, 3)
     amaze e["naam"] == "journaal-Q3-2026.csv"
     such regels = e["tekst"]
     amaze "datum;post;omschrijving;rekening;debet;credit;btw_code;bron" in regels

@@ -1,132 +1,256 @@
-so strings
+so hunt
+so "../lib/fouten.doge"
 
-# Security-contract: elke parameter wordt ge-escaped, behalve vertrouwde builder-output
-# (inhoud, nav, velden, tabel); die gaat rauw erin. Handlers concatenen nooit zelf tags.
+# Security-contract: Html is de enige rauwe markup en alleen dit bestand maakt er een; elke andere waarde wordt ge-escaped.
+
+# Geen style, iframe, object, embed of base; script alleen leeg met src.
+so TAGS = {
+    "html", "head", "body", "title", "meta", "link", "script", "header", "nav", "main", "footer", "section", "article", "aside",
+    "h1", "h2", "h3", "h4", "p", "div", "span", "strong", "em", "small", "abbr", "time", "code", "a", "ul", "ol", "li", "dl", "dt", "dd",
+    "form", "label", "input", "select", "option", "optgroup", "textarea", "button", "fieldset", "legend", "output", "datalist",
+    "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td", "dialog", "details", "summary", "figure", "figcaption", "svg", "rect",
+}
+so LEGE_TAGS = {"meta", "link", "input"}
+so TEKST_SOORTEN = {"Str", "Int", "Decimal"}
+so ATTR_NAAM = r"^[a-z][a-z0-9-]*$"
+# http-equiv kan een redirect of eigen CSP zetten; de koppen komen uit web/http.doge.
+so VERBODEN_ATTRS = {"style", "http-equiv", "srcdoc"}
+so URL_ATTRS = {"href", "action", "src", "formaction"}
+# Alleen paden binnen de app: "//" en "/\" zijn protocol-relatief, en de URL-parser schrapt tab en newline.
+so LOKALE_URL = r"^(?:[?#]|/$|/[^/\\\t\n\r])[^\t\n\r]*$"
+so METHODES = {"get", "post"}
+so KNOP_SOORTEN = {"submit", "button", "reset"}
+so FOUT_ID = "formulierfout"
+so ONBEKENDE_TAG = "tag niet toegestaan"
+so ONGELDIG_SCRIPT = "script alleen leeg en met src"
+so LEGE_TAG_MET_INHOUD = "lege tag kan geen inhoud hebben"
+so ONGELDIG_ATTRIBUUT = "attribuut niet toegestaan"
+so ONGELDIGE_URL = "URL moet beginnen met /, ? of #"
+so ONGELDIGE_WAARDE = "waarde niet als HTML te tonen"
+so ONGELDIGE_METHODE = "methode moet get of post zijn"
+so ONGELDIGE_KNOP = "knopsoort onbekend"
+so GEEN_FOUT = "fout moet een fouten.Fout zijn"
+so ONGELDIG_PCT = "pct moet een Int van 0 t/m 100 zijn"
+
+many Html:
+    such init much markup:
+        self.markup = markup
+    wow
+
+    such show:
+        return self.markup
+    wow
+wow
 
 # Neutraliseer user-input voor HTML. '&' eerst, anders dubbel-escape je entities.
 such escape much s:
-    such r = strings.replace(str(s), "&", "&amp;")
-    very r = strings.replace(r, "<", "&lt;")
-    very r = strings.replace(r, ">", "&gt;")
-    very r = strings.replace(r, "\"", "&quot;")
-    very r = strings.replace(r, "'", "&#39;")
+    such r = str(s).replace("&", "&amp;")
+    very r = r.replace("<", "&lt;")
+    very r = r.replace(">", "&gt;")
+    very r = r.replace("\"", "&quot;")
+    very r = r.replace("'", "&#39;")
     return r
 wow
 
-# Progressive enhancement: de pagina werkt zonder; een ontbrekend bestand 404't onschadelijk.
-such script much src:
-    return "<script src=\"{escape(src)}\" defer></script>"
+# Float, Bool en elk ander type weigeren houdt Float uit de UI.
+such markup_van much inhoud:
+    if isa(inhoud, Html):
+        return inhoud.markup
+    such soort = type(inhoud)
+    if soort == "List":
+        return [markup_van(d) for d in inhoud].join("")
+    if soort == "None":
+        return ""
+    if soort not in TEKST_SOORTEN:
+        bonk TypeError("{ONGELDIGE_WAARDE}: {soort}")
+    return escape(inhoud)
+wow
+
+such samen much delen:
+    return Html(markup_van(delen))
+wow
+
+such regels_van much delen:
+    return Html([markup_van(d) for d in delen].join("\n"))
+wow
+
+such attribuut much naam, waarde:
+    if not hunt.test(ATTR_NAAM, naam) or naam.starts_with("on") or naam in VERBODEN_ATTRS:
+        bonk ValueError("{ONGELDIG_ATTRIBUUT}: {naam}")
+    if waarde == none or waarde == false:
+        return ""
+    if waarde == true:
+        return " {naam}"
+    if type(waarde) not in TEKST_SOORTEN:
+        bonk TypeError("{ONGELDIGE_WAARDE}: {naam}")
+    if naam in URL_ATTRS and (type(waarde) != "Str" or not hunt.test(LOKALE_URL, waarde)):
+        bonk ValueError("{ONGELDIGE_URL}: {naam}")
+    return " {naam}=\"{escape(waarde)}\""
+wow
+
+such el much tag, inhoud = none, attrs = {}:
+    if tag not in TAGS:
+        bonk ValueError("{ONBEKENDE_TAG}: {tag}")
+    if tag == "script" and (inhoud != none or not attrs.has("src")):
+        bonk ValueError(ONGELDIG_SCRIPT)
+    such open = "<" + tag + [attribuut(k, attrs[k]) for k in attrs.keys()].join("") + ">"
+    if tag in LEGE_TAGS:
+        if inhoud != none:
+            bonk ValueError("{LEGE_TAG_MET_INHOUD}: {tag}")
+        return Html(open)
+    return Html(open + markup_van(inhoud) + "</" + tag + ">")
+wow
+
+such met much basis, extra:
+    such uit = basis.copy()
+    uit.update(extra)
+    return uit
 wow
 
 # assets is {"css", "js", "icoon"} met URL-paden; de app levert ze aan.
 such head much titel, assets:
     such regels = [
-        "<meta charset=\"utf-8\">", "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
-        "<meta name=\"color-scheme\" content=\"light dark\">", "<meta name=\"text-scale\" content=\"scale\">",
-        "<title>{escape(titel)} · Boekhond</title>", "<link rel=\"icon\" href=\"{escape(assets["icoon"])}\">",
-        "<link rel=\"stylesheet\" href=\"{escape(assets["css"])}\">", "<link rel=\"expect\" href=\"#inhoud\" blocking=\"render\">",
+        el("meta", none, {"charset": "utf-8"}), el("meta", none, {"name": "viewport", "content": "width=device-width, initial-scale=1"}),
+        el("meta", none, {"name": "color-scheme", "content": "light dark"}), el("meta", none, {"name": "text-scale", "content": "scale"}),
+        el("title", "{titel} · Boekhond"), el("link", none, {"rel": "icon", "href": assets["icoon"]}),
+        el("link", none, {"rel": "stylesheet", "href": assets["css"]}), el("link", none, {"rel": "expect", "href": "#inhoud", "blocking": "render"}),
     ]
-    return "<head>\n" + strings.join(regels, "\n") + "\n</head>"
+    return el("head", ["\n", regels_van(regels), "\n"])
 wow
 
 # De skip-link is het eerste focusbare element; elke shell levert een <main id="inhoud"> als doel.
-such pagina much titel, inhoud, assets:
-    such js = script(assets["js"])
-    such skip = "<a class=\"skip-link visually-hidden\" href=\"#inhoud\">Naar inhoud</a>"
-    return "<!DOCTYPE html>\n<html lang=\"nl\">\n{head(titel, assets)}\n<body>\n{skip}\n{inhoud}\n{js}\n</body>\n</html>\n"
+# Het script is progressive enhancement: de pagina werkt zonder; een ontbrekend bestand 404't onschadelijk.
+such pagina much titel, body, assets:
+    such skip = el("a", "Naar inhoud", {"class": "skip-link visually-hidden", "href": "#inhoud"})
+    such js = el("script", none, {"src": assets["js"], "defer": true})
+    such lijf = el("body", ["\n", regels_van([skip, body, js]), "\n"])
+    such doc = el("html", ["\n", head(titel, assets), "\n", lijf, "\n"], {"lang": "nl"})
+    return samen([Html("<!DOCTYPE html>\n"), doc, "\n"])
 wow
 
 such layout much titel, nav, inhoud, assets, klasse = "":
-    such kl = ""
-    if klasse != "":
-        very kl = " class=\"{escape(klasse)}\""
-    such body = "<header>{nav}</header>\n<main id=\"inhoud\"{kl}>\n{inhoud}\n</main>"
-    return pagina(titel, body, assets)
+    such hoofd = el("main", ["\n", inhoud, "\n"], {"id": "inhoud", "class": klasse if klasse != "" else none})
+    return pagina(titel, samen([el("header", nav), "\n", hoofd]), assets)
 wow
 
-such veld much naam, label, type = "text", waarde = "":
-    return "<label>{escape(label)}<input name=\"{escape(naam)}\" type=\"{escape(type)}\" value=\"{escape(waarde)}\"></label>"
+such veld_anker much naam:
+    return "veld-" + naam
 wow
 
-such select much naam, opties, gekozen:
-    such items = ""
-    for o in opties:
-        such sel = " selected" if o[0] == gekozen else ""
-        very items = items + "<option value=\"{escape(o[0])}\"{sel}>{escape(o[1])}</option>"
-    return "<select name=\"{escape(naam)}\">{items}</select>"
+such veld_id much naam, attrs:
+    return attrs["id"] if attrs.has("id") else veld_anker(naam)
 wow
 
-such bestand much naam, label, accept = "", verplicht = false:
-    such acc = ""
-    if accept != "":
-        very acc = " accept=\"{escape(accept)}\""
-    such req = " required" if verplicht else ""
-    return "<label>{escape(label)}<input type=\"file\" name=\"{escape(naam)}\"{acc}{req}></label>"
+# Het veld uit de fout verwijst naar de foutsamenvatting van formulier().
+such fout_attrs much naam, fout:
+    if fout == none:
+        return {}
+    if not isa(fout, fouten.Fout):
+        bonk TypeError(GEEN_FOUT)
+    if fout.veld != naam:
+        return {}
+    return {"aria-invalid": "true", "aria-describedby": FOUT_ID}
 wow
 
-such formulier much actie, methode, velden, enctype = "":
-    such inhoud = strings.join(velden, "\n")
-    such enc = ""
-    if enctype != "":
-        very enc = " enctype=\"{escape(enctype)}\""
-    return "<form action=\"{escape(actie)}\" method=\"{escape(methode)}\"{enc}>\n{inhoud}\n</form>"
+such veld much naam, label, soort = "text", waarde = "", fout = none, attrs = {}:
+    such id = veld_id(naam, attrs)
+    such a = met(met({"id": id, "name": naam, "type": soort, "value": waarde}, fout_attrs(naam, fout)), attrs)
+    return el("label", [label, el("input", none, a)], {"for": id})
 wow
 
-such tabel much koppen, rijen, rechts = [], voet = []:
-    such kop = ""
-    such ci = 0
-    for k in koppen:
-        such kl = " class=\"num\"" if ci in rechts else ""
-        very kop = kop + "<th{kl}>{escape(k)}</th>"
-        very ci = ci + 1
-    such body = ""
-    for rij in rijen:
-        such cellen = ""
-        such cj = 0
-        for cel in rij:
-            such cl = " class=\"num\"" if cj in rechts else ""
-            very cellen = cellen + "<td{cl}>{escape(cel)}</td>"
-            very cj = cj + 1
-        very body = body + "<tr>{cellen}</tr>"
-    such tfoot = ""
+such opties_van much opties, gekozen:
+    return [el("option", o[1], {"value": o[0], "selected": o[0] == gekozen}) for o in opties]
+wow
+
+such keuze much naam, label, opties, gekozen, fout = none, attrs = {}:
+    such id = veld_id(naam, attrs)
+    such a = met(met({"id": id, "name": naam}, fout_attrs(naam, fout)), attrs)
+    return el("label", [label, el("select", opties_van(opties, gekozen), a)], {"for": id})
+wow
+
+such verborgen much naam, waarde:
+    return el("input", none, {"type": "hidden", "name": naam, "value": waarde})
+wow
+
+such bestand much naam, label, accept = "", verplicht = false, fout = none, attrs = {}:
+    such id = veld_id(naam, attrs)
+    such basis = {"id": id, "type": "file", "name": naam, "accept": accept if accept != "" else none, "required": verplicht}
+    return el("label", [label, el("input", none, met(met(basis, fout_attrs(naam, fout)), attrs))], {"for": id})
+wow
+
+such foutsamenvatting much fout:
+    fout_attrs("", fout)
+    such tekst = fout.message if fout.veld == none else link("#" + veld_anker(fout.veld), fout.message)
+    return el("p", tekst, {"id": FOUT_ID, "class": "fout", "role": "alert"})
+wow
+
+such formulier much actie, methode, inhoud, fout = none, attrs = {}:
+    if methode not in METHODES:
+        bonk ValueError(ONGELDIGE_METHODE)
+    such delen = ["\n"]
+    if fout != none:
+        delen += [foutsamenvatting(fout), "\n"]
+    return el("form", delen + [inhoud, "\n"], met({"action": actie, "method": methode}, attrs))
+wow
+
+such knop much tekst, soort = "submit", attrs = {}:
+    if soort not in KNOP_SOORTEN:
+        bonk ValueError(ONGELDIGE_KNOP)
+    return el("button", tekst, met({"type": soort}, attrs))
+wow
+
+such link much href, tekst, attrs = {}:
+    return el("a", tekst, met({"href": href}, attrs))
+wow
+
+such num_attrs much i, rechts:
+    return {"class": "num"} if i in rechts else {}
+wow
+
+such rij_van much waarden, rechts:
+    return el("tr", [el("td", waarden[i], num_attrs(i, rechts)) for i in range(len(waarden))])
+wow
+
+such tabel much koppen, rijen, rechts = [], voet = [], bijschrift = none:
+    such kop = [el("th", koppen[i], met({"scope": "col"}, num_attrs(i, rechts))) for i in range(len(koppen))]
+    such delen = ["\n"]
+    if bijschrift != none:
+        delen += [el("caption", bijschrift), "\n"]
+    delen += [el("thead", el("tr", kop)), "\n", el("tbody", [rij_van(r, rechts) for r in rijen])]
     if len(voet) > 0:
-        such vcellen = ""
-        such vk = 0
-        for cel in voet:
-            such vl = " class=\"num\"" if vk in rechts else ""
-            very vcellen = vcellen + "<td{vl}>{escape(cel)}</td>"
-            very vk = vk + 1
-        very tfoot = "\n<tfoot><tr>{vcellen}</tr></tfoot>"
-    return "<table>\n<thead><tr>{kop}</tr></thead>\n<tbody>{body}</tbody>{tfoot}\n</table>"
+        delen += ["\n", el("tfoot", rij_van(voet, rechts))]
+    return el("table", delen + ["\n"])
 wow
 
 such tabel_regio much label, tabel:
-    return "<div class=\"tabel-regio\" tabindex=\"0\" role=\"region\" aria-label=\"{escape(label)}\">{tabel}</div>"
+    return el("div", tabel, {"class": "tabel-regio", "tabindex": "0", "role": "region", "aria-label": label})
 wow
 
-such link much href, tekst, klasse = "":
-    such k = ""
-    if klasse != "":
-        very k = " class=\"{escape(klasse)}\""
-    return "<a href=\"{escape(href)}\"{k}>{escape(tekst)}</a>"
+# Invoker Commands openen en sluiten de modal zonder JS; de browser geeft de focus terug aan de opener.
+# Sluiten is de veilige keuze en krijgt daarom de focus bij openen.
+such dialoog much id, titel, inhoud, sluiten:
+    such kop = id + "-titel"
+    such sluit = el("button", sluiten, {"type": "button", "commandfor": id, "command": "close", "autofocus": true})
+    return el("dialog", [el("h1", titel, {"id": kop}), inhoud, sluit], {"id": id, "aria-labelledby": kop})
 wow
 
-such knop much tekst, type = "submit":
-    return "<button type=\"{escape(type)}\">{escape(tekst)}</button>"
+such opener much dialoog_id, tekst:
+    return el("button", tekst, {"type": "button", "commandfor": dialoog_id, "command": "show-modal"})
 wow
 
-# pct en klasse gaan rauw erin, dus alleen server-berekende waarden. Een SVG-rect
-# i.p.v. style="width" omdat de CSP inline styles blokkeert.
+# Een SVG-rect i.p.v. style="width" omdat de CSP inline styles blokkeert.
+such staaf much rij:
+    such pct = rij[1]
+    if type(pct) != "Int" or pct < 0 or pct > 100:
+        bonk ValueError(ONGELDIG_PCT)
+    such rect = el("rect", none, {"class": "balk {rij[3]}", "width": "{pct}%", "height": "100%", "rx": "3"})
+    such balk = el("svg", rect, {"class": "balk-svg", "aria-hidden": "true"})
+    such delen = [el("span", rij[0], {"class": "balk-label"}), el("span", balk, {"class": "balk-baan"}), el("span", rij[2], {"class": "balk-waarde"})]
+    return el("div", delen, {"class": "balk-rij"})
+wow
+
 such staafgrafiek much titel, rijen:
-    such body = ""
-    for rij in rijen:
-        such label = escape(rij[0])
-        such pct = rij[1]
-        such waarde = escape(rij[2])
-        such kl = rij[3]
-        such balk = "<svg class=\"balk-svg\" aria-hidden=\"true\"><rect class=\"balk {kl}\" width=\"{pct}%\" height=\"100%\" rx=\"3\"></rect></svg>"
-        such cellen = "<span class=\"balk-label\">{label}</span><span class=\"balk-baan\">{balk}</span><span class=\"balk-waarde\">{waarde}</span>"
-        very body = body + "<div class=\"balk-rij\">{cellen}</div>"
-    return "<figure class=\"grafiek\"><figcaption>{escape(titel)}</figcaption>{body}</figure>"
+    return el("figure", [el("figcaption", titel)] + [staaf(r) for r in rijen], {"class": "grafiek"})
 wow
+
 wow

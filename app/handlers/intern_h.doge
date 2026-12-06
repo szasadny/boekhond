@@ -6,7 +6,6 @@ so "../core/config.doge"
 so "../core/meldingen.doge"
 so invoer_h
 so crypto
-so strings
 
 such toegang much req:
     such vanaf = req["peer_host"]
@@ -43,7 +42,7 @@ such stap_regels much s:
     return ["{naam} {r}"]
 wow
 
-# Een domeinfout in een stap staat in de tekst en geeft 200; alleen een interne fout geeft 500.
+# Een Fout in een stap staat in de tekst en geeft 200; alleen een interne fout geeft 500.
 such run_recurring much req:
     if not toegang(req):
         return http.tekst_response(403, "verboden")
@@ -55,6 +54,6 @@ such run_recurring much req:
         for r in stap_regels(s):
             regels.append(r)
     such status = 500 if dagtaak.interne_fout(stappen) else 200
-    return http.tekst_response(status, strings.join(regels, "; "))
+    return http.tekst_response(status, regels.join("; "))
 wow
 wow

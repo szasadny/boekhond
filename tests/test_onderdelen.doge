@@ -1,0 +1,98 @@
+so "../app/views/onderdelen_v.doge"
+so "../web/html.doge"
+so "../app/services/btw.doge"
+so "../app/services/tijdvak.doge"
+so fakes
+so fixtures
+
+such test_fout_escapet:
+    amaze str(onderdelen_v.fout("<b>mis</b>")) == "<p class=\"fout\">&lt;b&gt;mis&lt;/b&gt;</p>"
+wow
+
+such test_gescheiden_zet_scheiding_alleen_tussen_delen:
+    amaze onderdelen_v.gescheiden([]) == []
+    amaze onderdelen_v.gescheiden(["a"]) == ["a"]
+    amaze onderdelen_v.gescheiden(["a", "b", "c"]) == ["a", " · ", "b", " · ", "c"]
+wow
+
+such test_met_leeg_zet_lege_optie_voorop:
+    such opties = [["a", "A"]]
+    amaze onderdelen_v.met_leeg(opties, "(geen)") == [["", "(geen)"], ["a", "A"]]
+    amaze opties == [["a", "A"]]
+    amaze onderdelen_v.met_leeg([], "x") == [["", "x"]]
+wow
+
+such test_btw_legenda:
+    such l = str(onderdelen_v.btw_legenda([{"code": "c", "label": "Omzet <21%>", "uitleg": "Rubriek 1a."}]))
+    amaze l.starts_with("<details class=\"legenda\"><summary>Wat betekenen de btw-codes?</summary><table>")
+    amaze ("<th scope=\"col\">Btw-code</th><th scope=\"col\">Betekenis</th>" in l)
+    amaze ("<td>Omzet &lt;21%&gt;</td><td>Rubriek 1a.</td>" in l)
+wow
+
+such test_bevestig_dialoog_post_met_bevestig_ja:
+    such d = str(onderdelen_v.bevestig("weg-1", "Weg?", "Echt <weg>?", "/rekeningen/1/deactiveer", "Ja, weg"))
+    amaze d.starts_with("<dialog id=\"weg-1\" aria-labelledby=\"weg-1-titel\"><h1 id=\"weg-1-titel\">Weg?</h1>")
+    amaze ("<p>Echt &lt;weg&gt;?</p>" in d)
+    amaze ("<form action=\"/rekeningen/1/deactiveer\" method=\"post\">" in d)
+    amaze ("<input type=\"hidden\" name=\"bevestig\" value=\"ja\"><button type=\"submit\">Ja, weg</button>" in d)
+    amaze ("commandfor=\"weg-1\" command=\"close\" autofocus>Annuleren</button></dialog>" in d)
+wow
+
+such test_bevestig_inhoud_zonder_js:
+    such p = str(html.samen(onderdelen_v.bevestig_inhoud("Weg?", "Echt?", "/rekeningen/1/deactiveer", "Ja, weg", "/rekeningen")))
+    amaze p.starts_with("<h1>Weg?</h1>\n<p>Echt?</p>\n<form action=\"/rekeningen/1/deactiveer\" method=\"post\">")
+    amaze ("name=\"bevestig\" value=\"ja\"" in p)
+    amaze ("<a href=\"/rekeningen\">Annuleren</a>" in p)
+    amaze "<dialog" not in p
+wow
+such test_btw_legenda_inkoop_codes:
+    such h = str(onderdelen_v.btw_legenda(btw.legenda("inkoop")))
+    amaze ("<details class=\"legenda\">" in h)
+    amaze ("Inkoop buiten EU (btw verlegd)" in h)
+    amaze ("Btw verlegd naar jou" in h)
+    amaze "Omzet 21%" not in h
+wow
+
+such test_btw_legenda_alle_codes:
+    such h = str(onderdelen_v.btw_legenda(btw.legenda("alle")))
+    amaze ("Omzet 21%" in h)
+    amaze ("Geen btw" in h)
+wow
+
+such test_kwartaal_nav_over_jaargrens_en_bereik:
+    such s = fixtures.kale_store("onderdelen", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    such j = 2026
+    such v = s.vandaag()
+    such midden = str(onderdelen_v.kwartaal_nav("/journaal", tijdvak.buren(j, 1, v, none)))
+    amaze ("<a href=\"/journaal?j={j - 1}&amp;kw=4\">← Q4-{j - 1}</a>" in midden)
+    amaze ("<a href=\"/journaal?j={j}&amp;kw=2\">Q2-{j} →</a>" in midden)
+    such onder = str(onderdelen_v.kwartaal_nav("/aangifte", tijdvak.buren(j - 1, 1, v, none)))
+    amaze "←" not in onder
+    amaze ("/aangifte?j={j - 1}&amp;kw=2" in onder)
+    such boven = str(onderdelen_v.kwartaal_nav("/aangifte", tijdvak.buren(j + 1, 4, v, none)))
+    amaze "→" not in boven
+    amaze ("/aangifte?j={j + 1}&amp;kw=3" in boven)
+    fixtures.schoon("onderdelen")
+wow
+
+such deactivering:
+    return {"id": "s-1", "wie": " sjabloon <A>", "titel": "Weg", "vraag": "Zeker?", "knop": "Ja", "activeer": "/a", "deactiveer": "/d", "terug": "/t"}
+wow
+
+such test_activering_actie_per_status:
+    such inactief = str(html.el("td", onderdelen_v.activering_actie(deactivering(), false)))
+    amaze inactief.starts_with("<td>inactief <form action=\"/a\" method=\"post\" class=\"inline\">")
+    amaze ("Activeren<span class=\"visually-hidden\"> sjabloon &lt;A&gt;</span></button>" in inactief)
+    such actief = str(onderdelen_v.activering_actie(deactivering(), true))
+    amaze ("commandfor=\"deactiveer-s-1\"" in actief and "Deactiveren<span class=\"visually-hidden\">" in actief)
+wow
+
+such test_deactiveer_dialoog_en_pagina:
+    such d = str(onderdelen_v.deactiveer_dialoog(deactivering()))
+    amaze ("id=\"deactiveer-s-1\"" in d and "<form action=\"/d\" method=\"post\">" in d and "<p>Zeker?</p>" in d)
+    such p = str(onderdelen_v.deactiveer_pagina(deactivering()))
+    amaze ("<title>Weg" in p and "<h1>Weg</h1>" in p and "<a href=\"/t\">" in p)
+    amaze ("<input type=\"hidden\" name=\"bevestig\" value=\"ja\"><button type=\"submit\">Ja</button>" in p)
+wow
+
+wow

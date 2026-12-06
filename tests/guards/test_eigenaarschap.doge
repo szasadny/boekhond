@@ -1,22 +1,32 @@
 so hunt
-so strings
 so broncode
 so "../../app/services/btw.doge"
 
-so FETCH_MUTATIE = "\\bfetch\\.(write|write_bytes|append|remove|remove_dir|make_dir|rename|copy)\\b"
-# bron: code = regel zonder stringinhoud, literal = eigen tekst per string, ruw = regel met strings.
+so FETCH_MUTATIE = r"\bfetch\.(write|write_bytes|append|remove|remove_dir|make_dir|rename|copy)\b"
+so BONK = r"\bbonk\b"
+# Code zonder stringinhoud: een literal-argument begint met " of r".
+so BONK_FOUT = "\\bbonk fouten\\.[A-Z]\\w*\\((?:[^\")r]|r[^\"])"
+so BONK_BASISKLASSE = r"\bbonk fouten\.Fout\("
+so BONK_INGEBOUWD = r"\bbonk (?:ValueError|TypeError)\("
+so BONK_NAAM = r"\bbonk ([a-z_][A-Za-z0-9_]*)$"
+so INGEBOUWD_MAG = ["lib/", "web/", "app/store/"]
+so VANG_PATROON = r"^ *oh no ([A-Za-z_][A-Za-z0-9_]*)!$"
+# bron: code = regel zonder stringinhoud, literal = eigen tekst per string, ruw = regel met strings, bonk = vorm van elke bonk.
 so REGELS = [
     {"naam": "fetch-mutatie", "bron": "code", "patroon": FETCH_MUTATIE, "mag": ["app/store/"]},
-    {"naam": "env", "bron": "code", "patroon": "\\benv\\.get\\(", "mag": ["app/core/config.doge"]},
-    {"naam": "http-client", "bron": "code", "patroon": "\\bhowl\\.request\\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
-    {"naam": "klok", "bron": "code", "patroon": "\\bnap\\.now\\(", "mag": ["lib/datum.doge"]},
+    {"naam": "env", "bron": "code", "patroon": r"\benv\.get\(", "mag": ["app/core/config.doge"]},
+    {"naam": "http-client", "bron": "code", "patroon": r"\bhowl\.request\(", "mag": ["app/services/extern_api.doge", "main.doge"]},
+    {"naam": "klok", "bron": "code", "patroon": r"\bnap\.now\(", "mag": ["lib/datum.doge"]},
     {"naam": "html-tag", "bron": "literal", "patroon": "</?[A-Za-z]", "mag": ["web/html.doge"]},
-    {"naam": "store-call", "bron": "code", "patroon": "\\bstore\\.\\w+\\(", "verboden": ["app/handlers/", "app/views/"]},
-    {"naam": "store-naam", "bron": "code", "patroon": "\\bstore\\b", "verboden": ["app/views/"]},
+    {"naam": "html-raw", "bron": "code", "patroon": r"\bHtml\(|\.markup\b", "mag": ["web/html.doge"]},
+    {"naam": "html-antwoord", "bron": "code", "patroon": r"\bhttp\.html_response\(", "mag": ["app/handlers/antwoord_h.doge"]},
+    {"naam": "store-call", "bron": "code", "patroon": r"\bstore\.\w+\(", "verboden": ["app/handlers/", "app/views/"]},
+    {"naam": "store-naam", "bron": "code", "patroon": r"\bstore\b", "verboden": ["app/views/"]},
     {"naam": "pad", "bron": "literal", "patroon": "^/[A-Za-z]", "mag": ["app/core/paden.doge"]},
-    {"naam": "bonk-literal", "bron": "code", "patroon": "\\bbonk \"", "mag": []},
+    {"naam": "bonk-vorm", "bron": "bonk", "mag": ["app/handlers/antwoord_h.doge"]},
     {"naam": "btw-literal", "bron": "btw", "mag": ["app/services/btw.doge"]},
-    {"naam": "float", "bron": "code", "patroon": "\\bfloat\\(", "mag": []},
+    {"naam": "float", "bron": "code", "patroon": r"\bfloat\(", "mag": []},
+    {"naam": "string-vorm", "bron": "ruw", "patroon": "\"\"\"", "mag": []},
     {"naam": "naam-literal", "bron": "ruw", "patroon": "\\.(laad|lees|commit|commit_alle|audit)\\( *\"|\"actie\": *\"", "mag": []},
 ]
 so UITLEG = {
@@ -25,18 +35,21 @@ so UITLEG = {
     "http-client": "uitgaande HTTP alleen via app/services/extern_api.doge",
     "klok": "vraag de tijd op via lib/datum.doge",
     "html-tag": "bouw HTML-tags alleen met de helpers in web/html.doge",
+    "html-raw": "alleen web/html.doge maakt een Html of leest .markup; bouw met html.el en de builders",
+    "html-antwoord": "een handler antwoordt met HTML via antwoord_h.html",
     "store-call": "roep de store aan vanuit een service, niet vanuit een handler of view",
     "store-naam": "een view krijgt data, geen store",
     "pad": "zet route- en URL-paden in app/core/paden.doge",
-    "bonk-literal": "bonk een benoemde domeinfout, geen losse string",
+    "bonk-vorm": "bonk fouten.<Klasse>(melding), herbonk een gevangen fout, of in lib/, web/ en app/store/ een ValueError/TypeError",
     "btw-literal": "gebruik de btw-codes en rubrieken via app/services/btw.doge",
     "float": "geld is Decimal; geen float()",
+    "string-vorm": "geen multiline string: de regelgebaseerde guards zien er niet in",
     "naam-literal": "gebruik collectie.X of auditacties.X in plaats van een string",
 }
 
 such onder much pad, prefixen:
     for p in prefixen:
-        if pad == p or (broncode.eindigt(p, "/") and broncode.begint(pad, p)):
+        if pad == p or (p.ends_with("/") and pad.starts_with(p)):
             return true
     return false
 wow
@@ -58,14 +71,33 @@ wow
 
 such ontleed much pad:
     such uit = []
+    such gevangen = set()
     for r in broncode.code_regels(broncode.regels(pad)):
         such s = broncode.strings_van(r[1])
-        uit.append({"nr": r[0], "ruw": r[1], "code": s["code"], "literals": s["literals"]})
+        such g = hunt.groups(VANG_PATROON, s["code"])
+        if g != none:
+            gevangen.add(g[1])
+        uit.append({"nr": r[0], "ruw": r[1], "code": s["code"], "literals": s["literals"], "pad": pad, "gevangen": gevangen})
     return uit
+wow
+
+such bonk_overtredingen much code, pad, gevangen:
+    such n = len(hunt.find_all(BONK, code))
+    if n == 0:
+        return 0
+    n -= len(hunt.find_all(BONK_FOUT, code)) - len(hunt.find_all(BONK_BASISKLASSE, code))
+    if onder(pad, INGEBOUWD_MAG):
+        n -= len(hunt.find_all(BONK_INGEBOUWD, code))
+    such g = hunt.groups(BONK_NAAM, code)
+    if g != none and g[1] in gevangen:
+        n -= 1
+    return n
 wow
 
 such treffers much regel, d, namen:
     such bron = regel["bron"]
+    if bron == "bonk":
+        return bonk_overtredingen(d["code"], d["pad"], d["gevangen"])
     if bron == "ruw" or bron == "code":
         return len(hunt.find_all(regel["patroon"], d[bron]))
     such n = 0
@@ -91,7 +123,7 @@ such meet much pad, namen, gevonden, plekken:
             if not gevonden.has(pad):
                 gevonden[pad] = {}
             gevonden[pad][regel["naam"]] = n
-            plekken["{pad} {regel["naam"]}"] = strings.join(nrs, ", ")
+            plekken["{pad} {regel["naam"]}"] = nrs.join(", ")
 wow
 
 such toelichting much fouten, gevonden, plekken:
@@ -100,10 +132,10 @@ such toelichting much fouten, gevonden, plekken:
         such extra = ""
         for pad in gevonden.keys():
             for naam in gevonden[pad].keys():
-                such nieuw = broncode.begint(f, "Nieuw: {pad}: {naam}=")
-                if nieuw or broncode.begint(f, "Te veel: {pad} {naam} "):
+                such nieuw = f.starts_with("Nieuw: {pad}: {naam}=")
+                if nieuw or f.starts_with("Te veel: {pad} {naam} "):
                     such nrs = plekken["{pad} {naam}"]
-                    such woord = "regels" if strings.contains(nrs, ",") else "regel"
+                    such woord = "regels" if "," in nrs else "regel"
                     extra = " Op {woord} {nrs}: {UITLEG[naam]}."
         uit.append(f + extra)
     return uit
@@ -116,6 +148,77 @@ such test_eigenaarschap:
     for pad in broncode.doge_bronnen():
         meet(pad, namen, gevonden, plekken)
     broncode.rapport(toelichting(broncode.ratchet_aantal("eigenaarschap", gevonden), gevonden, plekken))
+wow
+
+such test_eigenaarschap_string_vorm:
+    such regel = [r for r in REGELS if r["naam"] == "string-vorm"][0]
+    such gevallen = [["such brief = \"\"\"", 1], ["    \"\"\".upper()", 1], ["such p = r\"\"\"", 1], ["such s = \"\\\"\\\"\"", 0], ["such s = \"\" + \"\"", 0]]
+    for g in gevallen:
+        amaze treffers(regel, {"ruw": g[0]}, {}) == g[1], g[0]
+wow
+
+such test_eigenaarschap_html_raw:
+    such regel = [r for r in REGELS if r["naam"] == "html-raw"][0]
+    amaze not geldt(regel, "web/html.doge")
+    amaze geldt(regel, "app/views/journaal_v.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
+    such gevallen = [
+        ["such h = html.Html(tekst)", 1],
+        ["such h = Html(\"<b>\")", 1],
+        ["such m = h.markup", 1],
+        ["bark str(h) + h.markup", 1],
+        ["amaze isa(x, html.Html)", 0],
+        ["such markup = html.el(\"p\", t)", 0],
+        ["such m = h.markupje", 0],
+        ["bark \"Html(.markup\"", 0],
+    ]
+    for g in gevallen:
+        amaze treffers(regel, {"code": broncode.strings_van(g[0])["code"]}, {}) == g[1], g[0]
+wow
+
+such test_eigenaarschap_html_antwoord:
+    such regel = [r for r in REGELS if r["naam"] == "html-antwoord"][0]
+    amaze not geldt(regel, "app/handlers/antwoord_h.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
+    amaze geldt(regel, "main.doge")
+    such gevallen = [
+        ["return http.html_response(str(doc), status)", 1],
+        ["return antwoord_h.html(journaal_v.pagina(m))", 0],
+        ["return http.csv_response(naam, tekst)", 0],
+        ["bark \"http.html_response(\"", 0],
+    ]
+    for g in gevallen:
+        amaze treffers(regel, {"code": broncode.strings_van(g[0])["code"]}, {}) == g[1], g[0]
+wow
+
+# antwoord_h.formulierfout herbonkt de fout die een handler ving en als argument doorgeeft.
+such test_eigenaarschap_bonk_vorm_alleen_antwoord_h_vrij:
+    such regel = [r for r in REGELS if r["naam"] == "bonk-vorm"][0]
+    amaze not geldt(regel, "app/handlers/antwoord_h.doge")
+    amaze geldt(regel, "app/handlers/journaal_h.doge")
+wow
+
+such test_eigenaarschap_bonk_vorm:
+    such app = "app/services/x.doge"
+    such gevallen = [
+        ["bonk fouten.Ongeldig(meldingen.onbekende_rekening(nr))", app, 0],
+        ["bonk fouten.Vergrendeld(reden)", app, 0],
+        ["bonk fouten.Ongeldig(\"kapot\")", app, 1],
+        ["bonk fouten.Ongeldig(r\"kapot\")", app, 1],
+        ["bonk fouten.Ongeldig()", app, 1],
+        ["bonk fouten.Fout(meldingen.X)", app, 1],
+        ["bonk \"kapot\"", app, 1],
+        ["bonk meldingen.X", app, 1],
+        ["bonk err", app, 0],
+        ["bonk leeg", app, 1],
+        ["bonk ValueError(ONBEKEND)", app, 1],
+        ["bonk ValueError(ONBEKEND)", "lib/x.doge", 0],
+        ["bonk TypeError(\"x\")", "web/x.doge", 0],
+        ["bonk ValueError(ONBEKEND)", "app/store/x.doge", 0],
+        ["such bonkers = 1", app, 0],
+    ]
+    for g in gevallen:
+        amaze bonk_overtredingen(broncode.strings_van(g[0])["code"], g[1], {"err"}) == g[2], g[0]
 wow
 
 wow

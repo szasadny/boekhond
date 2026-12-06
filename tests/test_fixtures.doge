@@ -10,6 +10,7 @@ so "../app/services/terugkerend.doge"
 so "../app/handlers/bijlagen_h.doge"
 so "../web/forms.doge"
 so "../web/multipart.doge"
+so "../lib/fouten.doge"
 so fixtures
 so fakes
 so voorbeeld_journaal
@@ -35,7 +36,7 @@ such test_verse_store_seedt_en_schoon_ruimt_op:
 wow
 
 such test_kale_store_zonder_seed_en_leeg:
-    such s = fixtures.verse_store(NAAM)
+    fixtures.verse_store(NAAM)
     such kaal = fixtures.kale_store(NAAM)
     amaze kaal.laad("rekeningen", []) == []
     amaze kaal.laad_audit() == ""
@@ -129,28 +130,26 @@ such test_multipart_req_naar_handler:
     amaze grens == fixtures.GRENS
     amaze multipart.parse(r["body"], grens)["bestanden"][0]["filename"] == "bon.pdf"
     amaze bijlagen_h.upload(r)["status"] == 303
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon(NAAM)
 wow
 
 such test_fout_van_en_vang:
     such bonkt:
-        bonk "kapot"
+        bonk fouten.Ongeldig("kapot")
     wow
     such lukt:
         return 7
     wow
     amaze fixtures.fout_van(bonkt) == "kapot"
     amaze fixtures.fout_van(lukt) == none
-    amaze fixtures.vang(bonkt).type == "Bonk"
+    amaze isa(fixtures.vang(bonkt), fouten.Ongeldig)
     amaze fixtures.vang(lukt) == none
     amaze fixtures.waarde_of_fout(lukt) == 7
     amaze fixtures.waarde_of_fout(bonkt) == "kapot"
 wow
 
-such test_aantal_en_audit_regels:
-    amaze fixtures.aantal("a-b-a-c-a", "a") == 3
-    amaze fixtures.aantal("abc", "x") == 0
+such test_audit_regels:
     such s = fixtures.kale_store(NAAM)
     amaze fixtures.audit_regels(s) == []
     s.audit("een", "x", "1", {})

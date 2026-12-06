@@ -1,0 +1,50 @@
+so "../../web/html.doge"
+so "../core/paden.doge"
+so "../core/meldingen.doge"
+so layout_v
+so onderdelen_v
+
+so TITEL = "Export en import"
+so IMPORT_VELD = "export"
+so EXPORT_UITLEG = (
+    "Eén bestand met de volledige administratie: journaal, rekeningschema, instellingen, kostensjablonen, aangiften, bijlagen en het audit-log."
+    + " Importeer het op een andere instance."
+)
+so IMPORT_UITLEG = (
+    "Alleen op een instance zonder administratie."
+    + " Het rekeningschema en de instellingen van deze instance worden vervangen door die uit de export."
+)
+so GEVULD_UITLEG = "Deze instance heeft al een administratie. Importeren kan alleen op een lege instance; er wordt nooit iets overschreven."
+
+such import_formulier much fout:
+    such f = onderdelen_v.op_veld(fout, IMPORT_VELD)
+    such inhoud = [html.bestand(IMPORT_VELD, "Exportbestand (.json)", ".json,application/json", true, f), html.knop("Export importeren")]
+    return html.formulier(paden.OVERDRACHT_IMPORT, "post", inhoud, f, {"enctype": "multipart/form-data"})
+wow
+
+such import_deel much leeg, fout:
+    if leeg:
+        return [html.el("p", IMPORT_UITLEG), import_formulier(fout)]
+    return html.el("p", GEVULD_UITLEG)
+wow
+
+such geslaagd much a:
+    return html.el("p", meldingen.import_geslaagd(a["journaal"], a["bijlagen"], a["terugkerend"], a["aangiften"]))
+wow
+
+# Zonder importformulier (instance niet leeg) staat een fout als banner bovenaan.
+such pagina much model, fout = none, aantallen = none:
+    such leeg = model["leeg"]
+    such inhoud = [
+        onderdelen_v.fout(fout.message) if fout != none and not leeg else none,
+        geslaagd(aantallen) if aantallen != none else none,
+        html.el("h1", TITEL),
+        html.el("h2", "Exporteren"),
+        html.el("p", EXPORT_UITLEG),
+        html.el("p", html.link(paden.OVERDRACHT_EXPORT, "Export downloaden")),
+        html.el("h2", "Importeren"),
+        import_deel(leeg, fout),
+    ]
+    return layout_v.pagina(TITEL, inhoud, paden.OVERDRACHT)
+wow
+wow

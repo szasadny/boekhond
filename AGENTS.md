@@ -52,11 +52,11 @@ Dubbel boekhouden: elke transactie is een **Journaalpost** met debet-/creditrege
 
 ## Architecture
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) is the reference: the §0 lookup answers "where does X go?", the layer table lists what each layer must and must NOT do, and the modularity contract binds them. `tests/guards/` enforces it. Layers: `main.doge` boots and wires; `app/routes.doge` holds the route table; handlers do HTTP (parse → service → render); services own behaviour and `bonk` domain errors; `app/store/` owns persistence; `lib/` and `web/` are domain-free and never import `app/`.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) is the reference: the §0 lookup answers "where does X go?", the layer table lists what each layer must and must NOT do, and the modularity contract binds them. `tests/guards/` enforces it. Layers: `main.doge` boots and wires; `app/routes.doge` holds the route table; handlers do HTTP (parse → service → render); `app/views/` builds the page HTML; services own behaviour and `bonk` domain errors; `app/store/` owns persistence; `lib/` and `web/` are domain-free and never import `app/`.
 
 ## Stack
 
-- **Language:** Doge, pinned in `.doge-versie`; `scripts/doge` fetches it, verifies the sha256 and caches it in `.gereedschap/`. Node for the JS build is pinned in `.nvmrc`.
+- **Language:** Doge, pinned in `.doge-versie` (version + sha256 of the release's `SHA256SUMS`); `scripts/doge` fetches the binary for this platform, verifies it and caches it in `.gereedschap/`. Node for the JS build is pinned in `.nvmrc`.
 - **Web:** own micro-framework on `howl` raw TCP in `web/` (HTTP/1.1 parse, router, forms, multipart, html escaping, static). No JS framework.
 - **Frontend:** server-rendered HTML + **Dogescript** (compiles to JS; source `static/djs/`, build → `static/js/`). **Never file issues on dogescript**; gaps → plain JS.
 - **Persistence:** DSON files in `data/` via `app/store/` (atomic writes + append-only `audit.dsonl`). No database; volume is tiny.
@@ -70,16 +70,17 @@ Read only the folder relevant to the task; grep before scanning.
 
 ```text
 doge.toml               # manifest, entry = main.doge ([dependencies] header required even when empty)
-.doge-versie, .nvmrc    # pinned Doge (version + sha256) and Node versions
+.doge-versie, .nvmrc    # pinned Doge (version + SHA256SUMS hash) and Node versions
 package.json            # npm-toolchain voor de Dogescript-build (build-js.mjs → static/js/; dogescript library-API)
-main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups)
+main.doge               # boot: config, store load, scheduler pup, request loop (bowl from the connection pups → web/afhandeling)
 app/routes.doge         # route table ROUTES [methode, paden.X, handler], BODY_CAPS, maak_router
-app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties, fouten
-web/                    # generic HTTP micro-framework (HTTP/1.1 parse, router, forms, multipart, html escaping, herkomst, static; never imports app/)
-app/handlers/           # one <resource>_h.doge per resource + weergave.doge (shared view helpers) + invoer_h.doge (request input, req["ctx"]); _h avoids the service-import name clash
+app/core/               # config (only env.get, non-secret defaults), paden (route paths + builders), meldingen (user-facing texts), auditacties
+web/                    # generic HTTP micro-framework (HTTP/1.1 parse, request afhandeling, router, forms, multipart, html escaping, herkomst, static; never imports app/)
+app/handlers/           # one <resource>_h.doge per resource + invoer_h.doge (request input, req["ctx"]) + antwoord_h.doge (Fout → status) + activering_h.doge ((de)activeer flow); _h avoids the service-import name clash
+app/views/              # one <resource>_v.doge per page (HTML via web/html.doge builders from a read model) + layout_v (chrome, error page) + onderdelen_v (shared parts)
 app/services/           # business logic: btw, journaal, boekingen, rekeningen, activering, bijlagen, koppeling, mollie, mollie_api, wisselkoers, extern_api, tijdvak, aangifte, rapporten, dashboard, terugkerend, overdracht, dagtaak
 app/store/              # store.doge (atomic DSON + audit, injected clock), collectie.doge (collection names + empty defaults)
-lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten
+lib/                    # domain-free helpers: datum, geld, csv, teksten, lijsten, fouten (error classes)
 static/djs/ , static/js/, static/   # Dogescript source, compiled output (gitignored), css/favicon
 tests/                  # doge test, mirrors app/: test_<module>.doge; shared fixtures.doge, fakes.doge, voorbeeld_*.doge
 tests/guards/           # guards (lagen, omvang, commentaar, eigenaarschap, collecties, vangnet, meldingen, routetabel, pariteit, tests, dode_code, docs); broncode.doge parses; baselines in baseline/<guard>/
@@ -89,9 +90,12 @@ scripts/                # test.sh (local CI parity), doge (pinned toolchain), ro
 .gitleaks.toml          # gitleaks config for the secret scan
 data/                   # runtime state (gitignored): *.dson, uploads/, import/, audit.dsonl
 docs/                   # ARCHITECTURE, DATA-MODEL, PRODUCTION: the on-demand reference set
+CLAUDE.md, GEMINI.md    # only import AGENTS.md (Claude Code, Gemini CLI)
 .agents/skills/         # canonical repo skills: writing-doge, modern-web-guidance, maintaining-docs
-.claude/                # CLAUDE.md imports AGENTS.md; agents/ (executor, explorer); skills/ symlinks to .agents/skills/
-.codex/                 # config.toml + agents/ (executor, explorer), pointing at .claude/agents/
+.agents/roles/          # tool-neutral agent roles: executor, explorer
+.claude/                # agents/ adapters (executor, explorer); skills/ symlinks to .agents/skills/
+.codex/                 # config.toml + agents/ adapters (executor, explorer)
+.gemini/                # agents/ adapters (executor, explorer)
 ```
 
 ## Key entities
@@ -109,7 +113,7 @@ One DSON collection each; fields and invariants in [docs/DATA-MODEL.md](docs/DAT
 ## Conventions
 
 - **Doge style:** four-space indent, `doge fmt` clean, `doge check` before every run; module files hold only definitions; every function/object and the file itself closes with `wow`.
-- **Errors:** services `bonk` domain errors; the outer request loop catches everything and renders a 500 without leaking internals.
+- **Errors:** services `bonk` a `lib/fouten.doge` class (`Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout`) with a `meldingen` text; a form handler re-renders a `Fout` and re-raises the rest; `antwoord_h` turns any other `Fout` into its status page; everything else is a 500 that leaks no internals.
 - **Language:** identifiers in Dutch domain terms where the wet uses them (boeking, rubriek, tijdvak); user-facing copy in het Nederlands, kort en zakelijk, geen em-dashes of AI-marketingtoon. **Technical terms and jargon stay English**; never verdutchen (no "opslag", "persistentie", "domeinvrij"). Mixed Dutch prose with English jargon is the house style.
 - **Comments:** default is none. Write one only when a reader would otherwise make a mistake: a fiscal rule, a non-obvious invariant, a language quirk. One line, two at most; no multi-line essays, no docstring-style param lists, no section banners. Never restate what the code or the function name says, re-explain AGENTS.md/docs (no "Hard Rule N"/"§0" citations as decoration), narrate a change ("nu", "fix", "voorheen"), or cite QA/finding IDs. Tests: a one-line hand-check of the expected value is enough. When in doubt, leave it out.
 - **Dates:** `YYYY-MM-DD` strings everywhere; all date math via `lib/datum.doge` (`nap` has no date arithmetic).
@@ -121,7 +125,7 @@ Run from the repo root; `scripts/doge` is the pinned toolchain, never a stale gl
 
 - `scripts/test.sh`: everything, same stages as CI (fmt, check, guards, tests, js, audit, jscpd, semgrep, gitleaks, docker).
 - `scripts/test.sh --doge` (fmt + check + guards + tests), `--guards` (guards only), `--stage X` (one stage), `--skip X` (all but X).
-- `scripts/doge check <file> >/dev/null`: fastest feedback; `check` dumps the AST on stdout. `scripts/doge fmt --check <file>` audits one file per call (no directories); `scripts/doge fmt "$PWD/<file>"` rewrites in place. `scripts/doge test tests` runs every zero-arg `test_*` function (`amaze` assertions).
+- `scripts/doge check <paths>`: fastest feedback, silent when clean; CI adds `--deny-warnings`. `scripts/doge fmt --check <paths>` audits files and directories, `scripts/doge fmt <paths>` rewrites in place. `scripts/doge test <paths>` runs every zero-arg top-level `test…` function (`amaze` assertions).
 - **Guards are ratchets:** a guard fails on a new violation and also when its baseline in `tests/guards/baseline/<guard>/<path>.txt` could be lower. Then lower the baseline in the same change; never raise one without the user's approval.
 - Shared test data comes from `tests/fixtures.doge`, external services from `tests/fakes.doge`; never real network calls. Helper functions must **not** start with `test` (the runner would execute them).
 - Fiscale rekenregels get table-driven tests with hand-checked expected values.
@@ -160,10 +164,12 @@ Plan → executor step → review. Read only the files you touch plus their dire
 
 ## Agents
 
-- **Orchestrator** (main session; Codex: GPT-5.6-Sol via `.codex/config.toml`): scopes, plans, delegates, reviews every diff against the plan and the Hard Rules, merges. Trivial one-file fixes it does itself.
-- **`executor`**: implements one plan step; role in `.claude/agents/executor.md`. Give it the exact files, the pattern to copy and the tests to run; it does not see your conversation.
-- **`explorer`**: read-only research with a self-contained handoff; role in `.claude/agents/explorer.md`.
-- Codex loads the same role files via `.codex/agents/*.toml` (`max_depth = 1`: no nested delegation). Claude Code: `.claude/CLAUDE.md` only imports this file.
+Tool-neutral: Claude Code, Codex and Gemini CLI each load this file (`CLAUDE.md` and `GEMINI.md` only import it) and the skills in `.agents/skills/`.
+
+- **Orchestrator** (the main session): scopes, plans, delegates, reviews every diff against the plan and the Hard Rules, merges. Trivial one-file fixes it does itself.
+- **`executor`**: implements one plan step; role in `.agents/roles/executor.md`. Give it the exact files, the pattern to copy and the tests to run; it does not see your conversation.
+- **`explorer`**: read-only research with a self-contained handoff; role in `.agents/roles/explorer.md`.
+- Each tool has a thin adapter per role that only sets model, tools or sandbox and points at the role: `.claude/agents/`, `.codex/agents/` (plus `.codex/config.toml`), `.gemini/agents/`. Subagents never delegate further.
 
 ## Maintaining these docs
 

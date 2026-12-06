@@ -1,121 +1,36 @@
 so "../../web/http.doge"
-so "../../web/html.doge"
 so "../services/rapporten.doge"
-so "../services/btw.doge"
-so "../../lib/geld.doge"
-so "../core/paden.doge"
-so weergave
+so "../views/rapporten_v.doge"
 so invoer_h
-so strings
+so antwoord_h
 
-# Een ongeldig jaar is een kale 400 met de melding.
 such per_jaar much req, lees, antwoord:
     such store = invoer_h.store(req)
-    such j = invoer_h.jaar(req, rapporten.standaard_jaar(store))
-    such lees_jaar:
-        return antwoord(lees(store, j))
-    wow
-    return weergave.kale_400(lees_jaar)
-wow
-
-such rapport_kop much k:
-    such j = k["jaar"]
-    such soorten = []
-    for r in k["rapporten"]:
-        such label = r["label"]
-        if r["actief"]:
-            soorten.append("<strong>{html.escape(label)}</strong>")
-        else:
-            soorten.append(html.link(paden.met_jaar(r["pad"], j), label))
-    such jaren = []
-    for jr in k["jaren"]:
-        if jr == j:
-            jaren.append("<strong>{jr}</strong>")
-        else:
-            jaren.append(html.link(paden.met_jaar(k["pad"], jr), str(jr)))
-    such csvlink = html.link(paden.met_jaar(k["csv"], j), "CSV")
-    such s = strings.join(soorten, " · ")
-    such js = strings.join(jaren, " · ")
-    return "<p>{s}</p><p>Jaar: {js} · {csvlink}</p>"
-wow
-
-such regels_tabel much data:
-    such body = ""
-    for row in data:
-        such nr = html.escape(row["nummer"])
-        such naam = html.escape(row["naam"])
-        such b = html.escape(geld.formatteer(row["bedrag"]))
-        very body = body + "<tr><td>{nr}</td><td>{naam}</td><td class=\"num\">{b}</td></tr>"
-    return body
+    return antwoord(lees(store, invoer_h.jaar(req, rapporten.standaard_jaar(store))))
 wow
 
 such csv_antwoord much e:
     return http.csv_response(e["naam"], e["tekst"])
 wow
 
-such balans_antwoord much m:
-    such j = m["kop"]["jaar"]
-    such b = m["balans"]
-    such act = regels_tabel(b["activa"])
-    such pas = regels_tabel(b["passiva"])
-    such ev = regels_tabel(b["eigen_vermogen"])
-    such res = html.escape(geld.formatteer(b["resultaat"]))
-    such vrg = html.escape(geld.formatteer(b["resultaat_voorgaand"]))
-    such ta = html.escape(geld.formatteer(b["totaal_activa"]))
-    such tp = html.escape(geld.formatteer(b["totaal_passiva_ev"]))
-    such klopt = "ja" if b["klopt"] else "NEE"
-    such inhoud = "<h1>Balans {j}</h1><h2>Activa</h2><table>{act}</table><p>Totaal activa: {ta}</p><h2>Passiva</h2><table>{pas}</table><h2>Eigen vermogen</h2><table>{ev}</table><p>Resultaat voorgaande jaren: {vrg}</p><p>Resultaat boekjaar: {res}</p><p>Totaal passiva + eigen vermogen: {tp}</p><p>Balans klopt: {klopt}</p>"
-    return http.html_response(weergave.render("Balans", rapport_kop(m["kop"]) + inhoud))
-wow
-
 such balans_pagina much req:
-    return per_jaar(req, rapporten.balans_rapport, balans_antwoord)
+    return per_jaar(req, rapporten.balans_rapport, much m: antwoord_h.html(rapporten_v.balans(m)))
 wow
 
 such balans_csv much req:
     return per_jaar(req, rapporten.balans_export, csv_antwoord)
 wow
 
-such winst_verlies_antwoord much m:
-    such j = m["kop"]["jaar"]
-    such wv = m["wv"]
-    such omz = regels_tabel(wv["omzet"])
-    such kos = regels_tabel(wv["kosten"])
-    such to = html.escape(geld.formatteer(wv["totaal_omzet"]))
-    such tk = html.escape(geld.formatteer(wv["totaal_kosten"]))
-    such res = html.escape(geld.formatteer(wv["resultaat"]))
-    such inhoud = "<h1>Winst en verlies {j}</h1><h2>Omzet</h2><table>{omz}</table><p>Totaal omzet: {to}</p><h2>Kosten</h2><table>{kos}</table><p>Totaal kosten: {tk}</p><p><strong>Resultaat: {res}</strong></p>"
-    return http.html_response(weergave.render("Winst en verlies", rapport_kop(m["kop"]) + inhoud))
-wow
-
 such winst_verlies_pagina much req:
-    return per_jaar(req, rapporten.winst_verlies_rapport, winst_verlies_antwoord)
+    return per_jaar(req, rapporten.winst_verlies_rapport, much m: antwoord_h.html(rapporten_v.winst_verlies(m)))
 wow
 
 such winst_verlies_csv much req:
     return per_jaar(req, rapporten.winst_verlies_export, csv_antwoord)
 wow
 
-such jaaroverzicht_antwoord much m:
-    such j = m["kop"]["jaar"]
-    such jo = m["jaaroverzicht"]
-    such body = ""
-    for k in jo["kwartalen"]:
-        such kw = k["kwartaal"]
-        such a = k[btw.VERSCHULDIGD]
-        such vb = k[btw.VOORBELASTING]
-        such sal = k[btw.SALDO]
-        very body = body + "<tr><td>Q{kw}</td><td class=\"num\">{a}</td><td class=\"num\">{vb}</td><td class=\"num\">{sal}</td></tr>"
-    such tabel = "<table><thead><tr><th>Tijdvak</th><th class=\"num\">5a</th><th class=\"num\">5b</th><th class=\"num\">Saldo</th></tr></thead><tbody>{body}</tbody></table>"
-    such js = jo["jaar_saldo"]
-    such res = html.escape(geld.formatteer(jo["wv"]["resultaat"]))
-    such vrij = html.escape(geld.formatteer(jo["vrijgestelde_omzet"]))
-    such inhoud = "<h1>Jaaroverzicht {j}</h1>{tabel}<p>Jaarsaldo btw: {js}</p><p>Resultaat: {res}</p><p>Vrijgestelde omzet: {vrij}</p>"
-    return http.html_response(weergave.render("Jaaroverzicht", rapport_kop(m["kop"]) + inhoud))
-wow
-
 such jaaroverzicht_pagina much req:
-    return per_jaar(req, rapporten.jaaroverzicht_rapport, jaaroverzicht_antwoord)
+    return per_jaar(req, rapporten.jaaroverzicht_rapport, much m: antwoord_h.html(rapporten_v.jaaroverzicht(m)))
 wow
 
 such jaaroverzicht_csv much req:

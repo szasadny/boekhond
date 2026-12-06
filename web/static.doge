@@ -1,5 +1,4 @@
 so fetch
-so strings
 so http
 so "../lib/teksten.doge"
 
@@ -20,10 +19,7 @@ so CONTENT_TYPES = {
 }
 
 such content_type much pad:
-    such e = teksten.extensie(pad)
-    if CONTENT_TYPES.has(e):
-        return CONTENT_TYPES[e]
-    return http.OCTET
+    return CONTENT_TYPES.get(teksten.extensie(pad), http.OCTET)
 wow
 
 such niet_gevonden:
@@ -35,7 +31,7 @@ such veilig much segmenten:
     for seg in segmenten:
         if seg == "..":
             return false
-        if strings.contains(seg, "\\"):
+        if "\\" in seg:
             return false
     return true
 wow
@@ -45,9 +41,9 @@ such etag_past much headers, etag:
     if not headers.has("if-none-match"):
         return false
     for waarde in headers["if-none-match"]:
-        for kandidaat in strings.split(waarde, ","):
-            such t = strings.trim(kandidaat)
-            if t[0:2] == "W/":
+        for kandidaat in waarde.split(","):
+            such t = kandidaat.trim()
+            if t.starts_with("W/"):
                 very t = t[2:]
             if t == "*" or t == etag:
                 return true
@@ -63,7 +59,7 @@ wow
 
 # headers zijn de request-headers (namen in kleine letters, waarden als lijst).
 such bedien much root, urlpad, headers = {}:
-    such segmenten = strings.split(urlpad, "/")
+    such segmenten = urlpad.split("/")
     if not veilig(segmenten):
         return niet_gevonden()
     such relpad = ""

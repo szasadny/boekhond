@@ -4,10 +4,11 @@ so btw
 so wisselkoers
 so "../../lib/datum.doge"
 so "../../lib/geld.doge"
+so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 # Dag max 28 houdt de boekdatum geldig in korte maanden.
 so MAX_DAG = 28
@@ -17,9 +18,8 @@ so MAX_DAG = 28
 
 # Oude sjablonen hebben geen valuta-veld: die zijn EUR.
 such valuta_van much s:
-    if s.has("valuta") and s["valuta"] != none and s["valuta"] != "":
-        return s["valuta"]
-    return "EUR"
+    such v = s.get("valuta")
+    return "EUR" if v == none or v == "" else v
 wow
 
 such alle much store:
@@ -27,10 +27,7 @@ such alle much store:
 wow
 
 such zoek much lijst, id:
-    for s in lijst:
-        if s["id"] == id:
-            return s
-    return none
+    return lijsten.zoek(lijst, "id", id)
 wow
 
 # YYYY-MM zonder een {}-quantifier (die zou als interpolatie gelezen worden).
@@ -38,37 +35,41 @@ such geldige_maand much m:
     if len(m) != 7 or m[4] != "-":
         return false
     pls
-        such jj = int(m[0:4])
         such mm = int(m[5:7])
-        return mm >= 1 and mm <= 12
+        return int(m[0:4]) >= 0 and mm >= 1 and mm <= 12
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return false
 wow
 
-such voeg_toe much store, sjabloon:
+# De opgeloste code gaat mee op het sjabloon: een latere wijziging van de rekening raakt het niet.
+such btw_code_van much store, sjabloon:
     such rek_lijst = rekeningen.alle(store)
-    rekeningen.kostenrekening(rek_lijst, sjabloon["kosten_rek"])
-    # De opgeloste code gaat mee op het sjabloon: een latere wijziging van de rekening raakt het niet.
-    such code = journaal.inkoop_btw_code(rek_lijst, sjabloon["kosten_rek"], sjabloon["btw_code"])
-    sjabloon["btw_code"] = code
-    if btw.controleer_code(code)["soort"] != "inkoop":
-        bonk meldingen.verkoopcode_op_sjabloon(code)
+    such rek = sjabloon["kosten_rek"]
+    fouten.met_veld("kosten_rek", much: rekeningen.kostenrekening(rek_lijst, rek))
+    such code = fouten.met_veld("btw_code", much: journaal.inkoop_btw_code(rek_lijst, rek, sjabloon["btw_code"]))
+    if fouten.met_veld("btw_code", much: btw.controleer_code(code))["soort"] != "inkoop":
+        bonk fouten.Ongeldig(meldingen.verkoopcode_op_sjabloon(code), veld = "btw_code")
+    return code
+wow
+
+such voeg_toe much store, sjabloon:
+    sjabloon["btw_code"] = btw_code_van(store, sjabloon)
     # Decimal of canonieke string; opgeslagen als string.
-    such bedrag = geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"])))
+    such bedrag = fouten.met_veld("bedrag_ex", much: geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"]))))
     if bedrag <= dec("0"):
-        bonk meldingen.BEDRAG_NIET_POSITIEF
+        bonk fouten.Ongeldig(meldingen.BEDRAG_NIET_POSITIEF, veld = "bedrag_ex")
     sjabloon["bedrag_ex"] = str(bedrag)
     such dag = sjabloon["dag"]
-    if dag < 1 or dag > MAX_DAG:
-        bonk meldingen.dag_buiten_bereik(MAX_DAG)
+    if type(dag) != "Int" or dag < 1 or dag > MAX_DAG:
+        bonk fouten.Ongeldig(meldingen.dag_buiten_bereik(MAX_DAG), veld = "dag")
     if not geldige_maand(sjabloon["vanaf"]):
         such vf = sjabloon["vanaf"]
-        bonk meldingen.ongeldige_vanaf_maand(vf)
+        bonk fouten.Ongeldig(meldingen.ongeldige_vanaf_maand(vf), veld = "vanaf")
     such val = valuta_van(sjabloon)
     if not wisselkoers.VALUTA.contains(val):
-        bonk meldingen.onbekende_valuta(val)
+        bonk fouten.Ongeldig(meldingen.onbekende_valuta(val), veld = "valuta")
     sjabloon["valuta"] = val
     such lijst = alle(store)
     such id = store.nieuw_id("s")
@@ -79,7 +80,35 @@ such voeg_toe much store, sjabloon:
     return sjabloon
 wow
 
-# Nooit verwijderen (bewaarplicht). Weigerregels in activering; none = onbekend id.
+such overzicht_rij much s:
+    such bedrag = geld.formatteer(geld.bedrag(s["bedrag_ex"]))
+    return {
+        "id": s["id"],
+        "leverancier": s["leverancier"],
+        "omschrijving": s["omschrijving"],
+        "bedrag": "{valuta_van(s)} {bedrag}",
+        "kosten_rek": s["kosten_rek"],
+        "btw": btw.label(s["btw_code"]),
+        "dag": s["dag"],
+        "vanaf": s["vanaf"],
+        "actief": s["actief"],
+    }
+wow
+
+such overzicht much store:
+    return {
+        "rijen": [overzicht_rij(s) for s in alle(store)],
+        "rekening_opties": rekeningen.kosten_opties(store),
+        "btw_opties": btw.opties("inkoop"),
+        "legenda": btw.legenda("inkoop"),
+        "valuta_opties": [[v, v] for v in wisselkoers.VALUTA],
+        "standaard_valuta": geld.EUR,
+        "max_dag": MAX_DAG,
+        "standaard_vanaf": store.vandaag()[0:7],
+    }
+wow
+
+# Nooit verwijderen (bewaarplicht). Weigerregels in activering.
 such deactiveer much store, id:
     return zet_actief(store, id, false, auditacties.GEDEACTIVEERD)
 wow
@@ -92,7 +121,7 @@ such zet_actief much store, id, actief, actie:
     such lijst = alle(store)
     such s = zoek(lijst, id)
     if s == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.ONBEKEND_KOSTENSJABLOON)
     s["actief"] = actief
     store.commit(collectie.TERUGKEREND, lijst, actie, "kostensjabloon", id, s)
     return s
@@ -123,7 +152,7 @@ such omgerekend much s, koersbron:
     pls
         very k = koersbron.koers(val, geld.EUR)
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         return {"fout": meldingen.sjabloon_koers_mislukt(val, oms, err.message)}
     such vreemd = geld.rond2(bedrag)
@@ -132,7 +161,7 @@ such omgerekend much s, koersbron:
 wow
 
 such maandpost much s, maand, sleutel, bedrag:
-    such dg = datum.pad2(s["dag"])
+    such dg = "{s["dag"]:02}"
     such post = journaal.inkoop_post("{maand}-{dg}", s["leverancier"], s["omschrijving"], bedrag["bedrag"], s["btw_code"], s["kosten_rek"])
     post["bron"] = journaal.BRON_TERUGKEREND
     post["terugkerend_sleutel"] = sleutel
@@ -150,14 +179,14 @@ such boek_maand much store, s, maand, sleutel, koersbron:
     pls
         journaal.bewaar(store, maandpost(s, maand, sleutel, bedrag))
     oh no err!
-        if not fouten.is_domein(err):
+        if not isa(err, fouten.Fout):
             bonk err
         store.audit(auditacties.TERUGKEREND_MISLUKT, "kostensjabloon", s["id"], {"reden": err.message})
         return meldingen.sjabloon_geweigerd(s["omschrijving"], err.message)
     return none
 wow
 
-# Alleen de lopende maand, geen backfill. Een domeinfout komt per sjabloon in fouten en de rest loopt door
+# Alleen de lopende maand, geen backfill. Een Fout komt per sjabloon in fouten en de rest loopt door
 # (de volgende run probeert opnieuw, idempotent via de sleutel); een interne fout stopt genereer.
 such genereer much store, koersbron:
     such vandaag = store.vandaag()

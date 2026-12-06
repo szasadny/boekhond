@@ -1,7 +1,6 @@
 so fetch
 so json
 so dson
-so strings
 so "../app/services/overdracht.doge"
 so "../app/services/bijlagen.doge"
 so "../app/services/koppeling.doge"
@@ -63,9 +62,9 @@ such test_audit_historie_plus_import_event:
     such voor = doel.laad_audit()
     overdracht.importeer(doel, overdracht.exporteer(bron))
     such na = doel.laad_audit()
-    amaze na[0:len(voor)] == voor
-    amaze strings.contains(na, bron.laad_audit())
-    such regels = strings.split(strings.trim(na), "\n")
+    amaze na.starts_with(voor)
+    amaze (bron.laad_audit() in na)
+    such regels = na.trim().split("\n")
     such laatste = dson.parse(regels[len(regels) - 1])
     amaze laatste["actie"] == "geimporteerd"
     amaze laatste["data"]["aantallen"]["journaal"] == 1
@@ -103,7 +102,7 @@ such test_weigert_gevulde_instance:
     such doel = fixtures.verse_store("overdracht_doel")
     journaal.bewaar(doel, voorbeeld_journaal.inbreng("2026-10-01", "10.00"))
     such audit_voor = len(fixtures.audit_regels(doel))
-    amaze strings.contains(import_fout(doel, tekst), "lege instance")
+    amaze ("lege instance" in import_fout(doel, tekst))
     amaze len(doel.laad("journaal", [])) == 1
     amaze len(fixtures.audit_regels(doel)) == audit_voor
     fixtures.schoon("overdracht_bron")
@@ -137,7 +136,7 @@ such weigert_zonder_writes much bundel, verwacht:
     such doel = fixtures.verse_store("overdracht_doel")
     such audit_voor = len(fixtures.audit_regels(doel))
     such fout = import_fout(doel, json.emit(bundel))
-    amaze strings.contains(fout, verwacht)
+    amaze (verwacht in fout)
     amaze len(fixtures.audit_regels(doel)) == audit_voor
     amaze overdracht.is_leeg(doel)
     amaze not fetch.exists(fetch.join(doel.dir, "uploads"))
@@ -154,7 +153,7 @@ wow
 
 such test_weigert_ontbrekend_bestand:
     such bundel = bundel_van(overdracht.exporteer(gevulde_bron()))
-    bundel["bestanden"].remove("b-2")
+    bundel["bestanden"].pop("b-2")
     weigert_zonder_writes(bundel, "bestand ontbreekt")
     fixtures.schoon("overdracht_bron")
     fixtures.schoon("overdracht_doel")
@@ -194,12 +193,12 @@ wow
 
 such test_weigert_vreemde_invoer:
     such doel = fixtures.verse_store("overdracht_doel")
-    amaze strings.contains(import_fout(doel, "geen json"), "geen JSON")
-    amaze strings.contains(import_fout(doel, "[1, 2]"), "geen Boekhond-export")
-    amaze strings.contains(import_fout(doel, "\{\"formaat\": \"iets\"\}"), "geen Boekhond-export")
+    amaze ("geen JSON" in import_fout(doel, "geen json"))
+    amaze ("geen Boekhond-export" in import_fout(doel, "[1, 2]"))
+    amaze ("geen Boekhond-export" in import_fout(doel, "\{\"formaat\": \"iets\"\}"))
     such bundel = bundel_van(overdracht.exporteer(fixtures.verse_store("overdracht_bron")))
     bundel["versie"] = 2
-    amaze strings.contains(import_fout(doel, json.emit(bundel)), "onbekende exportversie: 2")
+    amaze ("onbekende exportversie: 2" in import_fout(doel, json.emit(bundel)))
     amaze overdracht.is_leeg(doel)
     fixtures.schoon("overdracht_bron")
     fixtures.schoon("overdracht_doel")
@@ -214,21 +213,47 @@ such test_weigert_onverwachte_structuur_zonder_details:
     fixtures.schoon("overdracht_doel")
 wow
 
+such upload_fout much s, bestanden:
+    such importeer:
+        overdracht.importeer_upload(s, bestanden)
+    wow
+    return fixtures.fout_van(importeer)
+wow
+
+such test_importeer_upload_weigert_zonder_of_binair_bestand:
+    such doel = fixtures.verse_store("overdracht_doel")
+    amaze overdracht.overzicht(doel) == {"leeg": true}
+    amaze upload_fout(doel, []) == "geen exportbestand geüpload"
+    amaze upload_fout(doel, [{"filename": "x.json", "data": bytes([255, 254])}]) == "geen geldige export: geen tekstbestand"
+    amaze overdracht.is_leeg(doel)
+    fixtures.schoon("overdracht_doel")
+wow
+
+such test_importeer_upload_neemt_eerste_bestand:
+    such bron = gevulde_bron()
+    such doel = fixtures.verse_store("overdracht_doel")
+    such data = bytes(overdracht.exporteer(bron))
+    amaze overdracht.importeer_upload(doel, [{"filename": "e.json", "data": data}, {"filename": "x", "data": bytes([255])}])["journaal"] == 1
+    amaze overdracht.overzicht(doel) == {"leeg": false}
+    fixtures.schoon("overdracht_bron")
+    fixtures.schoon("overdracht_doel")
+wow
+
 such test_handler_export_en_import:
     such bron = gevulde_bron()
     such resp = overdracht_h.export_json(fixtures.req(bron, "GET", "/overdracht/export.json"))
     amaze resp["status"] == 200
     amaze resp["headers"]["Content-Type"] == "application/json"
-    amaze strings.contains(resp["headers"]["Content-Disposition"], "boekhond-export-")
+    amaze ("boekhond-export-" in resp["headers"]["Content-Disposition"])
     such doel = fixtures.verse_store("overdracht_doel")
     such voor = overdracht_h.pagina(fixtures.req(doel, "GET", "/overdracht"))
-    amaze strings.contains(voor["body"], "/overdracht/import")
+    amaze ("/overdracht/import" in voor["body"])
     such na = overdracht_h.importeer(fixtures.multipart_req(doel, "/overdracht/import", [{"name": "export", "filename": "export.json", "content_type": "application/json", "data": resp["body"]}]))
-    amaze strings.contains(na["body"], "Import geslaagd: 1 journaalposten, 2 bijlagen")
-    amaze not strings.contains(na["body"], "action=\"/overdracht/import\"")
+    amaze ("Import geslaagd: 1 journaalposten, 2 bijlagen" in na["body"])
+    amaze "action=\"/overdracht/import\"" not in na["body"]
     such nogmaals = overdracht_h.importeer(fixtures.multipart_req(doel, "/overdracht/import", [{"name": "export", "filename": "export.json", "content_type": "application/json", "data": resp["body"]}]))
-    amaze nogmaals["status"] == 400
-    amaze strings.contains(nogmaals["body"], "class=\"fout\"")
+    amaze nogmaals["status"] == 409
+    amaze ("class=\"fout\"" in nogmaals["body"])
     amaze len(doel.laad("journaal", [])) == 1
     fixtures.schoon("overdracht_bron")
     fixtures.schoon("overdracht_doel")
@@ -238,7 +263,7 @@ such test_handler_import_geen_json_geeft_400:
     such doel = fixtures.verse_store("overdracht_doel")
     such resp = overdracht_h.importeer(fixtures.multipart_req(doel, "/overdracht/import", [{"name": "export", "filename": "export.json", "content_type": "application/json", "data": "geen json"}]))
     amaze resp["status"] == 400
-    amaze strings.contains(resp["body"], "geen geldige export: geen JSON")
+    amaze ("geen geldige export: geen JSON" in resp["body"])
     amaze overdracht.is_leeg(doel)
     fixtures.schoon("overdracht_bron")
     fixtures.schoon("overdracht_doel")

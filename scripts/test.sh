@@ -65,72 +65,57 @@ repo_bestanden() {
     done < <(git ls-files -z -co --exclude-standard -- "$@")
 }
 
-doge_bestanden() {
-    mapfile -d '' DOGE_BESTANDEN < <(repo_bestanden '*.doge' ':(exclude).agents/')
-    ((${#DOGE_BESTANDEN[@]} > 0)) || fout "geen .doge-bestanden gevonden"
+# Elke Doge-bron valt onder deze wortels; fmt, check en test krijgen ze als directory.
+DOGE_WORTELS=(main.doge app web lib tests)
+
+doge_dekking() {
+    local f buiten=()
+    while IFS= read -r -d '' f; do
+        [[ "$f" == main.doge || "$f" =~ ^(app|web|lib|tests)/ ]] || buiten+=("$f")
+    done < <(repo_bestanden '*.doge' ':(exclude).agents/')
+    if ((${#buiten[@]} > 0)); then
+        printf '.doge buiten %s:\n' "${DOGE_WORTELS[*]}" >&2
+        printf '  %s\n' "${buiten[@]}" >&2
+        return 1
+    fi
 }
 
+# Draait doge test met JUnit-uitvoer en print het aantal uit <testsuites>; nul tests is een fout.
 doge_test() {
-    local log="$WERKMAP/doge-test.log"
-    if ! "$DOGE" test "$1" >"$log" 2>&1; then
+    local naam="$1" xml="$WERKMAP/$1.xml" log="$WERKMAP/$1.log" totaal
+    shift
+    if ! "$DOGE" test --junit "$xml" "$@" >"$log" 2>&1; then
         cat "$log"
         return 1
     fi
-    grep -E '[0-9]+ passed' "$log" || tail -n 1 "$log"
+    totaal="$(grep -m1 -oE '<testsuites [^>]*tests="[0-9]+"' "$xml" | grep -oE 'tests="[0-9]+"' | grep -oE '[0-9]+')" ||
+        fout "geen <testsuites> in $xml"
+    ((totaal > 0)) || fout "geen tests gevonden"
+    printf '%d passed (%s)\n' "$totaal" "$naam"
 }
 
 stage_fmt() {
-    local f fouten=()
-    doge_bestanden
-    for f in "${DOGE_BESTANDEN[@]}"; do
-        "$DOGE" fmt --check "$f" || fouten+=("$f")
-    done
-    if ((${#fouten[@]} > 0)); then
-        printf 'niet doge-fmt-clean (%d):\n' "${#fouten[@]}" >&2
-        printf '  %s\n' "${fouten[@]}" >&2
-        return 1
-    fi
-    printf '%d bestanden fmt-clean\n' "${#DOGE_BESTANDEN[@]}"
+    doge_dekking
+    "$DOGE" fmt --check "${DOGE_WORTELS[@]}"
+    printf "fmt-clean: %s\n" "${DOGE_WORTELS[*]}"
 }
 
 stage_check() {
-    local f fouten=()
-    doge_bestanden
-    # doge check schrijft bij succes de AST naar stdout; fouten gaan naar stderr.
-    for f in "${DOGE_BESTANDEN[@]}"; do
-        "$DOGE" check "$f" >/dev/null || fouten+=("$f")
-    done
-    if ((${#fouten[@]} > 0)); then
-        printf 'doge check faalt (%d):\n' "${#fouten[@]}" >&2
-        printf '  %s\n' "${fouten[@]}" >&2
-        return 1
-    fi
-    printf '%d bestanden check-clean\n' "${#DOGE_BESTANDEN[@]}"
+    doge_dekking
+    "$DOGE" check --deny-warnings "${DOGE_WORTELS[@]}"
+    printf "check-clean: %s\n" "${DOGE_WORTELS[*]}"
 }
 
 stage_guards() {
-    doge_test tests/guards
+    doge_test guards tests/guards
 }
 
-# `doge test <map>` is recursief en neemt één pad; de guards draaien al in hun eigen stage.
+# De guards draaien al in hun eigen stage; hier alleen de tests/test_*.doge-bestanden.
 stage_tests() {
-    local f n totaal=0 fouten=()
-    local log="$WERKMAP/doge-test.log"
-    for f in tests/test_*.doge; do
-        if ! "$DOGE" test "$f" >"$log" 2>&1; then
-            cat "$log"
-            fouten+=("$f")
-            continue
-        fi
-        n="$(grep -oE '[0-9]+ passed' "$log" | grep -oE '[0-9]+' || echo 0)"
-        totaal=$((totaal + n))
-    done
-    if ((${#fouten[@]} > 0)); then
-        printf 'gefaald (%d):\n' "${#fouten[@]}" >&2
-        printf '  %s\n' "${fouten[@]}" >&2
-        return 1
-    fi
-    printf '%d passed (zonder guards)\n' "$totaal"
+    local bestanden=()
+    mapfile -d '' bestanden < <(repo_bestanden 'tests/test_*.doge')
+    ((${#bestanden[@]} > 0)) || fout "geen tests/test_*.doge gevonden"
+    doge_test tests "${bestanden[@]}"
 }
 
 stage_js() {

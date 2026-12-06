@@ -1,6 +1,6 @@
 ---
 name: maintaining-docs
-description: Keep Boekhond's docs and agent setup accurate, lean and inside their line budgets - AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/DATA-MODEL.md, docs/PRODUCTION.md, the agent role files, the skill inventory with its .claude/skills symlinks, and the Claude import bridge. Use after adding, removing, renaming or repurposing a folder, skill or agent role; when a doc claim no longer matches the code; or when a doc is near its budget.
+description: Keep Boekhond's docs and agent setup accurate, lean and inside their line budgets - AGENTS.md, README.md, docs/ARCHITECTURE.md, docs/DATA-MODEL.md, docs/PRODUCTION.md, the tool-neutral agent roles with their per-tool adapters, the skill inventory with its .claude/skills symlinks, and the CLAUDE.md/GEMINI.md import files. Use after adding, removing, renaming or repurposing a folder, skill or agent role; when a doc claim no longer matches the code; or when a doc is near its budget.
 ---
 
 # Maintaining the docs
@@ -16,9 +16,10 @@ Every line of `AGENTS.md` loads into every agent turn, and the other docs load o
 | `docs/ARCHITECTURE.md` | §0 lookup (one home per concern), layer table with Must NOT, modularity contract | How a feature works | ≤ 280 lines |
 | `docs/DATA-MODEL.md` | Each entity, field, btw-code, rubriek and invariant; the export bundle | Process, timing, flow order | ≤ 260 lines |
 | `docs/PRODUCTION.md` | Runbook: invariants, install, update, config, secrets, rollback, incidents, backup, overdracht | Code layout | ≤ 160 lines |
-| `.claude/agents/*.md` | Executor and explorer roles | Project rules (they point at `AGENTS.md`) | |
-| `.codex/agents/*.toml` | Model, sandbox, and a pointer to the matching `.claude/agents/*.md` | A copy of the role text | |
-| `.claude/CLAUDE.md` | Only the heading and `@../AGENTS.md` | Any instruction | |
+| `.agents/roles/*.md` | Executor and explorer roles, tool-neutral | Project rules (they point at `AGENTS.md`); a tool or model name | |
+| `.claude/agents/*.md`, `.gemini/agents/*.md` | Frontmatter (model, tools) and a pointer to the matching `.agents/roles/*.md` | A copy of the role text | |
+| `.codex/agents/*.toml` | Model, sandbox, and a pointer to the matching `.agents/roles/*.md` | A copy of the role text | |
+| `CLAUDE.md`, `GEMINI.md` | Only `@AGENTS.md` | Any instruction | |
 
 ## Rules
 
@@ -38,12 +39,12 @@ Read `AGENTS.md`, then only the doc section the change touches. Grep before scan
 
 ### 2. Compare with the repository
 
-- **Project map:** list the top level and the children of `web/`, `app/`, `lib/`, `static/`, `tests/`, `scripts/`, `docs/`, `.github/`, `.agents/`, `.claude/` and `.codex/`. Find folders that are new, gone, renamed or repurposed. A new file inside an existing folder needs no map line unless the map names files of that folder.
+- **Project map:** list the top level and the children of `web/`, `app/`, `lib/`, `static/`, `tests/`, `scripts/`, `docs/`, `.github/`, `.agents/`, `.claude/`, `.codex/` and `.gemini/`. Find folders that are new, gone, renamed or repurposed. A new file inside an existing folder needs no map line unless the map names files of that folder.
 - **ARCHITECTURE §0 and the layer table:** every new shared function, module or concern has exactly one row.
 - **DATA-MODEL:** every entity, field and btw-code in `app/` is described.
 - **Skills:** canonical skills live in `.agents/skills/<name>/`; each has a name-matching relative symlink `.claude/skills/<name>` → `../../.agents/skills/<name>`; the skill list in the Project map matches.
-- **Agent roles:** every `.codex/agents/<role>.toml` points at an existing `.claude/agents/<role>.md`; `AGENTS.md` **Agents** names the same roles; `.codex/config.toml` keeps `max_depth = 1`.
-- **Import bridge:** `.claude/CLAUDE.md` holds only the heading and `@../AGENTS.md`.
+- **Agent roles:** every `.agents/roles/<role>.md` has an adapter in `.claude/agents/`, `.codex/agents/` and `.gemini/agents/` that points at it; `AGENTS.md` **Agents** names the same roles; `.codex/config.toml` keeps `max_depth = 1`.
+- **Import files:** `CLAUDE.md` and `GEMINI.md` hold only `@AGENTS.md`.
 - **Links and paths:** every relative link and backticked repo path in the docs exists.
 
 ### 3. Update only what is stale

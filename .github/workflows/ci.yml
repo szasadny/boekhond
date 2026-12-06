@@ -25,7 +25,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .gereedschap/
-          key: gereedschap-${{ runner.os }}-${{ hashFiles('.doge-versie') }}
+          key: gereedschap-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.doge-versie') }}
       - run: scripts/test.sh --doge
 
   statisch:
@@ -54,7 +54,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
       - run: scripts/test.sh --stage js --stage audit
 
   docker:

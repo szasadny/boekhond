@@ -1,64 +1,9 @@
-so "../../web/http.doge"
-so "../../web/html.doge"
 so "../services/dashboard.doge"
-so "../../lib/geld.doge"
-so "../../lib/datum.doge"
-so "../core/paden.doge"
-so weergave
+so "../views/dashboard_v.doge"
 so invoer_h
-so strings
-
-such grafiek much titel, staven:
-    such rijen = []
-    for s in staven:
-        rijen.append([s["label"], s["pct"], geld.formatteer(s["bedrag"]), "negatief" if s["negatief"] else ""])
-    return html.staafgrafiek(titel, rijen)
-wow
-
-such openstaand_banner much lijst:
-    if len(lijst) == 0:
-        return ""
-    such eerste = lijst[0]
-    such j = eerste["jaar"]
-    such kw = eerste["kwartaal"]
-    such dl = eerste["deadline"]
-    such klasse = "banner te-laat" if eerste["te_laat"] else "banner"
-    such status = weergave.termijn_markering(eerste["te_laat"])
-    such lb = html.link(paden.AANGIFTE, "Naar aangifte")
-    such overig = ""
-    if len(lijst) > 1:
-        such labels = []
-        for t in lijst[1:]:
-            labels.append(datum.kwartaal_label(t["jaar"], t["kwartaal"]))
-        such lt = strings.join(labels, ", ")
-        very overig = " Ook nog niet ingediend: {lt}."
-    return "<p class=\"{klasse}\">Aangifte {datum.kwartaal_label(j, kw)} nog indienen, uiterlijk {dl}.{status}{overig} {lb}</p>"
-wow
-
-such laatste_posten much posten:
-    such recent = ""
-    for p in posten:
-        such d = html.escape(p["datum"])
-        such oms = html.link(paden.journaal_post(p["id"]), p["omschrijving"])
-        very recent = recent + "<li>{d}: {oms}</li>"
-    return "<h2>Laatste posten</h2><ul>{recent}</ul>"
-wow
+so antwoord_h
 
 such pagina much req:
-    such m = dashboard.overzicht(invoer_h.store(req), invoer_h.vandaag(req))
-    such j = m["jaar"]
-    such kw = m["kwartaal"]
-    such dl = m["deadline"]
-    such banner = openstaand_banner(m["openstaand"])
-    such deadlineregel = "<p>Uiterste indiendatum: {dl}</p>"
-    such g1 = grafiek("Omzet per maand {j}", m["omzet"])
-    such g2 = grafiek("Btw-saldo per kwartaal {j}", m["btw_saldo"])
-    such g3 = grafiek("Kosten per categorie {j}", m["kosten"])
-    such grafieken = "<div class=\"grafieken\">{g1}{g2}{g3}</div>"
-    such laatste = laatste_posten(m["recent"])
-    such inboxn = m["inbox"]
-    such inboxlink = html.link(paden.INBOX, "Inbox ({inboxn})")
-    such inhoud = "<h1>Overzicht {datum.kwartaal_label(j, kw)}</h1>{banner}<p>{inboxlink}</p>{deadlineregel}{grafieken}{laatste}"
-    return http.html_response(weergave.render("Overzicht", inhoud, "breed"))
+    return antwoord_h.html(dashboard_v.pagina(dashboard.overzicht(invoer_h.store(req), invoer_h.vandaag(req))))
 wow
 wow

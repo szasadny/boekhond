@@ -1,2 +1,0 @@
-import app/handlers/weergave.doge
-import web/html.doge

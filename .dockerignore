@@ -12,6 +12,7 @@ tests/
 .agents/
 .claude/
 .codex/
+.gemini/
 .jscpd/
 docs/
 scripts/

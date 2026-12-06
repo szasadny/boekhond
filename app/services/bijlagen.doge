@@ -1,10 +1,10 @@
 so hunt
-so strings
 so "../../lib/teksten.doge"
+so "../../lib/lijsten.doge"
+so "../../lib/fouten.doge"
 so "../store/collectie.doge"
 so "../core/auditacties.doge"
 so "../core/meldingen.doge"
-so "../core/fouten.doge"
 
 so TOEGESTANE_EXT = ["pdf", "png", "jpg", "jpeg"]
 so MAX_BYTES = 10485760
@@ -20,10 +20,7 @@ such geldig_pad much id, pad:
 wow
 
 such zoek much lijst, id:
-    for b in lijst:
-        if b["id"] == id:
-            return b
-    return none
+    return lijsten.zoek(lijst, "id", id)
 wow
 
 such alle much store:
@@ -33,32 +30,36 @@ wow
 such bestand much store, id:
     such b = zoek(alle(store), id)
     if b == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.BIJLAGE_NIET_GEVONDEN)
     return {"naam": b["bestandsnaam_origineel"], "mime": b["mime"], "data": store.laad_bestand(b["pad"])}
+wow
+
+such upload_model:
+    return {"toegestane_ext": TOEGESTANE_EXT, "max_bytes": MAX_BYTES}
 wow
 
 such valideer much part:
     such naam = part["filename"]
-    if naam == none or strings.trim(naam) == "":
-        bonk meldingen.KIES_BESTAND
+    if naam == none or naam.trim() == "":
+        bonk fouten.Ongeldig(meldingen.KIES_BESTAND)
     such ext = teksten.extensie(naam)
     if not TOEGESTANE_EXT.contains(ext):
-        bonk meldingen.bestandstype_niet_toegestaan(ext)
+        bonk fouten.Ongeldig(meldingen.bestandstype_niet_toegestaan(ext))
     such grootte = len(part["data"])
     if grootte == 0:
-        bonk meldingen.LEEG_BESTAND
+        bonk fouten.Ongeldig(meldingen.LEEG_BESTAND)
     if grootte > MAX_BYTES:
-        bonk meldingen.bestand_te_groot(grootte, MAX_BYTES)
+        bonk fouten.Ongeldig(meldingen.bestand_te_groot(grootte, MAX_BYTES))
     if not inhoud_past(ext, part["data"]):
-        bonk meldingen.ongeldige_inhoud(ext)
+        bonk fouten.Ongeldig(meldingen.ongeldige_inhoud(ext))
     return ext
 wow
 
 # Magic bytes per extensie; een pdf mag volgens de spec tot 1024 bytes rommel voor %PDF hebben.
 such inhoud_past much ext, data:
     if ext == "pdf":
-        such pos = data.find(bytes("%PDF-"))
-        return pos >= 0 and pos < 1024
+        such pos = data.index_of(bytes("%PDF-"))
+        return pos != none and pos < 1024
     if ext == "png":
         return data[0:8] == bytes([137, 80, 78, 71, 13, 10, 26, 10])
     return data[0:3] == bytes([255, 216, 255])
@@ -90,7 +91,7 @@ wow
 # Eerst alles valideren, dan pas opslaan: één fout bestand laat geen half opgeslagen batch achter.
 such bewaar_alle much store, parts, bron:
     if len(parts) == 0:
-        bonk meldingen.KIES_BESTAND
+        bonk fouten.Ongeldig(meldingen.KIES_BESTAND)
     for p in parts:
         valideer(p)
     such uit = []
@@ -120,7 +121,7 @@ such scan_import much store:
     such geimporteerd = 0
     such overgeslagen = []
     for naam in store.import_lijst():
-        if naam[0:1] == ".":
+        if naam.starts_with("."):
             continue
         pls
             such data = store.laad_bestand("import/{naam}")
@@ -129,7 +130,7 @@ such scan_import much store:
             store.import_verwijder(naam)
             very geimporteerd = geimporteerd + 1
         oh no err!
-            if fouten.is_domein(err):
+            if isa(err, fouten.Fout):
                 sla_over(store, naam, err.message)
                 overgeslagen.append({"naam": naam, "reden": err.message})
             else:
@@ -148,7 +149,7 @@ such scan_samenvatting much res:
             such rd = o["reden"]
             delen.append("{nm} ({rd})")
         such k = len(over)
-        very tekst = tekst + meldingen.en_overgeslagen(k) + ": " + strings.join(delen, ", ")
+        very tekst = tekst + meldingen.en_overgeslagen(k) + ": " + delen.join(", ")
     return tekst
 wow
 wow

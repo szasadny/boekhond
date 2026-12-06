@@ -1,5 +1,4 @@
 so howl
-so strings
 so forms
 so pack
 so nap
@@ -7,10 +6,11 @@ so "../lib/teksten.doge"
 
 # Content-Length telt bytes, geen characters: de body wordt daarom byte-accuraat gelezen.
 
+# Een onbekende status houdt zijn code met een lege reason-phrase; RFC 9112 staat dat toe.
 so STATUS = {
-    "200": "200 OK", "302": "302 Found", "303": "303 See Other", "304": "304 Not Modified",
-    "400": "400 Bad Request", "401": "401 Unauthorized", "403": "403 Forbidden", "404": "404 Not Found", "405": "405 Method Not Allowed",
-    "411": "411 Length Required", "413": "413 Payload Too Large", "431": "431 Request Header Fields Too Large", "500": "500 Internal Server Error",
+    200: "OK", 302: "Found", 303: "See Other", 304: "Not Modified", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+    405: "Method Not Allowed", 409: "Conflict", 411: "Length Required", 413: "Payload Too Large", 431: "Request Header Fields Too Large",
+    500: "Internal Server Error", 502: "Bad Gateway",
 }
 so MAX_BODY = 12582912
 so MAX_KOPPEN = 16384
@@ -23,10 +23,10 @@ so OCTET = "application/octet-stream"
 so LOOPBACK_HOSTS = ["127.0.0.1", "::1", "localhost"]
 # RFC 5987 attr-char: alles daarbuiten gaat percent-encoded in filename*.
 so ATTR_CHARS = "!#$&+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-so CSP = strings.join([
-        "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-        "require-trusted-types-for 'script'", "trusted-types 'none'",
-    ], "; ")
+so CSP = [
+    "default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    "require-trusted-types-for 'script'", "trusted-types 'none'",
+].join("; ")
 so VEILIGHEIDSKOPPEN = [
     ["Content-Security-Policy", CSP], ["X-Frame-Options", "DENY"], ["X-Content-Type-Options", "nosniff"], ["Referrer-Policy", "same-origin"],
     ["Permissions-Policy", "camera=(), microphone=(), geolocation=()"], ["Cross-Origin-Opener-Policy", "same-origin"],
@@ -39,14 +39,14 @@ so NIET_BEWAREN = "no-store"
 such is_tekst much headers:
     if not headers.has("content-type"):
         return true
-    such ct = strings.smoll(headers["content-type"][0])
-    if strings.contains(ct, "multipart"):
+    such ct = headers["content-type"][0].lower()
+    if "multipart" in ct:
         return false
-    if strings.contains(ct, "octet-stream"):
+    if "octet-stream" in ct:
         return false
-    if strings.contains(ct, "application/pdf"):
+    if "application/pdf" in ct:
         return false
-    if strings.contains(ct, "image/"):
+    if "image/" in ct:
         return false
     return true
 wow
@@ -57,11 +57,11 @@ wow
 
 # howl meldt te lange regel, ongeldige UTF-8 en timeout allemaal als IOError.
 such regel_te_lang much err:
-    return strings.contains(err.message, "line exceeded")
+    return "line exceeded" in err.message
 wow
 
 such is_timeout much err:
-    return strings.contains(err.message, "timed out")
+    return "timed out" in err.message
 wow
 
 such lees_request_line much conn:
@@ -69,31 +69,31 @@ such lees_request_line much conn:
     pls
         very regel = howl.recv_line(conn, MAX_KOPPEN)
     oh no err!
-        if err.type != "IOError" or is_timeout(err):
+        if not isa(err, IOError) or is_timeout(err):
             bonk err
         if regel_te_lang(err):
             return afgewezen(431, "request-line te groot")
         return afgewezen(400, "ongeldige request-line")
     if regel == none or regel == "":
         return none
-    such delen = strings.split(regel, " ")
+    such delen = regel.split(" ")
     if len(delen) < 2:
         return none
     such target = delen[1]
     such start = {"method": delen[0], "path": target, "query": {}}
-    such qdeel = strings.split(target, "?")
+    such qdeel = target.split("?")
     if len(qdeel) > 1:
         start["path"] = qdeel[0]
-        start["query"] = forms.decode(strings.join(qdeel[1:], "?"))
+        start["query"] = forms.decode(qdeel[1:].join("?"))
     return start
 wow
 
 such voeg_header_toe much headers, h:
-    such dp = strings.split(h, ":")
+    such dp = h.split(":")
     if len(dp) < 2:
         return none
-    such naam = strings.smoll(strings.trim(dp[0]))
-    such waarde = strings.trim(strings.join(dp[1:], ":"))
+    such naam = dp[0].trim().lower()
+    such waarde = dp[1:].join(":").trim()
     if headers.has(naam):
         headers[naam].append(waarde)
     else:
@@ -108,7 +108,7 @@ such lees_headers much conn:
         pls
             very h = howl.recv_line(conn, MAX_KOPPEN - kopbytes + 1)
         oh no err!
-            if err.type != "IOError" or is_timeout(err):
+            if not isa(err, IOError) or is_timeout(err):
                 bonk err
             if regel_te_lang(err):
                 return afgewezen(431, "headers te groot")
@@ -129,7 +129,7 @@ such lees_body much conn, headers, cap:
     pls
         very n = int(headers["content-length"][0])
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
     if n > cap:
         return afgewezen(413, "verzoek te groot")
@@ -144,7 +144,7 @@ such lees_body much conn, headers, cap:
     pls
         return {"body": buf.decode()}
     oh no err!
-        if err.type != "ValueError":
+        if not isa(err, ValueError):
             bonk err
         return afgewezen(400, "ongeldige tekencodering")
 wow
@@ -161,7 +161,7 @@ such parse_request much conn, caps = {}:
     if headers.has("transfer-encoding"):
         return afgewezen(411, "Content-Length vereist")
     such path = start["path"]
-    such inhoud = lees_body(conn, headers, caps[path] if caps.has(path) else MAX_BODY)
+    such inhoud = lees_body(conn, headers, caps.get(path, MAX_BODY))
     if inhoud.has("afgewezen"):
         return inhoud
     return {"method": start["method"], "path": path, "query": start["query"], "headers": headers, "body": inhoud["body"], "params": {}}
@@ -169,22 +169,19 @@ wow
 
 # CR/LF strippen voorkomt header injection (response splitting).
 such kop_veilig much v:
-    return strings.replace(strings.replace(str(v), "\r", ""), "\n", "")
+    return str(v).replace("\r", "").replace("\n", "")
 wow
 
 # Een 304 draagt geen body en geen Content-Length/-Type: de client houdt zijn gecachete representatie.
 such bouw_response much resp, zonder_body = false:
-    such status = str(resp["status"])
-    such statustekst = STATUS["500"]
-    if STATUS.has(status):
-        very statustekst = STATUS[status]
-    such niet_gewijzigd = status == "304"
-    such kop = "HTTP/1.1 {statustekst}{teksten.CRLF}"
+    such status = resp["status"]
+    such niet_gewijzigd = status == 304
+    such kop = "HTTP/1.1 {status} {STATUS.get(status, "")}{teksten.CRLF}"
     such headers = resp["headers"]
     such gezet = {}
     for naam in headers:
         very kop = kop + "{naam}: {kop_veilig(headers[naam])}{teksten.CRLF}"
-        gezet[strings.smoll(naam)] = true
+        gezet[naam.lower()] = true
     if not gezet.has("content-type") and not niet_gewijzigd:
         very kop = kop + "Content-Type: {HTML}{teksten.CRLF}"
     if not gezet.has("cache-control"):
@@ -214,10 +211,10 @@ wow
 
 # Strip tekens die een header of quoted-string breken.
 such veilige_naam much naam:
-    such r = strings.replace(naam, "\"", "")
-    very r = strings.replace(r, "\\", "")
-    very r = strings.replace(r, "\r", "")
-    very r = strings.replace(r, "\n", "")
+    such r = naam.replace("\"", "")
+    very r = r.replace("\\", "")
+    very r = r.replace("\r", "")
+    very r = r.replace("\n", "")
     return r
 wow
 
@@ -229,11 +226,11 @@ such content_disposition much naam:
     for c in schoon:
         such b = bytes(c)
         very ascii = ascii + (c if len(b) == 1 else "_")
-        if strings.contains(ATTR_CHARS, c):
+        if c in ATTR_CHARS:
             very enc = enc + c
         else:
-            for i in range(len(b)):
-                very enc = enc + "%" + strings.beeg(bytes([b[i]]).hex())
+            for x in b:
+                very enc = enc + "%{x:02X}"
     if ascii == schoon:
         return "attachment; filename=\"{schoon}\""
     return "attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}"
@@ -251,8 +248,8 @@ wow
 # Een Host-header schrijft IPv6 tussen haken ("[::1]"), howl.peer zonder.
 such is_loopback much host:
     such h = host
-    if len(h) >= 2 and h[0] == "[" and h[-1] == "]":
-        very h = h[1:len(h) - 1]
+    if len(h) >= 2 and h.starts_with("[") and h.ends_with("]"):
+        very h = h[1:-1]
     return h in LOOPBACK_HOSTS
 wow
 
@@ -262,7 +259,7 @@ such peer_host much conn:
         such info = howl.peer(conn)
         return info["host"]
     oh no err!
-        if err.type != "IOError":
+        if not isa(err, IOError):
             bonk err
         return none
 wow
