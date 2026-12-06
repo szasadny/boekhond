@@ -1,8 +1,6 @@
 so "../../web/http.doge"
 so "../../lib/fouten.doge"
 so "../views/layout_v.doge"
-so "../services/activering.doge"
-so invoer_h
 
 # Meest specifieke klasse eerst: de eerste isa-treffer bepaalt de status.
 so STATUSSEN = [[fouten.NietGevonden, 404], [fouten.Conflict, 409], [fouten.ExternFout, 502], [fouten.Fout, 400]]
@@ -26,31 +24,19 @@ such formulierfout much err, pagina:
     return html(pagina(err), status)
 wow
 
+# werk() voert de actie uit; een Fout toont pagina(fout) met zijn status, anders een 303 naar doel.
+such actie_of_formulier much werk, pagina, doel:
+    pls
+        werk()
+    oh no err!
+        return formulierfout(err, pagina)
+    return http.redirect(doel)
+wow
+
 such fout_antwoord much err:
     such status = status_van(err)
     if status == none:
         return none
     return html(layout_v.foutpagina(status, err.message), status)
-wow
-
-# s per soort: soort, param (route-parameter), pad (de lijst), bevestig(item) en lijst(store, fout) als pagina's.
-# Zonder bevestig=ja (geen Invoker Commands) eerst de bevestigpagina.
-such deactiveer much req, s:
-    if not invoer_h.bevestigd(req):
-        return html(s["bevestig"](activering.bevestiging(invoer_h.store(req), s["soort"], invoer_h.param(req, s["param"]))))
-    return zet_actief(req, s, activering.deactiveer)
-wow
-
-such activeer much req, s:
-    return zet_actief(req, s, activering.activeer)
-wow
-
-such zet_actief much req, s, actie:
-    such store = invoer_h.store(req)
-    pls
-        actie(store, s["soort"], invoer_h.param(req, s["param"]))
-    oh no err!
-        return formulierfout(err, much fout: s["lijst"](store, fout))
-    return http.redirect(s["pad"])
 wow
 wow

@@ -51,7 +51,8 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | A user-facing message, a `bonk` text, or copy used on more than one page | `app/core/meldingen.doge` |
 | An audit action name (never renamed) | `app/core/auditacties.doge` |
 | An error meant for the user, or pointing an `Ongeldig` at its form field (`met_veld`) | A `lib/fouten.doge` class; any other error is a crash |
-| The HTTP status of a `Fout` (400/404/409/502), a form re-render with that status, a view as HTML response, the shared (de)activeer flow | `app/handlers/antwoord_h.doge` |
+| The HTTP status of a `Fout` (400/404/409/502), a form re-render with that status, act-then-redirect, a view as HTML response | `app/handlers/antwoord_h.doge` |
+| The shared (de)activeer handler flow (bevestigpagina, actie, lijst met fout, redirect) | `app/handlers/activering_h.doge` |
 | An env key, a non-secret default or a config constant | `app/core/config.doge` |
 | A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
 | Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
@@ -100,7 +101,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | --- | --- | --- | --- |
 | Boot | `main.doge` | Config, store, seed, router, pups, request loop (wires `Afhandeling`), scheduler loop | Hold business logic; be imported |
 | Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
-| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response, (de)activeer flow) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge`; call `http.html_response` (use `antwoord_h.html`); pass a callback into a service |
+| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, `activering_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response), `activering_h` ((de)activeer flow) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge`; call `http.html_response` (use `antwoord_h.html`); pass a callback into a service |
 | Views | `app/views/` | Page HTML from a read model with the `web/html.doge` builders; imports `web/html.doge`, `app/views/`, `app/core/`, `lib/` | Import services, the store or `web/forms.doge`; take a `store`; write a tag literal |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
 | Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
@@ -133,13 +134,14 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `wisselkoers` | `Wise` rate source, `omreken` |
 | `terugkerend` | Kostensjablonen and `genereer` |
 | `tijdvak` | Aangiften collection, lock, validation, te-doen default (`gekozen`), deadlines, lists |
-| `aangifte` | `dien_in`, `cijfers`, suppletie-signaal, aangifte read models and CSV |
+| `aangifte` | `dien_in`, `cijfers_uit`, suppletie-signaal, aangifte read models and CSV |
 | `rapporten` | Balans, winst & verlies, jaaroverzicht, CSV exports |
 | `dashboard` | Overzicht read model |
 | `overdracht` | Export bundle and import on an empty instance |
 | `dagtaak` | `draai`: the three scheduled steps, each caught |
 | `invoer_h` | Request input helpers |
-| `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, the `fout_antwoord` hook (HTML error page), `deactiveer`/`activeer` per soort |
+| `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, `actie_of_formulier` (303 or re-render), the `fout_antwoord` hook (HTML error page) |
+| `activering_h` | `deactiveer`/`activeer` per soort for `rekeningen_h` and `terugkerend_h` |
 | `aangifte_h`, `aangifte_v` | Aangifte overzicht, doen (privégebruik), dien-in bevestigpagina, historie, print, CSV |
 | `bijlagen_h`, `bijlagen_v` | Upload, inbox, scan, koppel, download |
 | `dashboard_h`, `dashboard_v` | Overzicht page |
@@ -170,7 +172,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 
 ### Cross-cutting helpers: reuse first
 
-Extend the §0 home before writing a new helper; the shared ones are `lib/datum.doge`, `lib/geld.doge`, `lib/fouten.doge`, `app/core/`, `invoer_h`, `antwoord_h` and `app/views/onderdelen_v.doge`.
+Extend the §0 home before writing a new helper; the shared ones are `lib/datum.doge`, `lib/geld.doge`, `lib/fouten.doge`, `app/core/`, `invoer_h`, `antwoord_h`, `activering_h` and `app/views/onderdelen_v.doge`.
 
 ## 4. Persistence
 
@@ -264,6 +266,7 @@ Ratchet guards accept a baseline in `tests/guards/baseline/<guard>/<path>.txt` t
 | `oh no err!` that swallows everything | `antwoord_h.formulierfout(err, much fout: …)` in a handler; elsewhere `if not isa(err, fouten.Fout): bonk err` |
 | A service returns `none` and the handler sends a 404 | `bonk fouten.NietGevonden(meldingen.…)` in the service |
 | `store.laad("journaal", [])` | `collectie.JOURNAAL` inside the owner |
+| A helper that takes `store` and re-reads `journaal` or `aangiften` within one request | The request-level service reads each list once (`journaal.alle`, `tijdvak.alle`) and passes it to helpers that take the list |
 
 ## 8. Maintenance
 

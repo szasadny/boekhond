@@ -103,7 +103,7 @@ such test_scan_importeert:
     fixtures.drop(s, "factuur.pdf", voorbeeld_bijlagen.pdf())
     such res = bijlagen.scan_import(s)
     amaze res["geimporteerd"] == 1
-    such items = koppeling.inbox(s)
+    such items = koppeling.inbox(journaal.alle(s), bijlagen.alle(s))
     amaze len(items) == 1
     amaze items[0]["bron"] == "import"
     amaze items[0]["bestandsnaam_origineel"] == "factuur.pdf"
@@ -118,7 +118,7 @@ such test_scan_idempotent:
     bijlagen.scan_import(s)
     such res = bijlagen.scan_import(s)
     amaze res["geimporteerd"] == 0
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon("bijlagen")
 wow
 
@@ -130,7 +130,7 @@ such test_scan_slaat_ongeldig_over:
     amaze res["overgeslagen"] == [{"naam": "notitie.txt", "reden": "bestandstype niet toegestaan: txt"}]
     amaze not fetch.exists(import_pad(s, "notitie.txt"))
     amaze fetch.read(fetch.join(fetch.join(s.dir, "import/overgeslagen"), "notitie.txt")) == "hallo"
-    amaze len(koppeling.inbox(s)) == 0
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 0
     such audit = fetch.read(fetch.join(s.dir, "audit.dsonl"))
     amaze ("import-overgeslagen" in audit)
     amaze ("import/overgeslagen/notitie.txt" in audit)
@@ -205,7 +205,7 @@ such test_upload_handler_slaat_op:
     such s = fixtures.verse_store("bijlagen")
     such resp = bijlagen_h.upload(fixtures.multipart_req(s, "/upload", [{"name": "bestand", "filename": "bon.pdf", "data": voorbeeld_bijlagen.pdf()}]))
     amaze resp["status"] == 303
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon("bijlagen")
 wow
 
@@ -294,7 +294,7 @@ such test_bewaar_alle_slaat_niets_op_bij_fout:
     amaze not fetch.exists(fetch.join(s.dir, "uploads"))
     such beide = bijlagen.bewaar_alle(s, [voorbeeld_bijlagen.bestand("a.pdf", voorbeeld_bijlagen.pdf()), voorbeeld_bijlagen.bestand("b.png", voorbeeld_bijlagen.png())], "upload")
     amaze len(beide) == 2
-    amaze len(koppeling.inbox(s)) == 2
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 2
     fixtures.schoon("bijlagen")
 wow
 

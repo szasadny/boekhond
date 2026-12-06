@@ -7,29 +7,32 @@ so "../core/meldingen.doge"
 
 # bijlage-id -> post-id volgens de posten. Koppelen schrijft de post eerst, dus die kant is
 # leidend: een bijlage die een post al claimt is nooit meer koppelbaar, ook na een halve koppeling.
-such claims much store:
+such claims much posten:
     such m = {}
-    for p in journaal.alle(store):
+    for p in posten:
         for bid in p.get("bijlage_ids", []):
             m[bid] = p["id"]
     return m
 wow
 
-such inbox much store:
-    such geclaimd = claims(store)
+such inbox much posten, alle_bijlagen:
+    such geclaimd = claims(posten)
     such uit = []
-    for b in bijlagen.alle(store):
+    for b in alle_bijlagen:
         if b["journaalpost_id"] == none and not geclaimd.has(b["id"]):
             uit.append(b)
     return uit
 wow
 
+such aantal_inbox much store, posten:
+    return len(inbox(posten, bijlagen.alle(store)))
+wow
+
 # [bijlage, post]-paren, nieuwste bijlage eerst.
-such gekoppeld much store:
-    such geclaimd = claims(store)
-    such posten = journaal.alle(store)
+such gekoppeld much posten, alle_bijlagen:
+    such geclaimd = claims(posten)
     such uit = []
-    for b in bijlagen.alle(store)[::-1]:
+    for b in alle_bijlagen[::-1]:
         such pid = b["journaalpost_id"]
         if geclaimd.has(b["id"]):
             very pid = geclaimd[b["id"]]
@@ -46,16 +49,17 @@ such gekoppeld_rij much paar:
 wow
 
 such overzicht much store:
-    such items = [{"id": b["id"], "naam": b["bestandsnaam_origineel"]} for b in inbox(store)]
-    such opties = post_opties(store) if len(items) > 0 else []
-    return {"inbox": items, "post_opties": opties, "gekoppeld": [gekoppeld_rij(p) for p in gekoppeld(store)]}
+    such posten = journaal.alle(store)
+    such alle_bijlagen = bijlagen.alle(store)
+    such items = [{"id": b["id"], "naam": b["bestandsnaam_origineel"]} for b in inbox(posten, alle_bijlagen)]
+    such opties = post_opties(posten, tijdvak.alle(store)) if len(items) > 0 else []
+    return {"inbox": items, "post_opties": opties, "gekoppeld": [gekoppeld_rij(p) for p in gekoppeld(posten, alle_bijlagen)]}
 wow
 
 # Posten in een ingediend tijdvak krijgen geen bijlage meer.
-such post_opties much store:
-    such aangiften = tijdvak.alle(store)
+such post_opties much posten, aangiften:
     such o = []
-    for p in lijsten.aflopend_op(journaal.alle(store), "datum"):
+    for p in lijsten.aflopend_op(posten, "datum"):
         if not tijdvak.is_open(aangiften, p["datum"]):
             continue
         such pd = p["datum"]
@@ -72,7 +76,7 @@ such koppel much store, bijlage_id, post_id:
         bonk fouten.NietGevonden(meldingen.onbekende_bijlage(bijlage_id))
     such huidig = b["journaalpost_id"]
     if huidig == none:
-        such geclaimd = claims(store)
+        such geclaimd = claims(journaal.alle(store))
         if geclaimd.has(bijlage_id):
             very huidig = geclaimd[bijlage_id]
             very b = bijlagen.koppel_post(store, bijlage_id, huidig)

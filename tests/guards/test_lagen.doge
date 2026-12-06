@@ -16,7 +16,8 @@ so LAGEN = [
 ]
 so TOEGESTAAN = {
     "routes": ["app/handlers/", "web/router.doge", "app/core/", "lib/"],
-    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/handlers/antwoord_h.doge", "app/services/", "app/views/", "app/core/", "lib/"],
+    "handlers": ["web/http.doge", "web/forms.doge", "web/multipart.doge", "app/handlers/invoer_h.doge", "app/handlers/antwoord_h.doge", "app/handlers/activering_h.doge",
+        "app/services/", "app/views/", "app/core/", "lib/"],
     "views": ["web/html.doge", "app/core/", "lib/", "app/views/"],
     "services": ["app/store/collectie.doge", "app/core/", "lib/", "app/services/"],
     "store": ["app/store/", "app/core/", "lib/"],
@@ -205,6 +206,12 @@ such test_lagen_gedeelde_handler_helpers:
     amaze not mag("handlers", "app/handlers/journaal_h.doge")
     amaze mag("main", "app/handlers/antwoord_h.doge")
     amaze not mag("web", "app/handlers/antwoord_h.doge")
+wow
+
+such test_lagen_activering_h_alleen_voor_handlers:
+    amaze mag("handlers", "app/handlers/activering_h.doge")
+    for l in ["views", "services", "web", "lib"]:
+        amaze not mag(l, "app/handlers/activering_h.doge"), l
 wow
 
 such test_lagen_views:

@@ -63,7 +63,7 @@ such test_overzicht_inbox_telt_als_inbox:
     journaal.koppel_bijlage(s, post["id"], half["id"])
     such m = dashboard.overzicht(s, "2026-08-15")
     amaze m["inbox"] == 1
-    amaze m["inbox"] == len(koppeling.inbox(s))
+    amaze m["inbox"] == koppeling.aantal_inbox(s, journaal.alle(s))
     such html = dashboard_h.pagina(fixtures.get(s, "/"))["body"]
     amaze (">Inbox (1)</a>" in html)
     fixtures.schoon("dashboard")

@@ -1,4 +1,3 @@
-so "../../web/http.doge"
 so "../../web/forms.doge"
 so "../services/terugkerend.doge"
 so "../services/activering.doge"
@@ -7,6 +6,7 @@ so "../core/paden.doge"
 so "../views/terugkerend_v.doge"
 so invoer_h
 so antwoord_h
+so activering_h
 
 such lijst much req:
     return antwoord_h.html(terugkerend_v.pagina(terugkerend.overzicht(invoer_h.store(req))))
@@ -29,11 +29,8 @@ such toevoegen much req:
     such store = invoer_h.store(req)
     such velden = invoer_h.velden(req)
     such invoer = invoer_h.waarden(velden)
-    pls
-        terugkerend.voeg_toe(store, sjabloon_van(velden, invoer))
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: terugkerend_v.pagina(terugkerend.overzicht(store), invoer, fout))
-    return http.redirect(paden.TERUGKEREND)
+    such werk = much: terugkerend.voeg_toe(store, sjabloon_van(velden, invoer))
+    return antwoord_h.actie_of_formulier(werk, much fout: terugkerend_v.pagina(terugkerend.overzicht(store), invoer, fout), paden.TERUGKEREND)
 wow
 
 such lijst_met_fout much store, fout:
@@ -45,11 +42,11 @@ such soort:
 wow
 
 such deactiveer much req:
-    return antwoord_h.deactiveer(req, soort())
+    return activering_h.deactiveer(req, soort())
 wow
 
 such activeer much req:
-    return antwoord_h.activeer(req, soort())
+    return activering_h.activeer(req, soort())
 wow
 
 # Gedeeltelijk geboekt is geslaagd (200 met de mislukte sjablonen eronder); alleen niets geboekt

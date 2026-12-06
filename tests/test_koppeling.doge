@@ -2,6 +2,7 @@ so fetch
 so "../app/services/bijlagen.doge"
 so "../app/services/journaal.doge"
 so "../app/services/koppeling.doge"
+so "../app/services/tijdvak.doge"
 so fixtures
 so voorbeeld_journaal
 so voorbeeld_bijlagen
@@ -36,7 +37,7 @@ such test_koppel_zet_beide_kanten:
     amaze bl["journaalpost_id"] == post["id"]
     such posten = s.laad("journaal", [])
     amaze posten[0]["bijlage_ids"].contains(m["id"])
-    amaze len(koppeling.inbox(s)) == 0
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 0
     fixtures.schoon("koppeling")
 wow
 
@@ -46,7 +47,7 @@ such test_koppel_vergrendeld_bonkt:
     such post = maak_post(s)
     s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q3", "status": "ingediend"}])
     amaze koppel_fout(s, m["id"], post["id"]) != none
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon("koppeling")
 wow
 
@@ -99,7 +100,7 @@ wow
 such test_halve_koppeling_niet_in_inbox:
     such s = fixtures.verse_store("koppeling")
     half_gekoppeld(s)
-    amaze len(koppeling.inbox(s)) == 0
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 0
     fixtures.schoon("koppeling")
 wow
 
@@ -134,7 +135,7 @@ such test_gekoppeld_toont_post_nieuwste_eerst:
     such post = maak_post(s)
     koppeling.koppel(s, eerste["id"], post["id"])
     journaal.koppel_bijlage(s, post["id"], derde["id"])
-    such g = koppeling.gekoppeld(s)
+    such g = koppeling.gekoppeld(journaal.alle(s), bijlagen.alle(s))
     amaze len(g) == 2
     amaze g[0][0]["id"] == derde["id"] and g[0][1]["id"] == post["id"]
     amaze g[1][0]["id"] == eerste["id"] and g[1][1]["id"] == post["id"]
@@ -145,10 +146,10 @@ such test_inbox_filtert_gekoppelde:
     such s = fixtures.verse_store("koppeling")
     bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("a.pdf", voorbeeld_bijlagen.pdf()), "upload")
     such tweede = bijlagen.bewaar(s, voorbeeld_bijlagen.bestand("b.pdf", voorbeeld_bijlagen.pdf()), "upload")
-    amaze len(koppeling.inbox(s)) == 2
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 2
     such post = maak_post(s)
     koppeling.koppel(s, tweede["id"], post["id"])
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     amaze len(bijlagen.alle(s)) == 2
     fixtures.schoon("koppeling")
 wow
@@ -175,15 +176,15 @@ such test_post_opties_nieuwste_eerst_zonder_vergrendeld:
     such p3 = maak_post(s, "2026-07-10")
     such p4 = maak_post(s, "2026-09-01")
     such ids = []
-    for o in koppeling.post_opties(s):
+    for o in koppeling.post_opties(journaal.alle(s), tijdvak.alle(s)):
         ids.append(o[0])
     amaze ids == [p4["id"], p3["id"], p1["id"], p2["id"]]
     s.bewaar("aangiften", [{"id": "a-1", "jaar": 2026, "tijdvak": "Q2", "status": "ingediend"}])
     such open_ids = []
-    for o in koppeling.post_opties(s):
+    for o in koppeling.post_opties(journaal.alle(s), tijdvak.alle(s)):
         open_ids.append(o[0])
     amaze open_ids == [p4["id"], p3["id"], p1["id"]]
-    amaze koppeling.post_opties(s)[0][1] == "2026-09-01 test"
+    amaze koppeling.post_opties(journaal.alle(s), tijdvak.alle(s))[0][1] == "2026-09-01 test"
     fixtures.schoon("koppeling")
 wow
 wow

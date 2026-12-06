@@ -2,6 +2,7 @@ so nerd
 so rapporten
 so tijdvak
 so journaal
+so rekeningen
 so koppeling
 so btw
 so "../../lib/datum.doge"
@@ -21,25 +22,25 @@ such staven much paren:
     return uit
 wow
 
-such omzet_paren much store, j:
-    such per = rapporten.omzet_per_maand(store, j)
+such omzet_paren much posten, reks, j:
+    such per = rapporten.omzet_per_maand(posten, reks, j)
     such uit = []
     for m in range(1, 13):
         uit.append([datum.maand_kort(m), per[m - 1]])
     return uit
 wow
 
-such saldo_paren much store, j:
+such saldo_paren much posten, aangiften, reks, j:
     such uit = []
-    for k in rapporten.jaaroverzicht(store, j)["kwartalen"]:
+    for k in rapporten.jaaroverzicht(posten, aangiften, reks, j)["kwartalen"]:
         such kw = k["kwartaal"]
         uit.append(["Q{kw}", dec(str(k[btw.SALDO]))])
     return uit
 wow
 
-such kosten_paren much store, j:
+such kosten_paren much posten, reks, j:
     such uit = []
-    for k in rapporten.winst_verlies(store, j)["kosten"]:
+    for k in rapporten.winst_verlies(posten, reks, j)["kosten"]:
         uit.append([k["naam"], k["bedrag"]])
     return uit
 wow
@@ -56,18 +57,21 @@ such recente_posten much posten, vandaag, n:
 wow
 
 such overzicht much store, vandaag:
-    such vroegste = journaal.vroegste(store)
-    such j, kw = tijdvak.te_doen(store, vandaag, vroegste)
+    such posten = journaal.alle(store)
+    such aangiften = tijdvak.alle(store)
+    such reks = rekeningen.per_nummer(store)
+    such vroegste = journaal.vroegste_uit(posten)
+    such j, kw = tijdvak.te_doen(aangiften, vandaag, vroegste)
     return {
         "jaar": j,
         "kwartaal": kw,
         "deadline": tijdvak.deadline(j, kw),
-        "openstaand": tijdvak.openstaande(store, vandaag, vroegste),
-        "omzet": staven(omzet_paren(store, j)),
-        "btw_saldo": staven(saldo_paren(store, j)),
-        "kosten": staven(kosten_paren(store, j)),
-        "recent": recente_posten(journaal.alle(store), vandaag, RECENT),
-        "inbox": len(koppeling.inbox(store)),
+        "openstaand": tijdvak.openstaande(aangiften, vandaag, vroegste),
+        "omzet": staven(omzet_paren(posten, reks, j)),
+        "btw_saldo": staven(saldo_paren(posten, aangiften, reks, j)),
+        "kosten": staven(kosten_paren(posten, reks, j)),
+        "recent": recente_posten(posten, vandaag, RECENT),
+        "inbox": koppeling.aantal_inbox(store, posten),
     }
 wow
 wow

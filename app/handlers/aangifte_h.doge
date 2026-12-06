@@ -42,11 +42,9 @@ such dien_in much req:
         return bevestiging(req, velden)
     such store = invoer_h.store(req)
     such j, kw = tijdvak_van(velden)
-    pls
-        aangifte.dien_in(store, j, kw)
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: aangifte_v.pagina(aangifte.overzicht(store, j, kw, invoer_h.vandaag(req)), fout))
-    return http.redirect(paden.met_tijdvak(paden.AANGIFTE, j, kw))
+    such werk = much: aangifte.dien_in(store, j, kw)
+    such pagina = much fout: aangifte_v.pagina(aangifte.overzicht(store, j, kw, invoer_h.vandaag(req)), fout)
+    return antwoord_h.actie_of_formulier(werk, pagina, paden.met_tijdvak(paden.AANGIFTE, j, kw))
 wow
 
 such export_csv much req:

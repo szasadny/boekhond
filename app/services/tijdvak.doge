@@ -103,8 +103,7 @@ wow
 
 # Begint bij de vroegste post, of bij het vorige kwartaal voor een nihil-aangifte;
 # lege kwartalen daartussen tellen mee.
-such openstaande much store, vandaag, vroegste:
-    such aangiften = alle(store)
+such openstaande much aangiften, vandaag, vroegste:
     such hoog = nummer_van(vandaag) - 1
     such laag = hoog
     if vroegste != none:
@@ -117,22 +116,21 @@ such openstaande much store, vandaag, vroegste:
     return uit
 wow
 
-such te_doen much store, vandaag, vroegste:
-    such rij = openstaande(store, vandaag, vroegste)
+such te_doen much aangiften, vandaag, vroegste:
+    such rij = openstaande(aangiften, vandaag, vroegste)
     if len(rij) > 0:
         return [rij[0]["jaar"], rij[0]["kwartaal"]]
     return [datum.jaar(vandaag), datum.kwartaal(vandaag)]
 wow
 
 # Een ontbrekend jaar of kwartaal komt uit het te-doen tijdvak.
-such gekozen much store, j, kw, vandaag, vroegste:
-    such standaard = te_doen(store, vandaag, vroegste)
+such gekozen much aangiften, j, kw, vandaag, vroegste:
+    such standaard = te_doen(aangiften, vandaag, vroegste)
     return [standaard[0] if j == none else j, standaard[1] if kw == none else kw]
 wow
 
-such lijst much store, vandaag, vroegste, laatste:
-    such aangiften = alle(store)
-    such te = te_doen(store, vandaag, vroegste)
+such lijst much aangiften, vandaag, vroegste, laatste:
+    such te = te_doen(aangiften, vandaag, vroegste)
     such laag = datum.kwartaal_nummer(te[0], te[1])
     such hoog = nummer_van(vandaag)
     if vroegste != none and nummer_van(vroegste) < laag:

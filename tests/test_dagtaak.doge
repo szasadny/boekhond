@@ -1,6 +1,7 @@
 so "../app/services/dagtaak.doge"
 so "../app/services/terugkerend.doge"
 so "../app/services/koppeling.doge"
+so "../app/services/journaal.doge"
 so fixtures
 so fakes
 so voorbeeld_bijlagen
@@ -23,7 +24,7 @@ such controleer_rest much s, stappen:
     amaze stappen[1]["stap"] == dagtaak.TERUGKEREND
     amaze stappen[1]["resultaat"]["geboekt"] == 1
     amaze stappen[2] == {"stap": dagtaak.SCAN, "resultaat": "1 geïmporteerd", "fout": none, "intern": false}
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
 wow
 
 # Pagina "p1" ontbreekt in de nep-bron: een KeyError, geen Fout.
@@ -72,7 +73,7 @@ such test_dagtaak_tweede_run_boekt_niets_dubbel:
     such stappen = draai_met(s, none)
     amaze stappen[0]["resultaat"]["geboekt"] == 0
     amaze stappen[1]["resultaat"] == "0 geïmporteerd"
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon(NAAM)
 wow
 wow

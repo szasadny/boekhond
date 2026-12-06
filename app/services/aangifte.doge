@@ -56,10 +56,6 @@ such snapshot much bron, status, ingediend_op, onbekend:
     }
 wow
 
-such cijfers much store, j, kw:
-    return cijfers_uit(journaal.alle(store), tijdvak.alle(store), j, kw)
-wow
-
 # Een ingediend tijdvak toont altijd de bevroren snapshot, nooit een herberekening.
 such cijfers_uit much posten, aangiften, j, kw:
     such a = tijdvak.vind(aangiften, j, kw)
@@ -76,10 +72,11 @@ wow
 # Journaal en aangiften één keer gelezen per request; een ontbrekend jaar of kwartaal wordt het te-doen tijdvak.
 such basis much store, j, kw, vandaag:
     such posten = journaal.alle(store)
+    such aangiften = tijdvak.alle(store)
     such vroegste = journaal.vroegste_uit(posten)
-    such gj, gkw = tijdvak.gekozen(store, j, kw, vandaag, vroegste)
+    such gj, gkw = tijdvak.gekozen(aangiften, j, kw, vandaag, vroegste)
     tijdvak.controleer(gj, gkw, vandaag, vroegste)
-    return {"jaar": gj, "kwartaal": gkw, "posten": posten, "aangiften": tijdvak.alle(store), "vandaag": vandaag, "vroegste": vroegste}
+    return {"jaar": gj, "kwartaal": gkw, "posten": posten, "aangiften": aangiften, "vandaag": vandaag, "vroegste": vroegste}
 wow
 
 such overzicht much store, j, kw, vandaag:
@@ -120,9 +117,9 @@ such overzicht_uit much store, b:
     }
 wow
 
-such eerdere_open much store, j, kw, vandaag, vroegste:
+such eerdere_open much aangiften, j, kw, vandaag, vroegste:
     such uit = []
-    for t in tijdvak.openstaande(store, vandaag, vroegste):
+    for t in tijdvak.openstaande(aangiften, vandaag, vroegste):
         if datum.kwartaal_nummer(t["jaar"], t["kwartaal"]) < datum.kwartaal_nummer(j, kw):
             uit.append(t)
     return uit
@@ -139,8 +136,8 @@ such doen much store, config, j, kw, vandaag:
         "overzicht": ov,
         "mollie_actief": mollie.bron(config) != none,
         "laatste_sync": mollie.laatste_sync(store),
-        "inbox": len(koppeling.inbox(store)),
-        "eerdere": eerdere_open(store, ov["jaar"], ov["kwartaal"], vandaag, b["vroegste"]),
+        "inbox": koppeling.aantal_inbox(store, b["posten"]),
+        "eerdere": eerdere_open(b["aangiften"], ov["jaar"], ov["kwartaal"], vandaag, b["vroegste"]),
         "privegebruik": prive,
     }
 wow
@@ -181,13 +178,14 @@ such export much store, j, kw:
 wow
 
 such dien_in much store, j, kw:
-    controleer(store, j, kw)
+    such posten = journaal.alle(store)
+    tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste_uit(posten))
     if tijdvak.is_ingediend(tijdvak.alle(store), j, kw):
         bonk fouten.Conflict(meldingen.tijdvak_al_ingediend(kw, j))
     such grenzen = datum.kwartaal_grenzen(j, kw)
     if datum.sleutel(store.vandaag()) <= datum.sleutel(grenzen[1]):
         bonk fouten.Conflict(meldingen.tijdvak_niet_afgelopen(kw, j))
-    such snap = btw.rubrieken(journaal.alle(store), j, kw)
+    such snap = btw.rubrieken(posten, j, kw)
     return tijdvak.leg_vast(store, j, kw, snap)
 wow
 

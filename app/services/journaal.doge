@@ -45,8 +45,8 @@ such vroegste much store:
     return vroegste_uit(alle(store))
 wow
 
-such laatste much store:
-    return uiterste(alle(store), max)
+such laatste_uit much posten:
+    return uiterste(posten, max)
 wow
 
 such in_tijdvak much post, j, kw:

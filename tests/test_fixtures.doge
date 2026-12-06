@@ -130,7 +130,7 @@ such test_multipart_req_naar_handler:
     amaze grens == fixtures.GRENS
     amaze multipart.parse(r["body"], grens)["bestanden"][0]["filename"] == "bon.pdf"
     amaze bijlagen_h.upload(r)["status"] == 303
-    amaze len(koppeling.inbox(s)) == 1
+    amaze koppeling.aantal_inbox(s, journaal.alle(s)) == 1
     fixtures.schoon(NAAM)
 wow
 

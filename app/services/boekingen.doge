@@ -39,9 +39,9 @@ such post_status much p, gestorneerd, terugbetaald:
     return {"tekst": STATUS_TEKST[w["soort"]], "ref": ref, "storneerbaar": false}
 wow
 
-such tijdvak_keuzes much store, vandaag, vroegste:
+such tijdvak_keuzes much posten, aangiften, vandaag, vroegste:
     such uit = []
-    for t in tijdvak.lijst(store, vandaag, vroegste, journaal.laatste(store)):
+    for t in tijdvak.lijst(aangiften, vandaag, vroegste, journaal.laatste_uit(posten)):
         uit.append({"jaar": t["jaar"], "kwartaal": t["kwartaal"], "ingediend": t["status"] == tijdvak.INGEDIEND})
     return uit
 wow
@@ -62,16 +62,18 @@ wow
 
 such lijst much store, gevraagd_j, gevraagd_kw:
     such vandaag = store.vandaag()
-    such vroegste = journaal.vroegste(store)
-    such j, kw = tijdvak.gekozen(store, gevraagd_j, gevraagd_kw, vandaag, vroegste)
+    such posten = journaal.alle(store)
+    such aangiften = tijdvak.alle(store)
+    such vroegste = journaal.vroegste_uit(posten)
+    such j, kw = tijdvak.gekozen(aangiften, gevraagd_j, gevraagd_kw, vandaag, vroegste)
     tijdvak.controleer(j, kw, vandaag, vroegste)
     return {
         "jaar": j,
         "kwartaal": kw,
-        "ingediend": tijdvak.is_ingediend(tijdvak.alle(store), j, kw),
-        "keuzes": tijdvak_keuzes(store, vandaag, vroegste),
+        "ingediend": tijdvak.is_ingediend(aangiften, j, kw),
+        "keuzes": tijdvak_keuzes(posten, aangiften, vandaag, vroegste),
         "navigatie": tijdvak.buren(j, kw, vandaag, vroegste),
-        "posten": post_rijen(journaal.alle(store), j, kw),
+        "posten": post_rijen(posten, j, kw),
     }
 wow
 
@@ -194,11 +196,12 @@ wow
 
 such export much store, gevraagd_j, gevraagd_kw:
     such vandaag = store.vandaag()
-    such vroegste = journaal.vroegste(store)
-    such j, kw = tijdvak.gekozen(store, gevraagd_j, gevraagd_kw, vandaag, vroegste)
+    such posten = journaal.alle(store)
+    such vroegste = journaal.vroegste_uit(posten)
+    such j, kw = tijdvak.gekozen(tijdvak.alle(store), gevraagd_j, gevraagd_kw, vandaag, vroegste)
     tijdvak.controleer(j, kw, vandaag, vroegste)
     such rijen = []
-    for p in journaal.alle(store):
+    for p in posten:
         if not journaal.in_tijdvak(p, j, kw):
             continue
         for r in p["regels"]:

@@ -14,12 +14,11 @@ such upload_formulier much req:
 wow
 
 such upload much req:
-    pls
+    such werk:
         such bestanden = invoer_h.upload_bestanden(req, meldingen.GEEN_MULTIPART_UPLOAD, meldingen.KIES_BESTAND)
         bijlagen.bewaar_alle(invoer_h.store(req), bestanden, "upload")
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: bijlagen_v.upload(bijlagen.upload_model(), fout))
-    return http.redirect(paden.INBOX)
+    wow
+    return antwoord_h.actie_of_formulier(werk, much fout: bijlagen_v.upload(bijlagen.upload_model(), fout), paden.INBOX)
 wow
 
 such inbox_pagina much req:
@@ -39,11 +38,8 @@ wow
 such koppel much req:
     such store = invoer_h.store(req)
     such invoer = invoer_h.waarden(invoer_h.velden(req))
-    pls
-        koppeling.koppel(store, invoer.get("bijlage_id", ""), invoer.get("post_id", ""))
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: bijlagen_v.inbox(koppeling.overzicht(store), fout = fout, invoer = invoer))
-    return http.redirect(paden.INBOX)
+    such werk = much: koppeling.koppel(store, invoer.get("bijlage_id", ""), invoer.get("post_id", ""))
+    return antwoord_h.actie_of_formulier(werk, much fout: bijlagen_v.inbox(koppeling.overzicht(store), fout = fout, invoer = invoer), paden.INBOX)
 wow
 
 such download much req:

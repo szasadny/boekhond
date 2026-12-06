@@ -1,10 +1,10 @@
-so "../../web/http.doge"
 so "../services/rekeningen.doge"
 so "../services/activering.doge"
 so "../core/paden.doge"
 so "../views/rekeningen_v.doge"
 so invoer_h
 so antwoord_h
+so activering_h
 
 # Nooit verwijderen, alleen deactiveren (bewaarplicht).
 
@@ -22,11 +22,8 @@ such toevoegen much req:
         "type": invoer.get("type", rekeningen.TYPE_KOSTEN),
         "btw_code": code if code != "" else none,
     }
-    pls
-        rekeningen.voeg_toe(store, rek)
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: rekeningen_v.pagina(rekeningen.overzicht(store), invoer, fout))
-    return http.redirect(paden.REKENINGEN)
+    such werk = much: rekeningen.voeg_toe(store, rek)
+    return antwoord_h.actie_of_formulier(werk, much fout: rekeningen_v.pagina(rekeningen.overzicht(store), invoer, fout), paden.REKENINGEN)
 wow
 
 such lijst_met_fout much store, fout:
@@ -38,10 +35,10 @@ such soort:
 wow
 
 such deactiveer much req:
-    return antwoord_h.deactiveer(req, soort())
+    return activering_h.deactiveer(req, soort())
 wow
 
 such activeer much req:
-    return antwoord_h.activeer(req, soort())
+    return activering_h.activeer(req, soort())
 wow
 wow
