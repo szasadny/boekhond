@@ -171,6 +171,10 @@ such tijdvak_niet_afgelopen much kw, j:
     return "tijdvak {datum.kwartaal_label(j, kw)} is nog niet afgelopen"
 wow
 
+such datum_buiten_tijdvak much kw, j:
+    return "datum valt niet in tijdvak {datum.kwartaal_label(j, kw)}"
+wow
+
 such bestandstype_niet_toegestaan much ext:
     return "bestandstype niet toegestaan: {ext}"
 wow

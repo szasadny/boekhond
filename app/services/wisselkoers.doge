@@ -9,20 +9,18 @@ so WISE_BASIS = "https://api.wise.com/v1/rates"
 # extern_api parset in Decimal-modus, zodat een koers nooit een Float is; een hele koers (bv. 1) komt als Int.
 # Elke onverwachte vorm wordt één Nederlandse fout.
 such lees_koers much data:
-    such koers = none
-    such tijd = ""
-    pls
-        such eerste = data[0]
-        very koers = dec(eerste["rate"])
-        if eerste.get("time") != none:
-            very tijd = str(eerste["time"])
-    oh no err!
-        if err.type not in extern_api.ANTWOORDFOUTEN:
-            bonk err
+    such k = extern_api.waarde_of_none(much: koers_van(data))
+    if k == none:
         bonk fouten.ExternFout(meldingen.WISE_GEEN_KOERS)
-    if koers <= dec("0"):
-        bonk fouten.ExternFout(meldingen.ongeldige_koers(koers))
-    return {"koers": koers, "tijd": tijd}
+    if k["koers"] <= dec("0"):
+        bonk fouten.ExternFout(meldingen.ongeldige_koers(k["koers"]))
+    return k
+wow
+
+such koers_van much data:
+    such eerste = data[0]
+    such koers = dec(eerste["rate"])
+    return {"koers": koers, "tijd": "" if eerste.get("time") == none else str(eerste["time"])}
 wow
 
 such omreken much bedrag, koers:

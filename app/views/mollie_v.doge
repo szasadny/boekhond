@@ -10,7 +10,6 @@ so KOPPEN = ["Datum", "Omschrijving", "Bedrag", "Payment"]
 so POSTEN_BIJSCHRIFT = "Geboekte Mollie-posten"
 so AFGEHANDELD_KOPPEN = ["Gemarkeerd op", "Soort", "Mollie-id"]
 so AFGEHANDELD_KOP = "Met de hand afgehandeld"
-so GEEN_KEY = "Geen MOLLIE_API_KEY geconfigureerd (.env)."
 so AFHANDEL_KNOP = "Markeer als afgehandeld"
 
 such sync_regel much laatste:
@@ -30,11 +29,11 @@ such afgehandeld_deel much lijst:
     return [html.el("h2", AFGEHANDELD_KOP), toelichting, html.tabel_regio(AFGEHANDELD_KOP, tabel)]
 wow
 
-# Zonder key geen syncformulier; een syncfout staat dan als banner bovenaan.
+# Zonder key geen syncformulier: de melding staat hier, of na een mislukte sync alleen als banner bovenaan.
 such sync_actie much model, fout:
-    if not model["kan_syncen"]:
-        return onderdelen_v.fout(GEEN_KEY)
-    return html.formulier(paden.MOLLIE_SYNC, "post", html.knop("Sync nu"), fout)
+    if model["kan_syncen"]:
+        return html.formulier(paden.MOLLIE_SYNC, "post", html.knop("Sync nu"), fout)
+    return onderdelen_v.fout(meldingen.GEEN_MOLLIE_KEY) if fout == none else none
 wow
 
 such afhandel_item much it:

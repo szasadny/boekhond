@@ -65,6 +65,13 @@ such ontbrekende_sleutel:
     return d["rate"]
 wow
 
+many EigenSleutelfout much KeyError:
+wow
+
+such eigen_sleutelfout:
+    bonk EigenSleutelfout("rate")
+wow
+
 such deel_door_nul:
     such n = 0
     return 1 // n
@@ -76,9 +83,11 @@ wow
 
 # Alleen fouten uit een afwijkend antwoord worden een melding; een bug houdt zijn eigen type (500).
 such test_antwoordfouten:
-    amaze fixtures.vang(ongeldige_json).type in extern_api.ANTWOORDFOUTEN
-    amaze fixtures.vang(ontbrekende_sleutel).type in extern_api.ANTWOORDFOUTEN
-    amaze fixtures.vang(deel_door_nul).type not in extern_api.ANTWOORDFOUTEN
-    amaze fixtures.vang(domein_bonk).type not in extern_api.ANTWOORDFOUTEN
+    amaze extern_api.waarde_of_none(ongeldige_json) == none
+    amaze extern_api.waarde_of_none(ontbrekende_sleutel) == none
+    amaze extern_api.waarde_of_none(eigen_sleutelfout) == none
+    amaze extern_api.waarde_of_none(much: dec("1.5")) == dec("1.5")
+    amaze isa(fixtures.vang(much: extern_api.waarde_of_none(deel_door_nul)), DivisionByZero)
+    amaze isa(fixtures.vang(much: extern_api.waarde_of_none(domein_bonk)), fouten.Ongeldig)
 wow
 wow

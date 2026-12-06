@@ -73,26 +73,22 @@ such controleer much store, j, kw:
     tijdvak.controleer(j, kw, store.vandaag(), journaal.vroegste(store))
 wow
 
-# Journaal en aangiften één keer gelezen per read model; bonkt bij een ongeldig tijdvak.
+# Journaal en aangiften één keer gelezen per request; een ontbrekend jaar of kwartaal wordt het te-doen tijdvak.
 such basis much store, j, kw, vandaag:
-    such vroegste = journaal.vroegste(store)
-    tijdvak.controleer(j, kw, vandaag, vroegste)
-    return {"posten": journaal.alle(store), "aangiften": tijdvak.alle(store), "vandaag": vandaag, "vroegste": vroegste}
+    such posten = journaal.alle(store)
+    such vroegste = journaal.vroegste_uit(posten)
+    such gj, gkw = tijdvak.gekozen(store, j, kw, vandaag, vroegste)
+    tijdvak.controleer(gj, gkw, vandaag, vroegste)
+    return {"jaar": gj, "kwartaal": gkw, "posten": posten, "aangiften": tijdvak.alle(store), "vandaag": vandaag, "vroegste": vroegste}
 wow
 
 such overzicht much store, j, kw, vandaag:
-    return overzicht_uit(store, basis(store, j, kw, vandaag), j, kw)
+    return overzicht_uit(store, basis(store, j, kw, vandaag))
 wow
 
-such gekozen much store, j, kw, vandaag:
-    return tijdvak.gekozen(store, j, kw, vandaag, journaal.vroegste(store))
-wow
-
-such overzicht_gekozen much store, j, kw, vandaag:
-    return overzicht(store, many gekozen(store, j, kw, vandaag), vandaag)
-wow
-
-such overzicht_uit much store, b, j, kw:
+such overzicht_uit much store, b:
+    such j = b["jaar"]
+    such kw = b["kwartaal"]
     such posten = b["posten"]
     such vandaag = b["vandaag"]
     such c = cijfers_uit(posten, b["aangiften"], j, kw)
@@ -135,27 +131,26 @@ wow
 # Privégebruik alleen in Q4 van een nog open tijdvak, standaard geboekt op de laatste dag van het jaar.
 such doen much store, config, j, kw, vandaag:
     such b = basis(store, j, kw, vandaag)
-    such ov = overzicht_uit(store, b, j, kw)
+    such ov = overzicht_uit(store, b)
     such prive = none
-    if kw == btw.PRIVEGEBRUIK_KWARTAAL and not ov["ingediend"]:
-        very prive = {"datum": datum.kwartaal_grenzen(j, kw)[1]}
+    if ov["kwartaal"] == btw.PRIVEGEBRUIK_KWARTAAL and not ov["ingediend"]:
+        very prive = {"datum": datum.kwartaal_grenzen(ov["jaar"], ov["kwartaal"])[1]}
     return {
         "overzicht": ov,
         "mollie_actief": mollie.bron(config) != none,
         "laatste_sync": mollie.laatste_sync(store),
         "inbox": len(koppeling.inbox(store)),
-        "eerdere": eerdere_open(store, j, kw, vandaag, b["vroegste"]),
+        "eerdere": eerdere_open(store, ov["jaar"], ov["kwartaal"], vandaag, b["vroegste"]),
         "privegebruik": prive,
     }
-wow
-
-such doen_gekozen much store, config, j, kw, vandaag:
-    return doen(store, config, many gekozen(store, j, kw, vandaag), vandaag)
 wow
 
 # Een boeking pakt nooit stil een ander tijdvak dan het formulier noemt.
 such boek_privegebruik much store, j, kw, datum_s, grondslag:
     controleer(store, j, kw)
+    datum.controleer(datum_s)
+    if not datum.in_kwartaal(datum_s, j, kw):
+        bonk fouten.Ongeldig(meldingen.datum_buiten_tijdvak(kw, j), veld = "datum")
     return boekingen.boek_privegebruik(store, datum_s, grondslag)
 wow
 
@@ -168,28 +163,21 @@ wow
 
 such print much store, j, kw:
     such b = basis(store, j, kw, store.vandaag())
-    return {"jaar": j, "kwartaal": kw, "portaal_rijen": btw.portaal_rijen(cijfers_uit(b["posten"], b["aangiften"], j, kw))}
-wow
-
-such print_gekozen much store, j, kw:
-    return print(store, many gekozen(store, j, kw, store.vandaag()))
+    such c = cijfers_uit(b["posten"], b["aangiften"], b["jaar"], b["kwartaal"])
+    return {"jaar": b["jaar"], "kwartaal": b["kwartaal"], "portaal_rijen": btw.portaal_rijen(c)}
 wow
 
 # Machine-leesbaar: hele euro's zonder duizendtallen-punt.
 such export much store, j, kw:
     such b = basis(store, j, kw, store.vandaag())
-    such c = cijfers_uit(b["posten"], b["aangiften"], j, kw)
+    such c = cijfers_uit(b["posten"], b["aangiften"], b["jaar"], b["kwartaal"])
     such rijen = []
     for code in btw.RUBRIEKEN:
         such rb = c["rubrieken"][code]
         rijen.append([code, str(rb["bedrag"]), str(rb["btw"])])
     for totaal in [btw.VERSCHULDIGD, btw.VOORBELASTING, btw.SALDO]:
         rijen.append([totaal, "", str(c[totaal])])
-    return {"naam": "aangifte-{datum.kwartaal_label(j, kw)}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
-wow
-
-such export_gekozen much store, j, kw:
-    return export(store, many gekozen(store, j, kw, store.vandaag()))
+    return {"naam": "aangifte-{datum.kwartaal_label(b["jaar"], b["kwartaal"])}.csv", "tekst": csv.bouw(EXPORT_KOPPEN, rijen)}
 wow
 
 such dien_in much store, j, kw:

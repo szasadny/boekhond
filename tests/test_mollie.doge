@@ -282,7 +282,7 @@ such test_sync_handler_zonder_key_geeft_409:
     such s = fixtures.verse_store(NAAM)
     such resp = mollie_h.sync(fixtures.req(s, "POST", "/mollie/sync"))
     amaze resp["status"] == 409
-    amaze ("geen MOLLIE_API_KEY geconfigureerd" in resp["body"])
+    amaze len(resp["body"].split("geen MOLLIE_API_KEY geconfigureerd")) == 2
     fixtures.schoon(NAAM)
 wow
 

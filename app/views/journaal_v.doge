@@ -23,15 +23,6 @@ so KIES_REKENING = "(kies rekening)"
 so STATUS_OPEN = "open"
 so STATUS_DICHT = "ingediend en vergrendeld; correcties boek je als storno in een open tijdvak"
 
-such met_scheiding much delen, scheiding:
-    such uit = []
-    for d in delen:
-        if len(uit) > 0:
-            uit.append(scheiding)
-        uit.append(d)
-    return uit
-wow
-
 such post_link much id:
     return html.link(paden.journaal_post(id), id)
 wow
@@ -63,7 +54,7 @@ such acties much m:
         html.link(paden.JOURNAAL_MEMORIAAL, MEMORIAAL),
         html.link(paden.met_tijdvak(paden.JOURNAAL_EXPORT, m["jaar"], m["kwartaal"]), "CSV"),
     ]
-    return html.el("p", met_scheiding(links, " · "))
+    return html.el("p", onderdelen_v.gescheiden(links))
 wow
 
 such post_cellen much p:

@@ -45,6 +45,14 @@ such test_onbekend_id_is_niet_gevonden:
     fixtures.schoon(NAAM)
 wow
 
+such test_zet_actief_op_onbekend_id_is_niet_gevonden:
+    such s = fixtures.verse_store(NAAM)
+    for actie in [rekeningen.deactiveer, rekeningen.activeer, terugkerend.deactiveer, terugkerend.activeer]:
+        amaze isa(fixtures.vang(much: actie(s, "9999")), fouten.NietGevonden)
+    amaze terugkerend.alle(s) == []
+    fixtures.schoon(NAAM)
+wow
+
 such test_bevestiging_geeft_het_record:
     such s = fixtures.verse_store(NAAM)
     amaze activering.bevestiging(s, activering.REKENING, "1100")["naam"] == "Bank"

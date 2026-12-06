@@ -14,12 +14,12 @@ wow
 # GET-pagina's vallen bij een ongeldige keuze terug op het te-doen tijdvak.
 such pagina much req:
     such j, kw = invoer_h.gevraagd_tijdvak(req)
-    return antwoord_h.html(aangifte_v.pagina(aangifte.overzicht_gekozen(invoer_h.store(req), j, kw, invoer_h.vandaag(req))))
+    return antwoord_h.html(aangifte_v.pagina(aangifte.overzicht(invoer_h.store(req), j, kw, invoer_h.vandaag(req))))
 wow
 
 such doen_pagina much req:
     such j, kw = invoer_h.gevraagd_tijdvak(req)
-    such d = aangifte.doen_gekozen(invoer_h.store(req), invoer_h.config(req), j, kw, invoer_h.vandaag(req))
+    such d = aangifte.doen(invoer_h.store(req), invoer_h.config(req), j, kw, invoer_h.vandaag(req))
     return antwoord_h.html(aangifte_v.doen_pagina(d))
 wow
 
@@ -51,13 +51,13 @@ wow
 
 such export_csv much req:
     such j, kw = invoer_h.gevraagd_tijdvak(req)
-    such e = aangifte.export_gekozen(invoer_h.store(req), j, kw)
+    such e = aangifte.export(invoer_h.store(req), j, kw)
     return http.csv_response(e["naam"], e["tekst"])
 wow
 
 such print much req:
     such j, kw = invoer_h.gevraagd_tijdvak(req)
-    return antwoord_h.html(aangifte_v.print_pagina(aangifte.print_gekozen(invoer_h.store(req), j, kw)))
+    return antwoord_h.html(aangifte_v.print_pagina(aangifte.print(invoer_h.store(req), j, kw)))
 wow
 
 such lijst much req:

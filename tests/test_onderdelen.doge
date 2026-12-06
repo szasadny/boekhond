@@ -9,6 +9,12 @@ such test_fout_escapet:
     amaze str(onderdelen_v.fout("<b>mis</b>")) == "<p class=\"fout\">&lt;b&gt;mis&lt;/b&gt;</p>"
 wow
 
+such test_gescheiden_zet_scheiding_alleen_tussen_delen:
+    amaze onderdelen_v.gescheiden([]) == []
+    amaze onderdelen_v.gescheiden(["a"]) == ["a"]
+    amaze onderdelen_v.gescheiden(["a", "b", "c"]) == ["a", " · ", "b", " · ", "c"]
+wow
+
 such test_met_leeg_zet_lege_optie_voorop:
     such opties = [["a", "A"]]
     amaze onderdelen_v.met_leeg(opties, "(geen)") == [["", "(geen)"], ["a", "A"]]
@@ -67,6 +73,26 @@ such test_kwartaal_nav_over_jaargrens_en_bereik:
     amaze "→" not in boven
     amaze ("/aangifte?j={j + 1}&amp;kw=3" in boven)
     fixtures.schoon("onderdelen")
+wow
+
+such deactivering:
+    return {"id": "s-1", "wie": " sjabloon <A>", "titel": "Weg", "vraag": "Zeker?", "knop": "Ja", "activeer": "/a", "deactiveer": "/d", "terug": "/t"}
+wow
+
+such test_activering_actie_per_status:
+    such inactief = str(html.el("td", onderdelen_v.activering_actie(deactivering(), false)))
+    amaze inactief.starts_with("<td>inactief <form action=\"/a\" method=\"post\" class=\"inline\">")
+    amaze ("Activeren<span class=\"visually-hidden\"> sjabloon &lt;A&gt;</span></button>" in inactief)
+    such actief = str(onderdelen_v.activering_actie(deactivering(), true))
+    amaze ("commandfor=\"deactiveer-s-1\"" in actief and "Deactiveren<span class=\"visually-hidden\">" in actief)
+wow
+
+such test_deactiveer_dialoog_en_pagina:
+    such d = str(onderdelen_v.deactiveer_dialoog(deactivering()))
+    amaze ("id=\"deactiveer-s-1\"" in d and "<form action=\"/d\" method=\"post\">" in d and "<p>Zeker?</p>" in d)
+    such p = str(onderdelen_v.deactiveer_pagina(deactivering()))
+    amaze ("<title>Weg" in p and "<h1>Weg</h1>" in p and "<a href=\"/t\">" in p)
+    amaze ("<input type=\"hidden\" name=\"bevestig\" value=\"ja\"><button type=\"submit\">Ja</button>" in p)
 wow
 
 wow

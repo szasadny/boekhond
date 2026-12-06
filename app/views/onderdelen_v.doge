@@ -3,6 +3,18 @@ so "../../lib/datum.doge"
 so "../../lib/fouten.doge"
 so "../core/paden.doge"
 so "../core/meldingen.doge"
+so layout_v
+
+so SCHEIDING = " · "
+
+such gescheiden much delen:
+    such uit = []
+    for d in delen:
+        if len(uit) > 0:
+            uit.append(SCHEIDING)
+        uit.append(d)
+    return uit
+wow
 
 such fout much bericht:
     return html.el("p", bericht, {"class": "fout"})
@@ -27,10 +39,8 @@ such kwartaal_nav much pad, buren:
         delen.append(html.link(paden.met_tijdvak(pad, v[0], v[1]), "← " + datum.kwartaal_label(v[0], v[1])))
     such n = buren["volgend"]
     if n != none:
-        if len(delen) > 0:
-            delen.append(" · ")
         delen.append(html.link(paden.met_tijdvak(pad, n[0], n[1]), datum.kwartaal_label(n[0], n[1]) + " →"))
-    return html.el("p", delen) if len(delen) > 0 else none
+    return html.el("p", gescheiden(delen)) if len(delen) > 0 else none
 wow
 
 such met_leeg much opties, label:
@@ -55,5 +65,21 @@ wow
 such bevestig_inhoud much titel, tekst, actie, knop_tekst, terug:
     such annuleer = html.el("p", html.link(terug, meldingen.ANNULEREN))
     return [html.el("h1", titel), "\n", html.el("p", tekst), "\n", bevestig_formulier(actie, knop_tekst), "\n", annuleer]
+wow
+
+# a beschrijft één te (de)activeren item: id, wie (schermlezertekst), titel, vraag, knop, activeer, deactiveer, terug.
+such activering_actie much a, actief:
+    such wie = html.el("span", a["wie"], {"class": "visually-hidden"})
+    if not actief:
+        return ["inactief ", html.formulier(a["activeer"], "post", html.knop(["Activeren", wie]), attrs = {"class": "inline"})]
+    return html.opener("deactiveer-" + a["id"], ["Deactiveren", wie])
+wow
+
+such deactiveer_dialoog much a:
+    return bevestig("deactiveer-" + a["id"], a["titel"], a["vraag"], a["deactiveer"], a["knop"])
+wow
+
+such deactiveer_pagina much a:
+    return layout_v.pagina(a["titel"], bevestig_inhoud(a["titel"], a["vraag"], a["deactiveer"], a["knop"], a["terug"]), a["terug"])
 wow
 wow

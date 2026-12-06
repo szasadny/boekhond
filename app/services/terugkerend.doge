@@ -43,23 +43,13 @@ such geldige_maand much m:
         return false
 wow
 
-# Een Fout uit een gedeelde check wijst het formulierveld aan.
-such met_veld much veld, check:
-    pls
-        return check()
-    oh no err!
-        if not isa(err, fouten.Ongeldig) or err.veld != none:
-            bonk err
-        bonk fouten.Ongeldig(err.message, veld = veld)
-wow
-
 # De opgeloste code gaat mee op het sjabloon: een latere wijziging van de rekening raakt het niet.
 such btw_code_van much store, sjabloon:
     such rek_lijst = rekeningen.alle(store)
     such rek = sjabloon["kosten_rek"]
-    met_veld("kosten_rek", much: rekeningen.kostenrekening(rek_lijst, rek))
-    such code = met_veld("btw_code", much: journaal.inkoop_btw_code(rek_lijst, rek, sjabloon["btw_code"]))
-    if met_veld("btw_code", much: btw.controleer_code(code))["soort"] != "inkoop":
+    fouten.met_veld("kosten_rek", much: rekeningen.kostenrekening(rek_lijst, rek))
+    such code = fouten.met_veld("btw_code", much: journaal.inkoop_btw_code(rek_lijst, rek, sjabloon["btw_code"]))
+    if fouten.met_veld("btw_code", much: btw.controleer_code(code))["soort"] != "inkoop":
         bonk fouten.Ongeldig(meldingen.verkoopcode_op_sjabloon(code), veld = "btw_code")
     return code
 wow
@@ -67,7 +57,7 @@ wow
 such voeg_toe much store, sjabloon:
     sjabloon["btw_code"] = btw_code_van(store, sjabloon)
     # Decimal of canonieke string; opgeslagen als string.
-    such bedrag = met_veld("bedrag_ex", much: geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"]))))
+    such bedrag = fouten.met_veld("bedrag_ex", much: geld.rond2(geld.waarde(str(sjabloon["bedrag_ex"]))))
     if bedrag <= dec("0"):
         bonk fouten.Ongeldig(meldingen.BEDRAG_NIET_POSITIEF, veld = "bedrag_ex")
     sjabloon["bedrag_ex"] = str(bedrag)
@@ -118,7 +108,7 @@ such overzicht much store:
     }
 wow
 
-# Nooit verwijderen (bewaarplicht). Weigerregels in activering; none = onbekend id.
+# Nooit verwijderen (bewaarplicht). Weigerregels in activering.
 such deactiveer much store, id:
     return zet_actief(store, id, false, auditacties.GEDEACTIVEERD)
 wow
@@ -131,7 +121,7 @@ such zet_actief much store, id, actief, actie:
     such lijst = alle(store)
     such s = zoek(lijst, id)
     if s == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.ONBEKEND_KOSTENSJABLOON)
     s["actief"] = actief
     store.commit(collectie.TERUGKEREND, lijst, actie, "kostensjabloon", id, s)
     return s

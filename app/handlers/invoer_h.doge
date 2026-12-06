@@ -63,14 +63,8 @@ such waarden much velden:
     return {k: velden[k][0] for k in velden.keys() if len(velden[k]) > 0}
 wow
 
-# De veldnaam in de fout laat het formulier het veld markeren.
 such bedrag much velden, naam:
-    pls
-        return geld.parse(forms.enkel(velden, naam, ""))
-    oh no err!
-        if not isa(err, fouten.Ongeldig):
-            bonk err
-        bonk fouten.Ongeldig(err.message, veld = naam)
+    return fouten.met_veld(naam, much: geld.parse(forms.enkel(velden, naam, "")))
 wow
 
 such bedrag_of_none much velden, naam:

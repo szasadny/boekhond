@@ -15,10 +15,6 @@ such accept much exts:
     return ["." + e for e in exts].join(",")
 wow
 
-such ongeldig_attrs much fout:
-    return {"aria-invalid": "true", "aria-describedby": html.FOUT_ID} if fout != none else {}
-wow
-
 such verborgen_tekst much tekst:
     return html.el("span", tekst, {"class": "visually-hidden"})
 wow
@@ -40,7 +36,7 @@ such koppel_veld much b, invoer, fout:
     such waarde = invoer.get(POST_ID, "") if hier else ""
     such attrs = {"id": "koppel-" + b["id"], "list": DATALIST_ID, "required": true, "placeholder": "Zoek op datum of omschrijving", "autocomplete": "off"}
     such label = verborgen_tekst("Journaalpost voor " + b["naam"])
-    return html.veld(POST_ID, label, "text", waarde, attrs = html.met(attrs, ongeldig_attrs(fout if hier else none)))
+    return html.veld(POST_ID, label, "text", waarde, onderdelen_v.op_veld(fout if hier else none, POST_ID), attrs)
 wow
 
 such inbox_rij much b, invoer, fout:

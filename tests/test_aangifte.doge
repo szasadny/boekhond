@@ -4,6 +4,7 @@ so "../app/services/journaal.doge"
 so "../app/services/btw.doge"
 so "../app/services/mollie.doge"
 so "../app/views/aangifte_v.doge"
+so "../app/core/meldingen.doge"
 so "../lib/fouten.doge"
 so fakes
 so fixtures
@@ -456,14 +457,16 @@ wow
 # Vandaag 2026-10-26: zonder geldige keuze het te-doen tijdvak Q3-2026, anders de keuze.
 such test_gekozen_tijdvak:
     such s = fixtures.verse_store("aangifte", fakes.VasteKlok("2026-10-26T10:00:00Z"))
-    such ov = aangifte.overzicht_gekozen(s, none, none, s.vandaag())
+    such ov = aangifte.overzicht(s, none, none, s.vandaag())
     amaze [ov["jaar"], ov["kwartaal"]] == [2026, 3]
-    amaze aangifte.overzicht_gekozen(s, 2025, 4, s.vandaag())["kwartaal"] == 4
-    amaze aangifte.doen_gekozen(s, fixtures.config(s.dir), 2025, 4, s.vandaag())["overzicht"]["jaar"] == 2025
-    amaze aangifte.print_gekozen(s, none, none)["kwartaal"] == 3
-    amaze aangifte.export_gekozen(s, 2025, 4)["naam"] == "aangifte-Q4-2025.csv"
-    amaze aangifte.gekozen(s, none, 2, s.vandaag()) == [2026, 2]
-    amaze aangifte.gekozen(s, 2025, none, s.vandaag()) == [2025, 3]
+    amaze aangifte.overzicht(s, 2025, 4, s.vandaag())["kwartaal"] == 4
+    amaze aangifte.doen(s, fixtures.config(s.dir), 2025, 4, s.vandaag())["overzicht"]["jaar"] == 2025
+    amaze aangifte.print(s, none, none)["kwartaal"] == 3
+    amaze aangifte.export(s, 2025, 4)["naam"] == "aangifte-Q4-2025.csv"
+    such alleen_kw = aangifte.overzicht(s, none, 2, s.vandaag())
+    amaze [alleen_kw["jaar"], alleen_kw["kwartaal"]] == [2026, 2]
+    such alleen_j = aangifte.overzicht(s, 2025, none, s.vandaag())
+    amaze [alleen_j["jaar"], alleen_j["kwartaal"]] == [2025, 3]
     fixtures.schoon("aangifte")
 wow
 
@@ -475,6 +478,16 @@ such test_boek_privegebruik_strikt_tijdvak:
     such post = aangifte.boek_privegebruik(s, 2026, 4, "2026-12-31", dec("100"))
     amaze post["datum"] == "2026-12-31"
     amaze len(journaal.alle(s)) == 1
+    fixtures.schoon("aangifte")
+wow
+
+such test_boek_privegebruik_datum_buiten_tijdvak:
+    such s = fixtures.verse_store("aangifte", fakes.VasteKlok("2026-10-26T10:00:00Z"))
+    for geval in [[2026, 4, "2025-12-31"], [2026, 1, "2026-12-31"]]:
+        such err = fixtures.vang(much: aangifte.boek_privegebruik(s, geval[0], geval[1], geval[2], dec("100")))
+        amaze isa(err, fouten.Ongeldig) and err.veld == "datum"
+        amaze err.message == meldingen.datum_buiten_tijdvak(geval[1], geval[0])
+    amaze len(journaal.alle(s)) == 0
     fixtures.schoon("aangifte")
 wow
 wow

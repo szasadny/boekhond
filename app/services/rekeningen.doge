@@ -140,7 +140,7 @@ such voeg_toe much store, invoer:
     return rekening
 wow
 
-# Nooit verwijderen: deactiveren bewaart de historie. Weigerregels in activering; none = onbekend nummer.
+# Nooit verwijderen: deactiveren bewaart de historie. Weigerregels in activering.
 such deactiveer much store, nummer:
     return zet_actief(store, nummer, false, auditacties.GEDEACTIVEERD)
 wow
@@ -153,7 +153,7 @@ such zet_actief much store, nummer, actief, actie:
     such lijst = alle(store)
     such r = zoek(lijst, nummer)
     if r == none:
-        return none
+        bonk fouten.NietGevonden(meldingen.ONBEKENDE_REKENING)
     r["actief"] = actief
     store.commit(collectie.REKENINGEN, lijst, actie, "rekening", nummer, r)
     return r

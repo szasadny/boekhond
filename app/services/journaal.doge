@@ -23,7 +23,6 @@ so STATUS_STORNO_VAN = "storno_van"
 so STATUS_REFUND = "refund"
 so STATUS_GESTORNEERD = "gestorneerd"
 so STATUS_TERUGBETAALD = "terugbetaald"
-so STATUS_STORNEERBAAR = "storneerbaar"
 
 such alle much store:
     return store.lees(collectie.JOURNAAL)
@@ -33,17 +32,21 @@ such zoek much store, id:
     return zoek_post(alle(store), id)
 wow
 
-such uiterste much store, kies:
-    such data = [p["datum"] for p in alle(store)]
+such uiterste much posten, kies:
+    such data = [p["datum"] for p in posten]
     return kies(data, key = datum.sleutel) if len(data) > 0 else none
 wow
 
+such vroegste_uit much posten:
+    return uiterste(posten, min)
+wow
+
 such vroegste much store:
-    return uiterste(store, min)
+    return vroegste_uit(alle(store))
 wow
 
 such laatste much store:
-    return uiterste(store, max)
+    return uiterste(alle(store), max)
 wow
 
 such in_tijdvak much post, j, kw:

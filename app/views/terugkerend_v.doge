@@ -11,38 +11,32 @@ so BIJSCHRIFT = "Kostensjablonen"
 so DEACTIVEER_TITEL = "Kostensjabloon deactiveren"
 so KOERS_UITLEG = "Dollarbedragen worden bij het boeken omgerekend met de actuele Wise-koers. Koers en dollarbedrag worden bij de journaalpost bewaard."
 
-such dialoog_id much id:
-    return "deactiveer-" + id
-wow
-
 such sjabloon_naam much s:
     return "{s["leverancier"]}: {s["omschrijving"]}"
 wow
 
-such verborgen_naam much s:
-    return html.el("span", " sjabloon " + sjabloon_naam(s), {"class": "visually-hidden"})
+such deactivering much s:
+    such id = s["id"]
+    return {
+        "id": id,
+        "wie": " sjabloon " + sjabloon_naam(s),
+        "titel": DEACTIVEER_TITEL,
+        "vraag": meldingen.sjabloon_deactiveren_vraag(s["leverancier"], s["omschrijving"]),
+        "knop": "Sjabloon {sjabloon_naam(s)} deactiveren",
+        "activeer": paden.terugkerend_activeer(id),
+        "deactiveer": paden.terugkerend_deactiveer(id),
+        "terug": paden.TERUGKEREND,
+    }
 wow
 
 such actie much s:
-    if not s["actief"]:
-        such knop = html.knop(["Activeren", verborgen_naam(s)])
-        return ["inactief ", html.formulier(paden.terugkerend_activeer(s["id"]), "post", knop, attrs = {"class": "inline"})]
-    return html.opener(dialoog_id(s["id"]), ["Deactiveren", verborgen_naam(s)])
-wow
-
-such deactiveer_knop much s:
-    return "Sjabloon {sjabloon_naam(s)} deactiveren"
-wow
-
-such dialoog much s:
-    such tekst = meldingen.sjabloon_deactiveren_vraag(s["leverancier"], s["omschrijving"])
-    return onderdelen_v.bevestig(dialoog_id(s["id"]), DEACTIVEER_TITEL, tekst, paden.terugkerend_deactiveer(s["id"]), deactiveer_knop(s))
+    return onderdelen_v.activering_actie(deactivering(s), s["actief"])
 wow
 
 such lijst much rijen:
     such cellen = [[s["leverancier"], s["omschrijving"], s["bedrag"], s["kosten_rek"], s["btw"], s["dag"], s["vanaf"], actie(s)] for s in rijen]
     such tabel = html.tabel(KOPPEN, cellen, RECHTS, bijschrift = BIJSCHRIFT)
-    return [html.tabel_regio(BIJSCHRIFT, tabel), [dialoog(s) for s in rijen if s["actief"]]]
+    return [html.tabel_regio(BIJSCHRIFT, tabel), [onderdelen_v.deactiveer_dialoog(deactivering(s)) for s in rijen if s["actief"]]]
 wow
 
 such genereer_formulier:
@@ -91,8 +85,6 @@ such pagina much model, invoer = {}, fout = none, actiefout = none, resultaat = 
 wow
 
 such bevestig_pagina much s:
-    such tekst = meldingen.sjabloon_deactiveren_vraag(s["leverancier"], s["omschrijving"])
-    such inhoud = onderdelen_v.bevestig_inhoud(DEACTIVEER_TITEL, tekst, paden.terugkerend_deactiveer(s["id"]), deactiveer_knop(s), paden.TERUGKEREND)
-    return layout_v.pagina(DEACTIVEER_TITEL, inhoud, paden.TERUGKEREND)
+    return onderdelen_v.deactiveer_pagina(deactivering(s))
 wow
 wow

@@ -1,5 +1,6 @@
 so "../app/views/mollie_v.doge"
 so "../lib/fouten.doge"
+so "../app/core/meldingen.doge"
 
 such model much kan_syncen = true, laatste = none, afgehandeld = []:
     such posten = [
@@ -10,8 +11,8 @@ such model much kan_syncen = true, laatste = none, afgehandeld = []:
 wow
 
 such resultaat:
-    such meldingen = [["verschoven", "Eigen tijdvak al ingediend: tr_2."], ["geweigerd", "Niet geboekt, bedrag niet in EUR: tr_<x> (USD 1.00)."]]
-    return {"geboekt": 2, "geweigerd": 1, "meldingen": meldingen, "geweigerd_items": [{"soort": "mollie-payment", "id": "tr_<x>", "bedrag": "USD 1.00"}]}
+    such regels = [["verschoven", "Eigen tijdvak al ingediend: tr_2."], ["geweigerd", "Niet geboekt, bedrag niet in EUR: tr_<x> (USD 1.00)."]]
+    return {"geboekt": 2, "geweigerd": 1, "meldingen": regels, "geweigerd_items": [{"soort": "mollie-payment", "id": "tr_<x>", "bedrag": "USD 1.00"}]}
 wow
 
 such test_posten_tabel_met_caption_en_rechts_uitgelijnd_bedrag:
@@ -38,7 +39,7 @@ such test_syncknop_alleen_met_key:
     amaze ("<form action=\"/mollie/sync\" method=\"post\">\n<button type=\"submit\">Sync nu</button>" in met)
     such zonder = str(mollie_v.pagina(model(kan_syncen = false)))
     amaze "/mollie/sync" not in zonder
-    amaze ("<p class=\"fout\">Geen MOLLIE_API_KEY geconfigureerd (.env).</p>" in zonder)
+    amaze ("<p class=\"fout\">{meldingen.GEEN_MOLLIE_KEY}</p>" in zonder)
 wow
 
 such test_syncfout_in_formulier_of_als_banner:
@@ -47,6 +48,13 @@ such test_syncfout_in_formulier_of_als_banner:
     amaze ("<form action=\"/mollie/sync\" method=\"post\">\n<p id=\"formulierfout\" class=\"fout\" role=\"alert\">Mollie is &lt;niet&gt; bereikbaar</p>" in met)
     such zonder = str(mollie_v.pagina(model(kan_syncen = false), syncfout = fouten.Conflict("geen key")))
     amaze ("<main id=\"inhoud\">\n<p class=\"fout\">geen key</p><h1>Inkomsten</h1>" in zonder)
+wow
+
+such test_mislukte_sync_zonder_key_meldt_een_keer:
+    such fout = fouten.Conflict(meldingen.GEEN_MOLLIE_KEY)
+    such p = str(mollie_v.pagina(model(kan_syncen = false), syncfout = fout))
+    amaze len(p.split(meldingen.GEEN_MOLLIE_KEY)) == 2
+    amaze ("<main id=\"inhoud\">\n<p class=\"fout\">{meldingen.GEEN_MOLLIE_KEY}</p><h1>Inkomsten</h1>" in p)
 wow
 
 such test_syncresultaat_met_afhandelformulieren:

@@ -39,17 +39,9 @@ such gebrek much item, velden, datumveld:
     for v in velden:
         if extern_api.veld(item, [v]) == none:
             return v
-    pls
-        dec(extern_api.veld(item, ["amount", "value"]))
-    oh no err!
-        if err.type not in extern_api.ANTWOORDFOUTEN:
-            bonk err
+    if extern_api.waarde_of_none(much: dec(extern_api.veld(item, ["amount", "value"]))) == none:
         return "amount"
-    pls
-        datum.lokale_datum(item[datumveld])
-    oh no err!
-        if err.type not in extern_api.ANTWOORDFOUTEN:
-            bonk err
+    if extern_api.waarde_of_none(much: datum.lokale_datum(item[datumveld])) == none:
         return datumveld
     return none
 wow

@@ -7,37 +7,29 @@ so onderdelen_v
 so KOPPEN = ["Nummer", "Naam", "Type", "Btw-code", "Actie"]
 so DEACTIVEER_TITEL = "Rekening deactiveren"
 
-such dialoog_id much nummer:
-    return "deactiveer-" + nummer
-wow
-
-such verborgen_nummer much nummer:
-    return html.el("span", " rekening " + nummer, {"class": "visually-hidden"})
+such deactivering much r:
+    such nr = r["nummer"]
+    return {
+        "id": nr,
+        "wie": " rekening " + nr,
+        "titel": DEACTIVEER_TITEL,
+        "vraag": meldingen.rekening_deactiveren_vraag(nr, r["naam"]),
+        "knop": "Rekening {nr} deactiveren",
+        "activeer": paden.rekening_activeer(nr),
+        "deactiveer": paden.rekening_deactiveer(nr),
+        "terug": paden.REKENINGEN,
+    }
 wow
 
 such actie much r:
-    such nr = r["nummer"]
-    if not r["actief"]:
-        such knop = html.knop(["Activeren", verborgen_nummer(nr)])
-        return ["inactief ", html.formulier(paden.rekening_activeer(nr), "post", knop, attrs = {"class": "inline"})]
-    if r["systeem"]:
+    if r["actief"] and r["systeem"]:
         return "systeemrekening"
-    return html.opener(dialoog_id(nr), ["Deactiveren", verborgen_nummer(nr)])
-wow
-
-such deactiveer_knop much nr:
-    return "Rekening {nr} deactiveren"
-wow
-
-such dialoog much r:
-    such nr = r["nummer"]
-    such tekst = meldingen.rekening_deactiveren_vraag(nr, r["naam"])
-    return onderdelen_v.bevestig(dialoog_id(nr), DEACTIVEER_TITEL, tekst, paden.rekening_deactiveer(nr), deactiveer_knop(nr))
+    return onderdelen_v.activering_actie(deactivering(r), r["actief"])
 wow
 
 such lijst much rijen:
     such cellen = [[r["nummer"], r["naam"], r["type"], r["btw"], actie(r)] for r in rijen]
-    such dialogen = [dialoog(r) for r in rijen if r["actief"] and not r["systeem"]]
+    such dialogen = [onderdelen_v.deactiveer_dialoog(deactivering(r)) for r in rijen if r["actief"] and not r["systeem"]]
     return [html.tabel_regio("Rekeningschema", html.tabel(KOPPEN, cellen, bijschrift = "Rekeningschema")), dialogen]
 wow
 
@@ -66,9 +58,6 @@ such pagina much model, invoer = {}, fout = none, actiefout = none:
 wow
 
 such bevestig_pagina much r:
-    such nr = r["nummer"]
-    such tekst = meldingen.rekening_deactiveren_vraag(nr, r["naam"])
-    such inhoud = onderdelen_v.bevestig_inhoud(DEACTIVEER_TITEL, tekst, paden.rekening_deactiveer(nr), deactiveer_knop(nr), paden.REKENINGEN)
-    return layout_v.pagina(DEACTIVEER_TITEL, inhoud, paden.REKENINGEN)
+    return onderdelen_v.deactiveer_pagina(deactivering(r))
 wow
 wow

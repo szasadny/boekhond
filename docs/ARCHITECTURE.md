@@ -44,14 +44,14 @@ Every row has exactly one home; anywhere else is a contract violation (§7).
 | Reading request input in a handler (store, config, vandaag, velden, params, tijdvak, bedragen, uploads) | `app/handlers/invoer_h.doge` |
 | The HTML of a page and its own labels and headings: builders only, fed by a service read model | `app/views/<resource>_v.doge`, beside its `_h` |
 | Page chrome: nav, layout, print layout, the error page | `app/views/layout_v.doge` |
-| A shared view part: foutbanner, btw-legenda, bevestigdialoog, lege optie, fout op het enige veld | `app/views/onderdelen_v.doge` |
+| A shared view part: foutbanner, btw-legenda, bevestigdialoog, lege optie, fout op het enige veld, scheiding, (de)activeer-knop, -dialoog en -pagina | `app/views/onderdelen_v.doge` |
 | An `/internal/` endpoint | `app/handlers/intern_h.doge` |
 | A route or a per-route body cap | `app/routes.doge` `ROUTES` / `BODY_CAPS` |
 | A route path, URL builder or asset path | `app/core/paden.doge` |
 | A user-facing message, a `bonk` text, or copy used on more than one page | `app/core/meldingen.doge` |
 | An audit action name (never renamed) | `app/core/auditacties.doge` |
-| An error meant for the user | A `lib/fouten.doge` class; any other error is a crash |
-| The HTTP status of a `Fout` (400/404/409/502), a form re-render with that status, a view as HTML response | `app/handlers/antwoord_h.doge` |
+| An error meant for the user, or pointing an `Ongeldig` at its form field (`met_veld`) | A `lib/fouten.doge` class; any other error is a crash |
+| The HTTP status of a `Fout` (400/404/409/502), a form re-render with that status, a view as HTML response, the shared (de)activeer flow | `app/handlers/antwoord_h.doge` |
 | An env key, a non-secret default or a config constant | `app/core/config.doge` |
 | A collection name, its empty default, the overdracht order | `app/store/collectie.doge` |
 | Any read or write under `data/`, ids, today and timestamps | `app/store/store.doge` |
@@ -100,7 +100,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | --- | --- | --- | --- |
 | Boot | `main.doge` | Config, store, seed, router, pups, request loop (wires `Afhandeling`), scheduler loop | Hold business logic; be imported |
 | Routes | `app/routes.doge` | `ROUTES`, `BODY_CAPS`, `maak_router`; imports handlers, `web/router.doge`, `app/core/`, `lib/` | Import services or the store |
-| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge`; call `http.html_response` (use `antwoord_h.html`); pass a callback into a service |
+| Handlers | `app/handlers/` | Parse → service → render; imports `web/http.doge`, `web/forms.doge`, `web/multipart.doge`, `invoer_h`, `antwoord_h`, services, `app/views/`, `app/core/`, `lib/`. Shared handler helpers: `invoer_h` (input), `antwoord_h` (`Fout` → status, HTML response, (de)activeer flow) | Call a store method; compute btw; build HTML (the view does); import `web/html.doge`; call `http.html_response` (use `antwoord_h.html`); pass a callback into a service |
 | Views | `app/views/` | Page HTML from a read model with the `web/html.doge` builders; imports `web/html.doge`, `app/views/`, `app/core/`, `lib/` | Import services, the store or `web/forms.doge`; take a `store`; write a tag literal |
 | Services | `app/services/` | All behaviour and domain errors; import other services, `app/store/collectie.doge`, `app/core/`, `lib/` | Import handlers, `web/` or `app/store/store.doge` (the `Store` arrives as an argument); touch another owner's collection |
 | Store | `app/store/` | Atomic DSON, audit, ids, clock, files under `data/`; imports `app/store/`, `app/core/`, `lib/` | Hold domain rules |
@@ -129,7 +129,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `koppeling` | Journaal × bijlagen: koppel, claims, inbox, gekoppeld, post-opties |
 | `mollie` | Mollie sync, booking, afgehandeld-list, Inkomsten read model |
 | `mollie_api` | `MollieApi`: payments and refunds with paging |
-| `extern_api` | `haal_json`, `veld`: the one outbound HTTP client |
+| `extern_api` | `haal_json`, `veld`, `waarde_of_none` (`ANTWOORDFOUTEN` → none): the one outbound HTTP client |
 | `wisselkoers` | `Wise` rate source, `omreken` |
 | `terugkerend` | Kostensjablonen and `genereer` |
 | `tijdvak` | Aangiften collection, lock, validation, te-doen default (`gekozen`), deadlines, lists |
@@ -139,7 +139,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `overdracht` | Export bundle and import on an empty instance |
 | `dagtaak` | `draai`: the three scheduled steps, each caught |
 | `invoer_h` | Request input helpers |
-| `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, the `fout_antwoord` hook (HTML error page) |
+| `antwoord_h` | `Fout` class → HTTP status, `html`, `formulierfout`, the `fout_antwoord` hook (HTML error page), `deactiveer`/`activeer` per soort |
 | `aangifte_h`, `aangifte_v` | Aangifte overzicht, doen (privégebruik), dien-in bevestigpagina, historie, print, CSV |
 | `bijlagen_h`, `bijlagen_v` | Upload, inbox, scan, koppel, download |
 | `dashboard_h`, `dashboard_v` | Overzicht page |
@@ -151,7 +151,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `rapporten_h`, `rapporten_v` | Report pages and CSV |
 | `rekeningen_h`, `rekeningen_v` | Rekeningschema page, add, (de)activate with a bevestigdialoog |
 | `layout_v` | Nav, page and print layout, error page |
-| `onderdelen_v` | Foutbanner, btw-legenda, bevestigdialoog and its no-JS page, lege optie, fout op het enige veld |
+| `onderdelen_v` | Foutbanner, btw-legenda, bevestigdialoog and its no-JS page, lege optie, fout op het enige veld, `gescheiden`, (de)activeer-knop, -dialoog en -pagina |
 | `terugkerend_h`, `terugkerend_v` | Kostensjablonen page, add, (de)activate with a bevestigdialoog, generate |
 | `afhandeling` | `Afhandeling`: one request to response Bytes, never raises; crash log without the message |
 | `http` | Request parsing, `bouw_response`, response helpers, `serveer`, `verbinding` |
@@ -166,7 +166,7 @@ Browser (LAN/VPN) ─HTTP─▶ reverse proxy ─▶ Docker container ▸ boekho
 | `csv` | `bouw`, `rij` |
 | `lijsten` | `zoek`, `met`, `kopie_rijen`, `aflopend_op` |
 | `teksten` | `CRLF`, `ontquote`, `extensie` |
-| `fouten` | `Fout` (message + optional `veld`) and its kinds `Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout` |
+| `fouten` | `Fout` (message + optional `veld`) and its kinds `Ongeldig`, `NietGevonden`, `Conflict`, `Vergrendeld`, `ExternFout`; `met_veld` |
 
 ### Cross-cutting helpers: reuse first
 

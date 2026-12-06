@@ -21,4 +21,15 @@ wow
 many ExternFout much Fout:
 wow
 
+# Een Ongeldig zonder veld uit werk() wijst alsnog het formulierveld aan; een eigen veld blijft staan.
+such met_veld much veld, werk:
+    pls
+        return werk()
+    oh no err!
+        if not isa(err, Ongeldig) or err.veld != none:
+            bonk err
+        err.veld = veld
+        bonk err
+wow
+
 wow

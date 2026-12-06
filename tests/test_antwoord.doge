@@ -1,5 +1,7 @@
 so "../app/handlers/antwoord_h.doge"
 so "../app/services/aangifte.doge"
+so "../app/services/activering.doge"
+so "../app/services/rekeningen.doge"
 so "../lib/fouten.doge"
 so "../web/html.doge"
 so fixtures
@@ -86,6 +88,48 @@ such test_fout_antwoord_corrupte_data_is_geen_fout:
     such err = fixtures.vang(controle)
     amaze err.type == "ValueError"
     amaze antwoord_h.fout_antwoord(err) == none
+    fixtures.schoon(NAAM)
+wow
+
+such vraag_pagina much r:
+    return html.el("p", "vraag " + r["nummer"])
+wow
+
+such lijst_pagina much store, fout:
+    return html.el("p", fout.message)
+wow
+
+such rekening_soort:
+    return {"soort": activering.REKENING, "param": "nummer", "pad": "/lijst", "bevestig": vraag_pagina, "lijst": lijst_pagina}
+wow
+
+such activering_verzoek much s, nummer, body = "":
+    return fixtures.req(s, "POST", "/x", {"params": {"nummer": nummer}, "body": body})
+wow
+
+such rekening_actief much s, nummer:
+    return rekeningen.zoek(rekeningen.alle(s), nummer)["actief"]
+wow
+
+such test_deactiveer_vraagt_eerst_bevestiging_en_stuurt_dan_door:
+    such s = fixtures.verse_store(NAAM)
+    such vraag = antwoord_h.deactiveer(activering_verzoek(s, "4200"), rekening_soort())
+    amaze vraag["status"] == 200 and vraag["body"] == "<p>vraag 4200</p>"
+    amaze rekening_actief(s, "4200")
+    such weg = antwoord_h.deactiveer(activering_verzoek(s, "4200", "bevestig=ja"), rekening_soort())
+    amaze weg["status"] == 303 and weg["headers"]["Location"] == "/lijst"
+    amaze not rekening_actief(s, "4200")
+    amaze antwoord_h.activeer(activering_verzoek(s, "4200"), rekening_soort())["status"] == 303
+    amaze rekening_actief(s, "4200")
+    fixtures.schoon(NAAM)
+wow
+
+such test_activering_fout_toont_de_lijst_met_status:
+    such s = fixtures.verse_store(NAAM)
+    such systeem = antwoord_h.deactiveer(activering_verzoek(s, "1100", "bevestig=ja"), rekening_soort())
+    amaze systeem["status"] == 409 and rekening_actief(s, "1100")
+    amaze antwoord_h.activeer(activering_verzoek(s, "9999"), rekening_soort())["status"] == 404
+    amaze isa(fixtures.vang(much: antwoord_h.deactiveer(activering_verzoek(s, "9999"), rekening_soort())), fouten.NietGevonden)
     fixtures.schoon(NAAM)
 wow
 

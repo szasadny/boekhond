@@ -36,25 +36,20 @@ such toevoegen much req:
     return http.redirect(paden.TERUGKEREND)
 wow
 
-# Zonder bevestig=ja (geen Invoker Commands) eerst de bevestigpagina.
+such lijst_met_fout much store, fout:
+    return terugkerend_v.pagina(terugkerend.overzicht(store), actiefout = fout)
+wow
+
+such soort:
+    return {"soort": activering.KOSTENSJABLOON, "param": "id", "pad": paden.TERUGKEREND, "bevestig": terugkerend_v.bevestig_pagina, "lijst": lijst_met_fout}
+wow
+
 such deactiveer much req:
-    if not invoer_h.bevestigd(req):
-        such s = activering.bevestiging(invoer_h.store(req), activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
-        return antwoord_h.html(terugkerend_v.bevestig_pagina(s))
-    return zet_actief(req, activering.deactiveer)
+    return antwoord_h.deactiveer(req, soort())
 wow
 
 such activeer much req:
-    return zet_actief(req, activering.activeer)
-wow
-
-such zet_actief much req, actie:
-    such store = invoer_h.store(req)
-    pls
-        actie(store, activering.KOSTENSJABLOON, invoer_h.param(req, "id"))
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: terugkerend_v.pagina(terugkerend.overzicht(store), actiefout = fout))
-    return http.redirect(paden.TERUGKEREND)
+    return antwoord_h.activeer(req, soort())
 wow
 
 # Gedeeltelijk geboekt is geslaagd (200 met de mislukte sjablonen eronder); alleen niets geboekt
@@ -66,6 +61,6 @@ such genereer much req:
         such status = 400 if res["geboekt"] == 0 and len(res["fouten"]) > 0 else 200
         return antwoord_h.html(terugkerend_v.pagina(terugkerend.overzicht(store), resultaat = res), status)
     oh no err!
-        return antwoord_h.formulierfout(err, much fout: terugkerend_v.pagina(terugkerend.overzicht(store), actiefout = fout))
+        return antwoord_h.formulierfout(err, much fout: lijst_met_fout(store, fout))
 wow
 wow

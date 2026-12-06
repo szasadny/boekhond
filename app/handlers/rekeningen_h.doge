@@ -29,24 +29,19 @@ such toevoegen much req:
     return http.redirect(paden.REKENINGEN)
 wow
 
-# Zonder bevestig=ja (geen Invoker Commands) eerst de bevestigpagina.
+such lijst_met_fout much store, fout:
+    return rekeningen_v.pagina(rekeningen.overzicht(store), actiefout = fout)
+wow
+
+such soort:
+    return {"soort": activering.REKENING, "param": "nummer", "pad": paden.REKENINGEN, "bevestig": rekeningen_v.bevestig_pagina, "lijst": lijst_met_fout}
+wow
+
 such deactiveer much req:
-    if not invoer_h.bevestigd(req):
-        such r = activering.bevestiging(invoer_h.store(req), activering.REKENING, invoer_h.param(req, "nummer"))
-        return antwoord_h.html(rekeningen_v.bevestig_pagina(r))
-    return zet_actief(req, activering.deactiveer)
+    return antwoord_h.deactiveer(req, soort())
 wow
 
 such activeer much req:
-    return zet_actief(req, activering.activeer)
-wow
-
-such zet_actief much req, actie:
-    such store = invoer_h.store(req)
-    pls
-        actie(store, activering.REKENING, invoer_h.param(req, "nummer"))
-    oh no err!
-        return antwoord_h.formulierfout(err, much fout: rekeningen_v.pagina(rekeningen.overzicht(store), actiefout = fout))
-    return http.redirect(paden.REKENINGEN)
+    return antwoord_h.activeer(req, soort())
 wow
 wow

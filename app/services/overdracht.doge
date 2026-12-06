@@ -21,7 +21,7 @@ so ADMINISTRATIE = collectie.ADMINISTRATIE
 # Eigen bodycap: de bundel draagt alle bijlagen als base64.
 so MAX_IMPORT_BYTES = 268435456
 # Wat een misvormde bundel bij het lezen oplevert; elke andere fout is geen invoerfout.
-so STRUCTUURFOUTEN = {"TypeError", "KeyError", "AttrError", "ValueError", "IndexOutOfBounds"}
+so STRUCTUURFOUTEN = [TypeError, KeyError, AttrError, ValueError, IndexOutOfBounds]
 
 such is_leeg much store:
     for naam in ADMINISTRATIE:
@@ -136,7 +136,7 @@ such importeer much store, tekst:
     oh no err!
         if isa(err, fouten.Fout):
             bonk fouten.Ongeldig(meldingen.export_ongeldig(err.message))
-        if err.type not in STRUCTUURFOUTEN:
+        if len([k for k in STRUCTUURFOUTEN if isa(err, k)]) == 0:
             bonk err
         bonk fouten.Ongeldig(meldingen.EXPORT_ONVERWACHTE_STRUCTUUR)
     such collecties = b["collecties"]
